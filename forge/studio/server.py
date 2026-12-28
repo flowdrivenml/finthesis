@@ -213,7 +213,11 @@ async def serve(
     hosted = {} if hosted is None else hosted
     handover: dict[str, Any] = {}
     interrupted = False
+    if resume.get("notice"):
+        recovery.set_notice(context, resume["notice"])
     folder = private_directory(context)
+    # Before anything reads the registry: create or update it where that is safe.
+    await asyncio.to_thread(recovery.prepare, context)
     owner = identity(context)
     try:
         lock = acquire_file_lock(folder / "owner")
@@ -290,13 +294,15 @@ async def serve(
 
         if restarter is None:
 
-            def restart() -> None:
+            def restart(automatic: bool) -> None:
                 other = hosted.get(not context.testing)
                 handover.update(
                     root=str(context.paths.root),
                     testing=context.testing,
                     port=session_port,
                     secret=session.secret(),
+                    automatic=automatic,
+                    notice=recovery.notice(context),
                     other=other and {"port": other.port, "secret": other.secret()},
                 )
                 server.should_exit = True
@@ -304,7 +310,14 @@ async def serve(
             restarter = recovery.Restarter(restart)
 
         session_port = session.port
-        app = create_app(context, session, browser=browser, switch=switch, restarter=restarter)
+        app = create_app(
+            context,
+            session,
+            browser=browser,
+            switch=switch,
+            restarter=restarter,
+            restarted=bool(resume.get("automatic")),
+        )
         config = uvicorn.Config(
             app,
             access_log=False,

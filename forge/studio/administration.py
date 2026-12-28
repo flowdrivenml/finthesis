@@ -3,7 +3,6 @@
 import asyncio
 import json
 import re
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal, cast
 from uuid import uuid4
@@ -16,10 +15,9 @@ from forge.application.controller import Controller
 from forge.historical.engine import managed
 from forge.shared.database import backup, migrations, status
 from forge.shared.database.connection import database_dsn, selected_registry_id
-from forge.shared.errors import FinThesisError
 from forge.shared.ownership import OwnershipError, WorkspaceOwnership
 from forge.startup.context import ApplicationContext
-from forge.studio import admin_dataset, admin_maintenance, admin_runs
+from forge.studio import admin_dataset, admin_maintenance, admin_runs, database_setup
 from forge.studio.admin_reviews import AdminApproval, AdminResult, AdminReview, Input, Reviews
 
 
@@ -80,28 +78,10 @@ def changes(sql: str) -> str:
 
 
 def update_database(context: ApplicationContext, copy_first: bool) -> AdminResult:
-    """Back up, check the copy, then migrate as one transaction."""
-    paths = context.paths
-    saved = ""
-    if copy_first:
-        stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-        folder = paths.root / "data" / "backups" / f"before-update-{stamp}-{uuid4().hex[:6]}"
-        try:
-            copy = backup.backup_before_update(
-                Path(database_dsn(paths.root)), folder, testing=context.testing
-            )
-        except (FinThesisError, OSError) as error:
-            raise HTTPException(
-                409, "The backup failed, so your database was not changed. Check free disk space."
-            ) from error
-        saved = str(copy)
     try:
-        migrations.migrate_database(project_root=paths.root, testing=context.testing)
-    except FinThesisError as error:
-        kept = f" Your backup is kept in {Path(saved).relative_to(paths.root)}." if saved else ""
-        raise HTTPException(
-            409, "The update failed and was not applied. Nothing else was changed." + kept
-        ) from error
+        saved = database_setup.update(context, copy_first=copy_first)
+    except database_setup.SetupError as error:
+        raise HTTPException(409, str(error)) from error
     name = "Testing" if context.testing else "Production"
     return AdminResult(
         message=f"{name} registry migrated. Restart Studio to reconnect.",

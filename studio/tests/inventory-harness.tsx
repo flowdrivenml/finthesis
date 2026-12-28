@@ -34,6 +34,7 @@ function Harness() {
       version: "test",
       browser: true,
       instance: "test",
+      restarted: false,
     },
   };
   const route = location.pathname.split("/")[1];

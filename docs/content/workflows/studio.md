@@ -240,7 +240,9 @@ ft studio restart --testing --no-browser
 
 Studio can also restart itself, from **Restart Studio** on the Diagnostics page. It lists open notebooks and running jobs first, waits for jobs to finish, never force-stops anything, and brings the same tab back signed in.
 
-When the database cannot be used, Studio shows one panel that says why. A database waiting for migrations can be updated there: **Review update** shows what will change, then backs up the database to `data/backups/before-update-*/`, checks the copy and applies the migrations as one transaction. Studio never creates, replaces or repairs a database by itself. To go back to a backup, stop Studio and copy the backed-up file over the one in `data/database/`, after moving aside any `-wal` and `-shm` files beside it.
+Studio sets its database up by itself, when it starts or while it is open. It creates one only when nothing suggests there was data before: no datasets or manifests, database backups, leftover `-wal` or `-shm` files, run records, or a database Studio remembers. Otherwise it lists what it found and waits for **Check again** or a confirmed **Start with a new database**. Data that clearly belongs to the other environment does not count.
+
+A database waiting for migrations is updated the same way: backed up to `data/backups/before-update-*/`, the copy checked, then migrated as one transaction. It waits while a job, notebook or another process uses the database, and stops if the backup or update fails. A database that is damaged, unreachable, newer or a different one is explained and left unchanged. Command-line commands never do any of this. To go back to a backup, stop Studio and copy the backed-up file over the one in `data/database/`, after moving aside any `-wal` and `-shm` files beside it.
 
 In **Diagnostics**, check the environment before opening the other registry in a new tab. Your current operations stay with their original registry. An additional server started from Studio shares the lifetime of the launching process.
 

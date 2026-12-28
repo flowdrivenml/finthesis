@@ -8,7 +8,7 @@ import RestartStudio from "./RestartStudio";
 import "./System.css";
 
 type Review = components["schemas"]["AdminReview"];
-export type Result = components["schemas"]["AdminResult"];
+type Result = components["schemas"]["AdminResult"];
 type DatabaseInfo = components["schemas"]["DatabaseInfo"];
 type Values = Record<string, string>;
 
@@ -54,8 +54,7 @@ function Records({
   );
 }
 
-export function Reviewed({
-  done,
+function Reviewed({
   name,
   label,
   body,
@@ -67,7 +66,6 @@ export function Reviewed({
   body?: (values: Values) => object;
   children?: ReactNode;
   onRun?: (run: string) => void;
-  done?: (result: Result) => void;
 }) {
   const [typed, set] = useState("");
   const client = useQueryClient();
@@ -81,7 +79,6 @@ export function Reviewed({
         name === "migrate" ? "/admin/migrate/confirm" : "/admin/confirm",
         { id, target: typed },
       ),
-    onSuccess: (result) => done?.(result),
     onSettled: () => {
       review.reset();
       set("");

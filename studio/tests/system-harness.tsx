@@ -32,6 +32,7 @@ function Harness() {
       version: "test",
       browser: true,
       instance: "test",
+      restarted: false,
     },
   };
   return <System {...workspace} />;

@@ -68,6 +68,8 @@ class Context(BaseModel):
     browser: bool
     # New in every process, so a tab can tell a restarted Studio from the old one.
     instance: str
+    # This process is the result of Studio restarting by itself.
+    restarted: bool = False
 
 
 def problem(status: int, detail: str, field: str | None = None) -> JSONResponse:
@@ -97,6 +99,7 @@ def create_app(
     assets: Path = ASSETS,
     switch: Callable[[], Awaitable[str]] | None = None,
     restarter: recovery.Restarter | None = None,
+    restarted: bool = False,
 ) -> FastAPI:
     info = Context(
         environment="testing" if context.testing else "production",
@@ -104,6 +107,7 @@ def create_app(
         version=version("finthesis"),
         browser=browser,
         instance=secrets.token_hex(8),
+        restarted=restarted,
     )
 
     tracker = tracking.TrackingSupervisor(context)
@@ -313,7 +317,7 @@ def create_app(
         return [label for busy, label in running if busy]
 
     work = recovery.Work(context, jobs)
-    app.include_router(recovery.router(info, context, restarter), prefix=API)
+    app.include_router(recovery.router(info, context, restarter, restarted=restarted), prefix=API)
     app.include_router(operations.router(context, controller), prefix=API)
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(data_sources.router(context), prefix=API)

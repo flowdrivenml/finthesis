@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recovery/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Setup */
+        post: operations["setup_api_v1_recovery_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recovery/running": {
         parameters: {
             query?: never;
@@ -5961,6 +5978,11 @@ export interface components {
             browser: boolean;
             /** Instance */
             instance: string;
+            /**
+             * Restarted
+             * @default false
+             */
+            restarted: boolean;
         };
         /** @enum {string} */
         Contract: "spot" | "perpetual" | "future";
@@ -6035,7 +6057,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "ok" | "restart" | "update" | "missing" | "busy" | "damaged" | "newer" | "different";
+            state: "ok" | "restart" | "update" | "missing" | "earlier" | "busy" | "damaged" | "unreachable" | "newer" | "different";
             /**
              * Title
              * @default
@@ -6046,11 +6068,23 @@ export interface components {
              * @default
              */
             detail: string;
+            /** Found */
+            found?: string[];
             /**
-             * Command
+             * Can Start New
+             * @default false
+             */
+            can_start_new: boolean;
+            /**
+             * Automatic
+             * @default false
+             */
+            automatic: boolean;
+            /**
+             * Notice
              * @default
              */
-            command: string;
+            notice: string;
         };
         /** DatabaseInfo */
         DatabaseInfo: {
@@ -10072,6 +10106,15 @@ export interface components {
             /** Stop With Studio */
             stop_with_studio: boolean;
         };
+        /** Setup */
+        Setup: {
+            /**
+             * Action
+             * @default automatic
+             * @enum {string}
+             */
+            action: "automatic" | "retry" | "new";
+        };
         /** SidebarSection */
         SidebarSection: {
             id: components["schemas"]["ToolId"];
@@ -10309,6 +10352,11 @@ export interface components {
              * @default false
              */
             saved: boolean;
+            /**
+             * Automatic
+             * @default false
+             */
+            automatic: boolean;
         };
         /** @enum {string} */
         Style: "prints" | "landscape" | "tiles" | "rings" | "charts";
@@ -10885,6 +10933,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DatabaseHealth"];
+                };
+            };
+        };
+    };
+    setup_api_v1_recovery_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Setup"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseHealth"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

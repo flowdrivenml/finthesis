@@ -520,3 +520,7 @@ main nav :is(a, button)[aria-current]:not([aria-current="false"]),
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+
+.database-notice {
+  overflow-wrap: anywhere;
+}

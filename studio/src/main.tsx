@@ -11,6 +11,7 @@ import { createRoot } from "react-dom/client";
 import {
   QueryClient,
   QueryClientProvider,
+  useMutation,
   useQuery,
 } from "@tanstack/react-query";
 import Palette from "./Palette";
@@ -22,12 +23,12 @@ import logoLight from "../../docs/content/assets/branding/finthesis-on-light.svg
 import {
   api,
   CONFLICT,
+  post,
   type Context,
   type Project,
   type Workspace,
 } from "./api";
-import type { Result } from "./Administration";
-import type { Health } from "./Recovery";
+import type { Health, SetupAction } from "./Recovery";
 import Sidebar from "./Sidebar";
 import { resolvePage, tool } from "./tools";
 import ReplacedNote from "./ReplacedNote";
@@ -57,6 +58,11 @@ const client = new QueryClient({
 function current() {
   return location.pathname + location.search;
 }
+// Studio restarts by itself only if nothing has been typed in this tab. Kept
+// outside React: rendering during a box's own input event loses the keystroke.
+let typed = false;
+addEventListener("input", () => (typed = true), true);
+
 function Studio({ context }: { context: Context }) {
   const scope = context.environment + ":" + context.registry;
   const [path, setPath] = useState(current);
@@ -77,8 +83,6 @@ function Studio({ context }: { context: Context }) {
     addEventListener(CONFLICT, ask);
     return () => removeEventListener(CONFLICT, ask);
   }, [recheck]);
-  // Kept after an update, so the backup stays on screen until the restart.
-  const [updated, setUpdated] = useState<Result | null>(null);
   // Only a named problem blocks a page.
   const unusable = !!health.data?.state && health.data.state !== "ok";
   // Once it works again, drop the failures collected while it did not.
@@ -90,6 +94,24 @@ function Studio({ context }: { context: Context }) {
       });
     wasUnusable.current = unusable;
   }, [unusable]);
+  // Set up or update without asking, when the server says that is safe.
+  const setup = useMutation({
+    mutationFn: (action: SetupAction) =>
+      post<Health>("/recovery/setup", { action }),
+    onSuccess: (found) => client.setQueryData(["recovery"], found),
+  });
+  const { mutate: setUp, isIdle: notAsked } = setup;
+  const automatic = !!health.data?.automatic;
+  useEffect(() => {
+    if (automatic && notAsked) setUp("automatic");
+  }, [automatic, notAsked, setUp]);
+  // A page that was in use stays as it was behind the panel, typing included.
+  const [usable, setUsable] = useState(false);
+  if (health.data?.state === "ok" && !usable) setUsable(true);
+  const [dismissed, dismiss] = useState(
+    () => sessionStorage.getItem("database-notice") ?? "",
+  );
+  const notice = health.data?.notice;
   const [palette, setPalette] = useState(false);
   const [light, setLight] = useState(() => localStorage.theme === "light");
   const [compact, collapse] = useState(() => localStorage.compact === "true");
@@ -109,9 +131,7 @@ function Studio({ context }: { context: Context }) {
           ? views["./" + resolved.view + ".tsx"]
           : undefined;
   const blocked =
-    !WITHOUT_REGISTRY.includes(page) &&
-    rawPage !== "covers-check" &&
-    (unusable || !!updated);
+    !WITHOUT_REGISTRY.includes(page) && rawPage !== "covers-check" && unusable;
   const checking =
     !context.registry && health.isPending && !WITHOUT_REGISTRY.includes(page);
   useEffect(() => {
@@ -318,39 +338,60 @@ function Studio({ context }: { context: Context }) {
         )}
         {tool(resolved?.page ?? "")?.replaced && <ReplacedNote />}
         <Suspense fallback={<p role="status">Opening workspace…</p>}>
-          {checking ? (
-            <p role="status">Checking your database…</p>
-          ) : blocked && health.data ? (
+          {notice && notice !== dismissed && (
+            <p className="database-notice" role="status">
+              {notice}{" "}
+              <button
+                onClick={() => {
+                  sessionStorage.setItem("database-notice", notice);
+                  dismiss(notice);
+                }}
+              >
+                Dismiss
+              </button>
+            </p>
+          )}
+          {checking && <p role="status">Checking your database…</p>}
+          {!checking && blocked && health.data && (
             <Recovery
               health={health.data}
               instance={context.instance}
-              updated={updated}
+              restartByItself={!context.restarted && !typed}
               checking={health.isFetching}
-              check={() => void health.refetch()}
-              done={setUpdated}
+              working={setup.isPending}
+              check={() => {
+                setup.reset();
+                void health.refetch();
+              }}
+              setUp={setUp}
             />
-          ) : View ? (
-            <View
-              key={
-                [
-                  "datasets",
-                  "discover",
-                  "papers",
-                  "news",
-                  "instruments",
-                ].includes(page)
-                  ? page
-                  : path
-              }
-              context={context}
-              page={page}
-              navigate={navigate}
-              project={project}
-              select={select}
-              projects={projects.data ?? []}
-            />
-          ) : (
-            <h1>Workspace unavailable</h1>
+          )}
+          {!checking && (!blocked || usable) && (
+            <div hidden={blocked}>
+              {View ? (
+                <View
+                  key={
+                    [
+                      "datasets",
+                      "discover",
+                      "papers",
+                      "news",
+                      "instruments",
+                    ].includes(page)
+                      ? page
+                      : path
+                  }
+                  context={context}
+                  page={page}
+                  navigate={navigate}
+                  project={project}
+                  select={select}
+                  projects={projects.data ?? []}
+                />
+              ) : (
+                <h1>Workspace unavailable</h1>
+              )}
+            </div>
           )}
         </Suspense>
       </main>

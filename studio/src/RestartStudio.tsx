@@ -1,5 +1,5 @@
 /** Restart Studio from the page: list what is open, then come back to this tab. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { RotateCw } from "lucide-react";
 import { api, post, type Context } from "./api";
@@ -31,17 +31,31 @@ function useReturn(instance: string, waiting: boolean) {
 export default function RestartStudio({
   instance,
   primary,
+  automatic,
 }: {
   instance: string;
   primary?: boolean;
+  /** Restart without asking, but only if nothing is open or running. */
+  automatic?: boolean;
 }) {
   const running = useMutation({
     mutationFn: () => api<Running>("/recovery/running"),
   });
   const restart = useMutation({
-    mutationFn: () => post("/recovery/restart", { saved: true }),
+    mutationFn: (byItself: boolean) =>
+      post("/recovery/restart", { saved: !byItself, automatic: byItself }),
     onError: () => running.mutate(),
   });
+  const tried = useRef(false);
+  const { mutateAsync: look } = running;
+  const { mutate: go } = restart;
+  useEffect(() => {
+    if (!automatic || tried.current) return;
+    tried.current = true;
+    void look().then((now) => {
+      if (now.available && !now.jobs.length && !now.notebooks.length) go(true);
+    });
+  }, [automatic, look, go]);
   const late = useReturn(instance, restart.isSuccess);
   const open = running.data;
   if (restart.isSuccess)
@@ -115,7 +129,7 @@ export default function RestartStudio({
               <button
                 className="primary"
                 disabled={restart.isPending}
-                onClick={() => restart.mutate()}
+                onClick={() => restart.mutate(false)}
               >
                 {open.notebooks.length
                   ? "I saved my work, restart"
