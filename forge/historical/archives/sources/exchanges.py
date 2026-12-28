@@ -418,7 +418,10 @@ class ExchangeSource:
                 filename = text(item.get("fileName"))
                 if "displayName" in item and item["displayName"] != symbol:
                     raise DiscoveryError("Bitget returned an unrelated display symbol.")
-                prefix = re.escape(symbol + "-" + symbol.replace("/", "") + "_")
+                prefix = re.escape(symbol + "-")
+                # Trade files before about mid 2026 do not repeat the symbol.
+                repeated = re.escape(symbol.replace("/", "") + "_")
+                prefix += f"(?:{repeated})?" if request.data_type == "trades" else repeated
                 suffix = (
                     r"(\d{8})_\d+\.zip"
                     if request.data_type == "trades"
