@@ -13,7 +13,7 @@ from typing import cast
 
 import polars as pl
 
-from forge.instruments import query, store
+from forge.instruments import query, store, through_ccxt
 from forge.instruments.model import COLUMNS, GONE, HISTORY
 from forge.instruments.values import array, decimal, dump, obj, parse
 
@@ -303,6 +303,9 @@ def differences(
         for name in LABELS
         if name not in HISTORY and old[name] != new[name]
     ]
+    # A live value differs between versions without having been a change.
+    live = through_ccxt.LIVE.get(str(new["exchange"]), frozenset())
+    common = [item for item in common if item[0] not in live]
     # A record through CCXT is only the newest one, not the one of that time.
     if str(new["source"]).startswith("ccxt"):
         return common

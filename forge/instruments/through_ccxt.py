@@ -55,6 +55,9 @@ POPULAR = {
 }
 # Our own exchanges and every other version of them that CCXT has.
 _OURS = (*EXCHANGES, "gate", "myokx")
+# Common details that an exchange works out from the current price. They are kept
+# as the newest value and make no history, or each refresh would be a change.
+LIVE = {"bingx": frozenset(("smallest_order",))}
 _LEFT_OUT = frozenset(("kucoinfutures", "kalshi", "polymarket", "interactivebrokers"))
 
 _TYPES = {"spot": "spot", "swap": "perpetual", "future": "future", "option": "option"}

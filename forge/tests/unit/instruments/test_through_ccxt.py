@@ -150,6 +150,19 @@ def test_only_a_common_detail_makes_history(paths: ProjectPaths, fake: FakeCcxt)
     ]
 
 
+def test_a_value_that_follows_the_price_makes_no_history(
+    paths: ProjectPaths, fake: FakeCcxt
+) -> None:
+    def minimum(amount: str) -> dict[str, object]:
+        return market("BTC/USDT", "swap", limits={"amount": {"min": amount}})
+
+    fake.answer("bingx", minimum("306.75"))
+    get(paths, "bingx")
+    fake.answer("bingx", minimum("306.8"))
+    get(paths, "bingx", at=START + HOUR)
+    assert rows(paths, "bingx", history=True)["smallest_order"].to_list() == [Decimal("306.8")]
+
+
 def test_an_incomplete_list_does_not_delist_at_once(paths: ProjectPaths, fake: FakeCcxt) -> None:
     everyone = [market(f"C{number}/USDT") for number in range(5)]
     fake.answer("kraken", *everyone)
@@ -217,15 +230,8 @@ def test_without_ccxt(paths: ProjectPaths) -> None:
 def test_our_own_and_other_markets_are_not_offered(paths: ProjectPaths, fake: FakeCcxt) -> None:
     offered = through_ccxt.listing(paths, fake.id)
     # Popular ones first.
-    assert offered == [
-        "kraken",
-        "krakenfutures",
-        "coinbase",
-        "kucoin",
-        "bitfinex",
-        "aster",
-        "zonda",
-    ]
+    popular = ["kraken", "krakenfutures", "coinbase", "kucoin", "bingx", "bitfinex", "aster"]
+    assert offered == [*popular, "zonda"]
     with pytest.raises(FinThesisError, match="does not offer binanceus"):
         names(["binanceus"], paths.data_root, paths)
 

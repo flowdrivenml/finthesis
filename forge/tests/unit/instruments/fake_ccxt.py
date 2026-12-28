@@ -12,7 +12,7 @@ from forge.shared.paths import ProjectPaths
 
 VERSION = "4.5.99"
 _NAMES = (
-    "aster", "binance", "binanceus", "bitfinex", "bybit", "bybiteu", "coinbase", "gate", "kalshi",
+    "aster", "binance", "binanceus", "bingx", "bitfinex", "bybit", "bybiteu", "coinbase", "gate", "kalshi",
     "kraken", "krakenfutures", "kucoin", "kucoinfutures", "myokx", "okx", "okxus", "zonda",
 )  # fmt: skip
 _PACKAGE = f"""

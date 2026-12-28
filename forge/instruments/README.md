@@ -40,6 +40,7 @@ These files are in `data/instruments/ccxt/`, with `source` `ccxt <version>`.
 - Fees and maximum leverage are filled only when the exchange's record states them.
 - Precision in significant digits is not a step, so both steps stay empty.
 - Only a common detail makes history; otherwise the newest record replaces the old one.
+  BingX works out its smallest order from the price, so that one makes no history either.
 - An instrument is delisted when missing from two good refreshes an hour apart.
 
 ## What's new

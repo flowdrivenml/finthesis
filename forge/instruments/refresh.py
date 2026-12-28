@@ -217,7 +217,14 @@ async def _through_ccxt(
                 answer.unreadable.get(section, set()),
                 answer.unnamed,
             )
-            merged = store.merge(rows, section, fetched, now, waiting=waiting)
+            merged = store.merge(
+                rows,
+                section,
+                fetched,
+                now,
+                waiting=waiting,
+                live=through_ccxt.LIVE.get(name, frozenset()),
+            )
             _count(result, section, fetched, merged)
         if rows:
             succeeded = any(section.ok for section in result.sections)

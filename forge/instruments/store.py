@@ -155,8 +155,8 @@ def _expired(row: Row, now: int) -> bool:
     return isinstance(expires, int) and expires <= now
 
 
-def _changed(old: Row, new: Row, *, record: bool) -> bool:
-    ignored = {*HISTORY, "everything", "source"}
+def _changed(old: Row, new: Row, *, record: bool, live: frozenset[str]) -> bool:
+    ignored = {*HISTORY, "everything", "source", *live}
     if any(old.get(name) != new.get(name) for name in COLUMNS if name not in ignored):
         return True
     return record and not same(str(old["everything"]), str(new["everything"]))
@@ -173,6 +173,7 @@ def merge(
     now: int,
     *,
     waiting: dict[str, int] | None = None,
+    live: frozenset[str] = frozenset(),
 ) -> Merged:
     """Apply one completely fetched section to the rows, which are changed in place.
 
@@ -188,12 +189,12 @@ def merge(
         if row["section"] == section and row["valid_to"] is None
     }
     found = {str(row["symbol"]): row for row in fetched.rows}
-    live = [s for s, r in current.items() if r["status"] not in GONE and not _expired(r, now)]
-    missing = [s for s in live if s not in found and s not in fetched.unreadable]
-    if (current if waiting is None else live) and not found:
+    open_ = [s for s, r in current.items() if r["status"] not in GONE and not _expired(r, now)]
+    missing = [s for s in open_ if s not in found and s not in fetched.unreadable]
+    if (current if waiting is None else open_) and not found:
         result.suspicious = "The answer was empty."
-    elif len(missing) > _DROP and len(missing) > _SHARE * len(live):
-        result.suspicious = f"{len(missing)} of {len(live)} instruments are suddenly missing."
+    elif len(missing) > _DROP and len(missing) > _SHARE * len(open_):
+        result.suspicious = f"{len(missing)} of {len(open_)} instruments are suddenly missing."
     if result.suspicious:
         return result
     for symbol, new in found.items():
@@ -201,11 +202,12 @@ def merge(
         first = now if old is None else old["first_seen"]
         if waiting is not None:
             waiting.pop(f"{section}\t{symbol}", None)
-        if old is not None and not _changed(old, new, record=waiting is None):
+        if old is not None and not _changed(old, new, record=waiting is None, live=live):
             old["last_seen"] = now
             if waiting is not None:
                 # The newest record, without a history row.
-                old["everything"], old["source"] = new["everything"], new["source"]
+                for name in ("everything", "source", *live):
+                    old[name] = new[name]
             continue
         if old is None:
             result.added += 1
