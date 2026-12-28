@@ -76,6 +76,8 @@ class Links(HTMLParser):
 
 
 HISTORICAL_EXCHANGES = ("binance", "bybit", "bitget", "okx", "gateio")
+# The most requests a second each source is sent. Unlisted ones get 2.
+RATE_CAPS = {"gateio": 1.0, "bitget": 0.5, "bybit": 1.0, "okx": 2.5}
 
 
 def validate_request(request: ArchiveRequest) -> None:

@@ -175,6 +175,25 @@ def _overlaps(one: File, other: File) -> bool:
     return one.start_time <= other.end_time and other.start_time <= one.end_time  # type: ignore[operator]
 
 
+def _key(file: File) -> str | None:
+    """What a downloader says a file is, such as the source's own file name."""
+    value = (file.model_extra or {}).get("key")
+    return value if isinstance(value, str) else None
+
+
+def _replaces(new: File, old: File) -> bool:
+    """A file is replaced by one with its key; without keys, by one covering its dates.
+
+    A source may publish one day in several parts, so dates alone cannot tell
+    a second part from a correction.
+    """
+    if old.origin == new.origin:
+        return True
+    if _key(new) and _key(old):
+        return _key(new) == _key(old)
+    return _covers(new, old)
+
+
 def _covers(new: File, old: File) -> bool:
     if None in (new.start_time, new.end_time, old.start_time, old.end_time):
         return False
@@ -410,8 +429,20 @@ class Store:
                 bytes=found.st_size,
                 mtime_ns=found.st_mtime_ns,
             )
-            if described and file.fingerprint != described.latest.files[index].fingerprint:
-                raise StoreError(f"{path.name} does not match the fingerprint in its dataset.json.")
+            if described:
+                said = described.latest.files[index]
+                if file.fingerprint != said.fingerprint:
+                    raise StoreError(
+                        f"{path.name} does not match the fingerprint in its dataset.json."
+                    )
+                # What a downloader knows about a file and the file cannot say:
+                # its dates, and for instance its address and the source's checksum.
+                file = File(**{**(said.model_extra or {}), **file.model_dump()})
+                file.rows, file.start_time, file.end_time = (
+                    said.rows,
+                    said.start_time,
+                    said.end_time,
+                )
             if kind == "canonical":
                 checked = check_file(path)
                 if (checked.type, checked.source) != (type, origin):
@@ -457,13 +488,16 @@ class Store:
                         new.append(file)
                 changed = bool(new) or restored
                 if new:
-                    replaced = [
+                    replaced = [old for old in kept if any(_replaces(f, old) for f in new)]
+                    # Parts and neighbouring days of one download are not a clash.
+                    clashes = [
                         old
                         for old in kept
-                        if any(old.origin == f.origin or _covers(f, old) for f in new)
+                        for f in new
+                        if _overlaps(f, old) and not (_key(f) and _key(old))
                     ]
-                    inside = any(_overlaps(f, old) for f in new for old in kept)
-                    if any(_overlaps(f, old) for f in new for old in kept if old not in replaced):
+                    inside = bool(clashes)
+                    if any(old not in replaced for old in clashes):
                         warnings.add("This version holds files whose dates overlap.")
                     if copy:
                         new = [self._copy(folder, file) for file in new]

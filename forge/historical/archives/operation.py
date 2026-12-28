@@ -33,7 +33,11 @@ from forge.historical.archives.sources.base import (
     ProbeEvent,
     UnsupportedRequestError,
 )
-from forge.historical.archives.sources.exchanges import HISTORICAL_EXCHANGES, ExchangeSource
+from forge.historical.archives.sources.exchanges import (
+    HISTORICAL_EXCHANGES,
+    RATE_CAPS,
+    ExchangeSource,
+)
 from forge.historical.archives.storage.acquire import acquire, root_key
 from forge.historical.archives.storage.files import ArchiveFileError, contained, disk, fingerprint
 from forge.orchestration.artifacts import RunArtifacts
@@ -807,7 +811,7 @@ async def _run_acquisition(
             for exchange in sorted(
                 {r.exchange for r in configuration.requests} & set(HISTORICAL_EXCHANGES)
             ):
-                cap = {"gateio": 1.0, "bitget": 0.5, "bybit": 1.0, "okx": 2.5}.get(exchange, 2.0)
+                cap = RATE_CAPS.get(exchange, 2.0)
                 clients[exchange] = await stack.enter_async_context(
                     open_configured_http_client(
                         context.settings.http,
