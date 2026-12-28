@@ -2,6 +2,7 @@
 import { memo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Workspace } from "./api";
+import AddOwn from "./AddOwn";
 import MyDataSet from "./MyDataSet";
 import {
   amount,
@@ -22,6 +23,7 @@ import {
   type Grouping,
   type Row,
 } from "./myData";
+import { displayName } from "./names";
 import type { components } from "./schema";
 import Typed from "./Typed";
 import { useMedia } from "./useMedia";
@@ -179,6 +181,13 @@ export default function MyData(workspace: Workspace) {
   // One function for every row, so that choosing one does not draw them all.
   const [pick] = useState(() => (id: string) => set({ open: id }));
 
+  const [adding, add] = useState(false);
+  const [own] = useState(() => (id: string) => {
+    add(false);
+    // What was just added is shown, whatever was filtered before.
+    set({ ...Object.fromEntries(filterNames.map((n) => [n, ""])), open: id });
+  });
+
   const every = found.data?.rows ?? [];
   const offered = choices(every);
   const active = filterNames.some((name) => filters[name]);
@@ -224,9 +233,21 @@ export default function MyData(workspace: Workspace) {
           )}
         </div>
         <div className="row">
+          <button
+            type="button"
+            aria-expanded={adding}
+            onClick={() => add(!adding)}
+          >
+            Add my own files
+          </button>
           {link("/get-data", "Get data", "button primary")}
         </div>
       </header>
+      {adding && (
+        <section className="panel md-adding" aria-label="Add my own files">
+          <AddOwn added={own} cancel={() => add(false)} />
+        </section>
+      )}
       {found.isPending && <p role="status">Reading your data…</p>}
       {found.error && (
         <div role="alert">
@@ -292,7 +313,7 @@ export default function MyData(workspace: Workspace) {
                   <option value="">{label}</option>
                   {options.map(([value, text]) => (
                     <option key={value} value={value}>
-                      {text}
+                      {id === "project" ? displayName(text) : text}
                     </option>
                   ))}
                 </select>
@@ -354,7 +375,9 @@ export default function MyData(workspace: Workspace) {
               </p>
               {shown.map((group) => (
                 <section key={group.name} aria-label={group.name}>
-                  <h2>{group.name}</h2>
+                  <h2>
+                    {by === "project" ? displayName(group.name) : group.name}
+                  </h2>
                   <ul className="md-rows">
                     {group.rows.map((row) => (
                       <RowButton
@@ -389,8 +412,8 @@ export default function MyData(workspace: Workspace) {
                 </button>
                 <MyDataSet
                   key={chosen.id}
-                  kind={chosen.id.split("/")[0] as "raw" | "canonical"}
-                  name={chosen.name}
+                  row={chosen}
+                  free={found.data?.free ?? 0}
                   workspace={workspace}
                 />
               </aside>

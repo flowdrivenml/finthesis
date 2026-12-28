@@ -141,6 +141,19 @@ def _span(item: DiscoveredArchive) -> tuple[int, int]:
     return nanoseconds(item.interval.start), nanoseconds(item.interval.end) - 1
 
 
+def days_between(first: date, last: date, only: list[tuple[date, date]] | None) -> list[date]:
+    every = [first + timedelta(days=n) for n in range((last - first).days + 1)]
+    return [day for day in every if only is None or any(a <= day <= b for a, b in only)]
+
+
+def _wanted(item: DiscoveredArchive, only: list[tuple[date, date]]) -> bool:
+    start, end = _span(item)
+    return any(
+        start < nanoseconds(moment(b + timedelta(days=1))) and end >= nanoseconds(moment(a))
+        for a, b in only
+    )
+
+
 def _current(item: DiscoveredArchive, held: list[dict[str, object]]) -> bool:
     """Whether this file is here already, as the source has it now."""
     return any(
@@ -167,8 +180,13 @@ async def run(
     today: date | None = None,
     folder: str = FOLDER,
     keep: bool = True,
+    only: list[tuple[date, date]] | None = None,
 ) -> None:
-    """Get the missing files of one instrument from one source."""
+    """Get the missing files of one instrument from one source.
+
+    ``only`` are the days to get, both ends included, when they are not all of
+    the days from ``first`` to ``last``.
+    """
     settings = settings or HttpSettings()
     name = target.dataset(kind)
     progress.dataset = name
@@ -198,7 +216,8 @@ async def run(
         progress.message = "Looking for files"
         async for item in find(source, target, kind, interval):
             check()
-            found.append(item)
+            if only is None or _wanted(item, only):
+                found.append(item)
         spans = [_span(item) for item in found]
         spans += [
             (int(str(f["start_time"])), int(str(f["end_time"])))
@@ -218,7 +237,8 @@ async def run(
                 nanoseconds(moment(first + timedelta(days=1))) - 1,
             )
             found = [i for i in found if _span(i)[0] <= window[1] and _span(i)[1] >= window[0]]
-        wanted = [first + timedelta(days=n) for n in range((last - first).days + 1)]
+        wanted = days_between(first, last, only)
+        have = [day for day in have if day in set(wanted)]
         progress.days, progress.days_wanted = len(have), len(wanted)
         missing = [day for day in wanted if day not in have]
         needed = [item for item in found if not _current(item, held)]
@@ -303,6 +323,17 @@ async def _size_check(
     *,
     ask_when_unknown: bool,
 ) -> None:
+    """Ask first when it is large, or when the disk would be nearly full."""
+    size = await _sizes(http, needed)
+    if size is None and not ask_when_unknown:
+        return
+    data_root.mkdir(parents=True, exist_ok=True)  # noqa: ASYNC240 - a thread of its own
+    free = shutil.disk_usage(data_root).free
+    if size is None or size > BIG or free - size < KEEP_FREE:
+        raise TooBig(size or 0, free)
+
+
+async def _sizes(http: HttpClient, needed: list[DiscoveredArchive]) -> int | None:
     """Judge the size from a few files; a source may not say."""
     sizes: list[int] = []
     for item in needed[:: max(1, len(needed) // 5)][:5]:
@@ -313,13 +344,46 @@ async def _size_check(
         length = response.headers.get("content-length", "")
         if length.isdigit():
             sizes.append(int(length))
-    if not sizes and not ask_when_unknown:
-        return
-    size = sum(sizes) // len(sizes) * len(needed) if sizes else 0
-    data_root.mkdir(parents=True, exist_ok=True)  # noqa: ASYNC240 - a thread of its own
-    free = shutil.disk_usage(data_root).free
-    if not sizes or size > BIG or free - size < KEEP_FREE:
-        raise TooBig(size, free)
+    return sum(sizes) // len(sizes) * len(needed) if sizes else None
+
+
+@dataclass(frozen=True)
+class Newer:
+    """What a source has for some days, before anything is downloaded."""
+
+    days: list[date]
+    bytes: int | None
+
+
+async def look(
+    target: DataTarget,
+    kind: str,
+    first: date,
+    last: date,
+    *,
+    settings: HttpSettings | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    stopped: Callable[[], bool] = lambda: False,
+) -> Newer:
+    """Ask which of these days the source has. Nothing is downloaded or saved."""
+    if last < first:
+        return Newer([], 0)
+    settings = settings or HttpSettings()
+    cap = RATE_CAPS.get(target.source, 2.0)
+    async with open_configured_http_client(
+        settings,
+        requests_per_second=min(settings.requests_per_second, cap),
+        transport=transport,
+    ) as http:
+        source = ExchangeSource(target.source, http)
+        interval = AcquisitionInterval(start=moment(first), end=moment(last + timedelta(days=1)))
+        found: list[DiscoveredArchive] = []
+        async for item in find(source, target, kind, interval):
+            if stopped():
+                raise Stopped
+            found.append(item)
+        days = covered([_span(item) for item in found], first, last)
+        return Newer(days, await _sizes(http, found) if found else 0)
 
 
 async def _checksum(http: HttpClient, item: DiscoveredArchive) -> str | None:

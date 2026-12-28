@@ -651,6 +651,28 @@ class Store:
             if extra != before:
                 _write(self.folder(kind, name) / MANIFEST, dataset.model_dump_json(indent=2))
 
+    def relocate(self, name: str, kind: str, places: dict[str, Path]) -> int:
+        """Remember where moved files are now. Nothing is moved or copied.
+
+        ``places`` goes from the path in dataset.json to the new one. A file is only
+        accepted when its content is the same; returns how many were.
+        """
+        checked = {old: (path, path.stat(), fingerprint(path)) for old, path in places.items()}
+        with self.writing():
+            dataset = self.load(name, kind)
+            done: set[str] = set()
+            for version in dataset.versions:
+                for file in version.files:
+                    path, found, content = checked.get(file.path, (None, None, ""))
+                    if not path or not found or content != file.fingerprint:
+                        continue
+                    done.add(file.path)
+                    file.path, file.mtime_ns = str(path), found.st_mtime_ns
+            if done:
+                _write(self.folder(kind, name) / MANIFEST, dataset.model_dump_json(indent=2))
+                self._publish(dataset)
+        return len(done)
+
     def delete(self, name: str, kind: str, inside: Path) -> int:
         """Delete a dataset and its files under ``inside``. Returns the bytes freed.
 

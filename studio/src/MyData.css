@@ -204,6 +204,147 @@ button.md-row:focus-visible {
   padding: 26px;
   overflow: auto;
 }
+.md-panel h2 {
+  font-size: 26px;
+  line-height: 1.15;
+}
+.md-panel h3 {
+  margin-bottom: 4px;
+  font-size: 17px;
+}
+.md-panel h4 {
+  font-size: 15px;
+}
+.md-panel a {
+  color: var(--up-text);
+}
+.md-panel .md-by {
+  background: var(--bg);
+}
+.md-panel .md-by > button {
+  padding: 0 10px;
+  font-size: 14px;
+}
+.md-parts > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--panel-active);
+}
+.md-parts > li > div > * {
+  display: block;
+}
+.md-parts > li > button {
+  flex: none;
+}
+.md-parts {
+  margin-top: 8px;
+}
+.md-panel .gd-jobs li {
+  flex-wrap: wrap;
+  padding: 10px 0;
+}
+.md-table {
+  margin-top: 8px;
+  padding: 10px 14px;
+  overflow: auto;
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.md-table :is(th, td) {
+  padding: 2px 16px 2px 0;
+  border: 0;
+  font-family: var(--font-code);
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+.md-table th {
+  color: var(--text-muted);
+}
+.md-source {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.md-source > summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.md-source > .stack {
+  margin-top: 14px;
+}
+.md-files {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.md-paths {
+  max-height: 260px;
+  overflow: auto;
+}
+.md-paths li + li {
+  margin-top: 6px;
+}
+.md-panel code,
+.md-adding code {
+  overflow-wrap: anywhere;
+}
+.md-paths small {
+  display: block;
+}
+.md-terms {
+  font-size: 15px;
+}
+.md-lost {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--choice);
+  border-radius: var(--radius);
+}
+.md-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.md-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-muted);
+}
+.md-form > button {
+  align-self: flex-start;
+}
+.md-adding {
+  max-width: 640px;
+  padding: 24px;
+}
+.md-folder {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.md-folder ul {
+  max-height: 260px;
+  overflow: auto;
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.md-folder li > button {
+  justify-content: flex-start;
+  width: 100%;
+  border-radius: 0;
+  background: transparent;
+  font-weight: var(--weight-body);
+}
+.md-folder li.muted {
+  padding: 8px 14px;
+}
 .md-back {
   display: none;
 }

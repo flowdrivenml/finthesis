@@ -225,6 +225,8 @@ class _Cell:
     variable: str
     day: str
     code: str
+    # The call alone, with ``day`` as the name of its day.
+    call: str
 
 
 def _call(source: Source, number: int) -> _Cell:
@@ -272,7 +274,7 @@ def _call(source: Source, number: int) -> _Cell:
         lines.append("# Several days, if they fit in memory:")
         lines.append(f"# {variable} = pl.concat([{week} for n in range(7)])")
     lines.append(variable if family == "order" else f"{variable}.head()")
-    return _Cell(helper, function, variable, day_name, "\n".join(lines))
+    return _Cell(helper, function, variable, day_name, "\n".join(lines), call)
 
 
 def _table(target: DataTarget, data: str, notes: list[str]) -> tuple[str, list[str] | None]:
@@ -303,19 +305,31 @@ def _table(target: DataTarget, data: str, notes: list[str]) -> tuple[str, list[s
     return "timestamp", None
 
 
+def columns(target: DataTarget, data: str) -> list[str]:
+    """The names of a table without a heading row, or nothing."""
+    if target.source == "alpaca":
+        return []
+    if data == "order-book" and target.source == "gateio":
+        return _GATE_SPOT_BOOK if target.category == "spot" else _GATE_FUTURES_BOOK
+    return _table(target, data, [])[1] or []
+
+
 def _alpaca(source: Source, number: int) -> _Cell:
     variable, day_name = f"bars_{number}", f"day_{number}"
     first, last = source.first, source.last
+    call = (
+        f"alpaca_bars({str(source.folder)!r}, {day_name}, "
+        f"date({last.year}, {last.month}, {last.day}))"
+    )
     lines = [
         "# For your own research only. Do not share or publish this data.",
         "# Works with Alpaca: https://alpaca.markets",
         f"# {source.target.symbol}: {source.data}. Times are UTC; volume is in shares.",
         f"{day_name} = date({first.year}, {first.month}, {first.day})",
-        f"{variable} = alpaca_bars({str(source.folder)!r}, {day_name}, "
-        f"date({last.year}, {last.month}, {last.day}))",
+        f"{variable} = {call}",
         variable,
     ]
-    return _Cell(_ALPACA, "alpaca_bars", variable, day_name, "\n".join(lines))
+    return _Cell(_ALPACA, "alpaca_bars", variable, day_name, "\n".join(lines), call)
 
 
 def content(editor: editors.Editor, sources: Sequence[Source]) -> str:
@@ -342,6 +356,38 @@ def content(editor: editors.Editor, sources: Sequence[Source]) -> str:
         ],
     }
     return json.dumps(notebook, indent=2) + "\n"
+
+
+def loader(source: Source, text: str) -> tuple[str, str, str]:
+    """One cell for a notebook that exists: its code, its variable and its function.
+
+    Everything it needs is inside the function, so that no name in the notebook,
+    ``text``, is changed.
+    """
+    number = 1
+    while re.search(rf"\b(read_)?{re.sub(r'[^a-z0-9]', '_', source.data)}_{number}\b", text) or (
+        source.target.source == "alpaca" and re.search(rf"\b(read_)?bars_{number}\b", text)
+    ):
+        number += 1
+    cell = _call(source, number)
+    notes = [line for line in cell.code.splitlines() if line.startswith("#")][:2]
+    function, first = f"read_{cell.variable}", source.first
+    code = "\n".join(
+        [
+            "from datetime import date as _date",
+            "",
+            "",
+            *notes,
+            f"def {function}({cell.day}):",
+            _indented(_HEAD + "\n\n" + cell.helper + f"\n\nreturn {cell.call}").rstrip("\n"),
+            "",
+            "",
+            f"# Downloaded {source.first} to {source.last}. Change the day to load another.",
+            f"{cell.variable} = {function}(_date({first.year}, {first.month}, {first.day}))",
+            cell.variable,
+        ]
+    )
+    return code, cell.variable, function
 
 
 def single(editor: editors.Editor, code: str, names: str) -> str:

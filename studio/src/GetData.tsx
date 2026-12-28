@@ -1,18 +1,13 @@
 /** One page to get data: the kind first, then what, when and from where. */
-import { lazy, useEffect, useState } from "react";
-import {
-  keepPreviousData,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { lazy, useState } from "react";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { api, post, type Workspace } from "./api";
+import { Line, useDownloads, type Job } from "./downloads";
 import { projectTitle } from "./names";
 import type { components } from "./schema";
 import { AllOpenbb, TopicPanel, type Topic } from "./GetTopic";
 import Typed from "./Typed";
-import { myDataPath } from "./tools";
 import "./GetData.css";
 
 const DataSources = lazy(() => import("./DataSources"));
@@ -20,7 +15,6 @@ const DataSources = lazy(() => import("./DataSources"));
 type Catalogue = components["schemas"]["GetCatalogue"];
 type Kind = components["schemas"]["DataKind"];
 type Instrument = components["schemas"]["GetInstrument"];
-type Job = components["schemas"]["GetJob"];
 type Target = Instrument["targets"][string];
 type Type = Target["type"];
 
@@ -107,7 +101,6 @@ function Page(workspace: Workspace) {
   const [own, setOwn] = useState<Own>({ symbol: "", type: "spot" });
   const [also, setAlso] = useState<string[]>([]);
   const [then, setThen] = useState(remembered);
-  const client = useQueryClient();
 
   function set(changes: Record<string, string>) {
     const next = new URLSearchParams(location.search);
@@ -154,30 +147,10 @@ function Page(workspace: Workspace) {
       ),
     placeholderData: keepPreviousData,
   });
-  const queue = useQuery({
-    queryKey: ["get-data-queue"],
-    queryFn: ({ signal }) => api<{ jobs: Job[] }>("/get-data/queue", signal),
-    refetchInterval: (query) =>
-      query.state.data?.jobs.some((job) =>
-        ["queued", "running"].includes(job.state ?? ""),
-      )
-        ? 1000
-        : false,
-  });
-  const jobs = queue.data?.jobs ?? [];
-  const finished = jobs.filter((job) => job.state === "done").length;
-  useEffect(() => {
-    if (finished) void client.invalidateQueries({ queryKey: ["my-data"] });
-  }, [finished, client]);
-  const refresh = () =>
-    client.invalidateQueries({ queryKey: ["get-data-queue"] });
+  const { jobs, act, refresh } = useDownloads();
   const start = useMutation({
     mutationFn: (body: unknown) => post<Job>("/get-data/queue", body),
     onSuccess: refresh,
-  });
-  const act = useMutation({
-    mutationFn: (path: string) => post("/get-data/queue/" + path),
-    onSettled: refresh,
   });
   // What was ticked or refused for one kind does not follow to the next.
   function choose(kind: string) {
@@ -778,103 +751,5 @@ function Page(workspace: Workspace) {
         </div>
       </div>
     </>
-  );
-}
-
-const gigabytes = (bytes: number) =>
-  bytes >= 1e9
-    ? (bytes / 1e9).toFixed(1) + " GB"
-    : bytes >= 1e6
-      ? (bytes / 1e6).toFixed(1) + " MB"
-      : Math.ceil(bytes / 1e3) + " KB";
-
-function Line({
-  job,
-  kinds,
-  act,
-  navigate,
-}: {
-  job: Job;
-  kinds: Kind[];
-  act: (path: string) => void;
-  navigate: (path: string) => void;
-}) {
-  const names = [...new Set(job.parts.map((part) => part.kind))]
-    .map((id) => kinds.find((kind) => kind.id === id)?.name ?? id)
-    .join(", ");
-  const symbols = [...new Set(job.parts.map((part) => part.target.symbol))];
-  const source =
-    kinds.flatMap((kind) => kind.sources).find((s) => s.id === job.source)
-      ?.name ?? job.source;
-  const title = `${source} ${symbols.join(", ")} · ${names} · ${job.first}${
-    job.one_day ? " (one day)" : job.last === job.first ? "" : " to " + job.last
-  }`;
-  const running = job.state === "running";
-  const link = (path: string, label: string) => (
-    <a
-      className="button"
-      href={path}
-      onClick={(e) => {
-        e.preventDefault();
-        navigate(path);
-      }}
-    >
-      {label}
-    </a>
-  );
-  const opened = job.parts.find((part) => part.state === "done")?.dataset;
-  return (
-    <li aria-label={title}>
-      <div>
-        <strong>{title}</strong>
-        <span role="status">
-          {running
-            ? `Getting ${job.done} of ${job.files || "?"} files · ${gigabytes(job.bytes ?? 0)}`
-            : job.state === "queued"
-              ? "Waiting for the download before it."
-              : job.state === "confirm"
-                ? `This is ${job.size ? gigabytes(job.size) : "of unknown size"}. ${gigabytes(job.free ?? 0)} are free on this computer.`
-                : job.message}
-        </span>
-        {running && (
-          <progress
-            max={job.files || undefined}
-            value={job.done || undefined}
-          />
-        )}
-      </div>
-      <div className="row">
-        {(running || job.state === "queued") && (
-          <button type="button" onClick={() => act("stop")}>
-            Stop
-          </button>
-        )}
-        {job.state === "confirm" && (
-          <button
-            type="button"
-            className="primary"
-            onClick={() => act("continue?confirmed=true")}
-          >
-            Download anyway
-          </button>
-        )}
-        {(job.state === "stopped" || job.state === "failed") && (
-          <button type="button" onClick={() => act("continue")}>
-            Continue
-          </button>
-        )}
-        {job.notebook &&
-          link(
-            `/notebooks/${job.project}?show=${encodeURIComponent("notebooks/" + job.notebook)}`,
-            "Open notebook",
-          )}
-        {opened && link(myDataPath({ open: "raw/" + opened }), "Open")}
-        {!running && job.state !== "queued" && (
-          <button type="button" onClick={() => act("dismiss")}>
-            {job.state === "confirm" ? "Cancel" : "Clear"}
-          </button>
-        )}
-      </div>
-    </li>
   );
 }

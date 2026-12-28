@@ -237,3 +237,108 @@ test("two thousand datasets stay quick", { timeout: 110_000 }, () =>
     assert.equal(await page.locator(".md-row").count(), 400);
   }),
 );
+
+test("one dataset: notebook, days, format, files", { timeout: 110_000 }, () =>
+  studio(async ({ page, home, seed, shot, fits, go, outside }) => {
+    await seed();
+    await go("/my-data?open=raw/binance/linear/btcusdt/trades");
+    const panel = page.getByRole("complementary", { name: "Chosen data" });
+    await panel.getByRole("heading", { name: "Trades" }).waitFor();
+    await panel.getByText("1 January to 30 June 2026").waitFor();
+    await panel
+      .getByRole("listitem", { name: "2 days missing" })
+      .getByText(/^14 and 15 March 2026, about 238 MB\. .* free\.$/)
+      .waitFor();
+    await panel
+      .getByText(/converter for Binance trades isn’t ready yet/)
+      .waitFor();
+    assert.equal(
+      await panel.getByRole("button", { name: "Convert" }).count(),
+      0,
+    );
+    await panel.getByRole("link", { name: /funding.study/i }).waitFor();
+    await shot("panel");
+    // Opening asked nobody. A click does, and a source that is away is no error.
+    assert.equal(outside(), 0);
+    await panel.getByRole("button", { name: "Look for newer days" }).click();
+    await panel
+      .getByText(/Asking Binance|could not be reached/)
+      .first()
+      .waitFor();
+    // The page goes on meanwhile.
+    await panel.getByText("Files and source").click();
+    await panel.getByText("Version 1: 179 files").waitFor();
+    await panel
+      .getByText("Your data is unchanged.")
+      .waitFor({ timeout: 60_000 });
+    assert.ok(outside() > 0);
+
+    // A new notebook in a chosen project, and the same in one that exists.
+    await panel.getByRole("button", { name: "Use in a notebook" }).click();
+    const form = panel.getByRole("form", { name: "Use in a notebook" });
+    await form.getByLabel("Project").selectOption({ index: 1 });
+    await form.getByRole("button", { name: "Create the notebook" }).click();
+    await form.getByText("Added.").waitFor();
+    await form
+      .getByLabel("Notebook", { exact: true })
+      .selectOption({ index: 1 });
+    await form.getByRole("button", { name: "Add to this notebook" }).click();
+    await form.getByText(/Added as trades_1|already loads it/).waitFor();
+    await shot("panel-notebook");
+
+    // The rules of a source stay visible.
+    await page
+      .getByRole("button", { name: /^AAPL, Bars/ })
+      .first()
+      .click();
+    await panel.getByText("For your own research only.").waitFor();
+    await panel.getByText("Original and standard format").waitFor();
+    // A day the source did not have, and first rows from inside a zip.
+    await page.getByRole("button", { name: /Mark price/ }).click();
+    await panel
+      .getByText(
+        "The source had nothing for 3 November 2026 when we asked on 20 December 2026.",
+      )
+      .waitFor();
+    await panel.getByText("87421.10").waitFor();
+
+    // Moved files: look, see what was found, and only then save.
+    await promisify(execFile)("mv", [
+      join(home, "own files", "recording"),
+      join(home, "moved here"),
+    ]);
+    await page.reload();
+    await page.getByLabel("Any state").selectOption("Files not found");
+    await page.getByRole("button", { name: /My recording/ }).click();
+    await panel.getByRole("button", { name: "Find the files" }).click();
+    await panel.getByRole("button", { name: "moved here/" }).click();
+    await panel.getByText("30 files").waitFor();
+    await shot("find-files");
+    await panel.getByRole("button", { name: "Look in this folder" }).click();
+    await panel
+      .getByText(/None of them|found/)
+      .first()
+      .waitFor();
+
+    // My own files, added from a small form.
+    await promisify(execFile)("sh", [
+      "-c",
+      `mkdir "${home}/notes" && echo 1,2 > "${home}/notes/a.csv"`,
+    ]);
+    await go("/my-data");
+    await page.getByRole("button", { name: "Add my own files" }).click();
+    const add = page.getByRole("region", { name: "Add my own files" });
+    await add.getByRole("button", { name: "notes/" }).click();
+    await add.getByRole("button", { name: "Use this folder" }).click();
+    await add.getByLabel("Name").fill("Night notes");
+    await add.getByLabel("Kind").selectOption("Something else");
+    await shot("add-own");
+    await add.getByRole("button", { name: "Add", exact: true }).click();
+    await page.waitForURL(/open=raw\/my-files\/night-notes/);
+    await panel.getByText("These are your own files").waitFor();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fits();
+    await shot("panel-narrow");
+  }),
+);

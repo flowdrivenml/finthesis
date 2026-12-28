@@ -1856,8 +1856,178 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Notebook */
-        post: operations["notebook_api_v1_my_data_notebook_post"];
+        /** Use In Notebook */
+        post: operations["use_in_notebook_api_v1_my_data_notebook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** About */
+        get: operations["about_api_v1_my_data_about_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get Days */
+        post: operations["get_days_api_v1_my_data_get_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/work/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Begin */
+        post: operations["begin_api_v1_my_data_work__action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Works */
+        get: operations["works_api_v1_my_data_work_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_api_v1_my_data_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Find Files */
+        post: operations["find_files_api_v1_my_data_find_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/find/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Places */
+        post: operations["save_places_api_v1_my_data_find_save_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Folder */
+        get: operations["folder_api_v1_my_data_folder_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/folder/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Folder */
+        post: operations["open_folder_api_v1_my_data_folder_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/own": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Own */
+        post: operations["add_own_api_v1_my_data_own_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5635,10 +5805,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @enum {string} */
-        "Action-Input": "rename" | "duplicate" | "delete" | "move";
-        /** @enum {string} */
-        "Action-Output": "open" | "install" | "add" | "start" | "retry" | "website" | "none";
         /** AdapterJob */
         AdapterJob: {
             /**
@@ -5791,7 +5957,7 @@ export interface components {
             /** Version */
             version: string | null;
             opens: components["schemas"]["Opens"];
-            action: components["schemas"]["Action-Output"];
+            action: components["schemas"]["forge__studio__apps__routes__Action"];
             /**
              * Package
              * @default
@@ -7619,6 +7785,11 @@ export interface components {
              * Format: date
              */
             last: string;
+            /** Only */
+            only?: [
+                string,
+                string
+            ][] | null;
             /**
              * One Day
              * @default false
@@ -9284,6 +9455,43 @@ export interface components {
              */
             hold: boolean;
         };
+        /**
+         * MyAbout
+         * @description What the panel says besides the row and the files.
+         */
+        MyAbout: {
+            /** Original */
+            original: string | null;
+            /** Standard */
+            standard: string | null;
+            /** Can Get */
+            can_get: boolean;
+            /** Why */
+            why: string;
+            /** Get Data */
+            get_data: string;
+            /** Source Page */
+            source_page: string;
+            /** Day Bytes */
+            day_bytes: number;
+            /** Missing Bytes */
+            missing_bytes: number;
+            /**
+             * Converter
+             * @enum {string}
+             */
+            converter: "ready" | "absent" | "none";
+            /** Unconverted */
+            unconverted: components["schemas"]["MyDays"][];
+            /** Own */
+            own: boolean;
+            /** Keep */
+            keep: boolean;
+            /** Terms */
+            terms: string | null;
+            /** Works */
+            works: components["schemas"]["MyWork"][];
+        };
         /** MyAppend */
         MyAppend: {
             /**
@@ -9298,8 +9506,17 @@ export interface components {
              * Format: uuid
              */
             project: string;
-            /** Notebook */
+            /**
+             * Notebook
+             * @default
+             */
             notebook: string;
+            /**
+             * Editor
+             * @default marimo
+             * @enum {string}
+             */
+            editor: "marimo" | "jupyter";
         };
         /** MyAppended */
         MyAppended: {
@@ -9362,6 +9579,19 @@ export interface components {
             /** End */
             end: string | null;
         };
+        /** MyFolder */
+        MyFolder: {
+            /** Path */
+            path: string;
+            /** Parent */
+            parent: string | null;
+            /** Folders */
+            folders: string[];
+            /** Files */
+            files: string[];
+            /** Places */
+            places: string[];
+        };
         /** MyItem */
         MyItem: {
             /** Kind */
@@ -9403,6 +9633,16 @@ export interface components {
              */
             downloaded: boolean;
         };
+        /**
+         * MyMoved
+         * @description A file that was found again.
+         */
+        MyMoved: {
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+        };
         /** MyName */
         MyName: {
             /**
@@ -9441,6 +9681,30 @@ export interface components {
              * Format: date
              */
             asked: string;
+        };
+        /** MyOne */
+        MyOne: {
+            /** Id */
+            id: string;
+        };
+        /**
+         * MyOwn
+         * @description The user's own files, which stay where they are.
+         */
+        MyOwn: {
+            /** Path */
+            path: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "trades" | "order-book" | "bars" | "quotes" | "funding" | "open-interest" | "liquidations" | "other";
+            /** First */
+            first?: string | null;
+            /** Last */
+            last?: string | null;
         };
         /** MyPage */
         MyPage: {
@@ -9517,6 +9781,19 @@ export interface components {
             /** Unreadable */
             unreadable: string[];
         };
+        /** MySearch */
+        MySearch: {
+            /** Id */
+            id: string;
+            /** Folder */
+            folder: string;
+        };
+        /** MyStop */
+        MyStop: {
+            /** Id */
+            id: string;
+            action: components["schemas"]["forge__studio__my_dataset__Action"];
+        };
         /** MyUser */
         MyUser: {
             /** Id */
@@ -9538,6 +9815,67 @@ export interface components {
             files: number;
             /** State */
             state: string;
+        };
+        /** MyWanted */
+        MyWanted: {
+            /** Id */
+            id: string;
+            /** Days */
+            days: components["schemas"]["MyDays"][];
+        };
+        /** MyWork */
+        MyWork: {
+            /** Id */
+            id: string;
+            action: components["schemas"]["forge__studio__my_dataset__Action"];
+            /**
+             * State
+             * @default running
+             * @enum {string}
+             */
+            state: "running" | "done" | "failed" | "stopped";
+            /**
+             * Done
+             * @default 0
+             */
+            done: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Days
+             * @default []
+             */
+            days: components["schemas"]["MyDays"][];
+            /** Bytes */
+            bytes?: number | null;
+            /**
+             * Found
+             * @default []
+             */
+            found: components["schemas"]["MyMoved"][];
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Lost
+             * @default 0
+             */
+            lost: number;
+            /**
+             * Different
+             * @default []
+             */
+            different: string[];
         };
         /** NewsChart */
         NewsChart: {
@@ -9727,7 +10065,7 @@ export interface components {
             file: string;
             /** Version */
             version: string;
-            action: components["schemas"]["Action-Input"];
+            action: components["schemas"]["forge__lab__notebooks__Action"];
             name?: components["schemas"]["forge__studio__research__Name"] | null;
             /** Target */
             target?: string | null;
@@ -12130,7 +12468,7 @@ export interface components {
             id: string;
             /** Reason */
             reason: string;
-            action: components["schemas"]["Action-Output"];
+            action: components["schemas"]["forge__studio__apps__routes__Action"];
         };
         /** Summary */
         Summary: {
@@ -12401,6 +12739,8 @@ export interface components {
             version?: string | null;
         };
         /** @enum {string} */
+        forge__lab__notebooks__Action: "rename" | "duplicate" | "delete" | "move";
+        /** @enum {string} */
         forge__studio__adapters__Market: "spot" | "um" | "linear" | "inverse" | "option" | "swap";
         /** Wanted */
         forge__studio__adapters__Wanted: {
@@ -12428,6 +12768,8 @@ export interface components {
             /** Backup Id */
             backup_id: string;
         };
+        /** @enum {string} */
+        forge__studio__apps__routes__Action: "open" | "install" | "add" | "start" | "retry" | "website" | "none";
         /** Removal */
         forge__studio__apps__routes__Removal: {
             /**
@@ -12518,6 +12860,8 @@ export interface components {
         forge__studio__market_policies__Name: string;
         /** @enum {string} */
         forge__studio__markets__Market: "stocks" | "etfs" | "indices" | "forex";
+        /** @enum {string} */
+        forge__studio__my_dataset__Action: "look" | "convert" | "find" | "check" | "add";
         /** Confirmation */
         forge__studio__operations__Confirmation: {
             /**
@@ -16139,7 +16483,7 @@ export interface operations {
             };
         };
     };
-    notebook_api_v1_my_data_notebook_post: {
+    use_in_notebook_api_v1_my_data_notebook_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -16159,6 +16503,332 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyAppended"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    about_api_v1_my_data_about_get: {
+        parameters: {
+            query: {
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAbout"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_days_api_v1_my_data_get_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyWanted"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    begin_api_v1_my_data_work__action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action: "look" | "convert" | "check";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyOne"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyWork"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    works_api_v1_my_data_work_get: {
+        parameters: {
+            query: {
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyWork"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_v1_my_data_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyStop"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyWork"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_files_api_v1_my_data_find_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MySearch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyWork"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_places_api_v1_my_data_find_save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyOne"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    folder_api_v1_my_data_folder_get: {
+        parameters: {
+            query?: {
+                path?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyFolder"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_folder_api_v1_my_data_folder_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyOne"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyOne"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_own_api_v1_my_data_own_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyOwn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyWork"];
                 };
             };
             /** @description Validation Error */
