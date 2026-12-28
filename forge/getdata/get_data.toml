@@ -119,6 +119,14 @@ spot = "Since 2013"
 detail = "Only your pair is read from their ZIPs"
 note = "Free. Newest days come slowly, 1,000 trades a request."
 
+[[market.source]]
+id = "hyperliquid"
+page = true
+perpetual = "From their own files"
+detail = "Their own files"
+price = "You pay Amazon"
+note = "Costs money. CryptoHFTData has Hyperliquid free since Sep 2025."
+
 [[market]]
 id = "option-trades"
 group = "Trades"
@@ -198,6 +206,14 @@ perpetual = "Since Jun 2025"
 detail = "Recorded from nine exchanges"
 note = "A recording by CryptoHFTData, not the exchange's own file."
 
+[[market.source]]
+id = "hyperliquid"
+page = true
+perpetual = "From their own files"
+detail = "Their own files"
+price = "You pay Amazon"
+note = "Costs money. CryptoHFTData has Hyperliquid free since Sep 2025."
+
 [[market]]
 id = "funding"
 group = "Futures and options"
@@ -225,6 +241,14 @@ page = true
 perpetual = "Since Jun 2025"
 detail = "Recorded from nine exchanges"
 note = "A recording by CryptoHFTData, not the exchange's own file."
+
+[[market.source]]
+id = "hyperliquid"
+page = true
+perpetual = "From their own files"
+detail = "Their own files"
+price = "You pay Amazon"
+note = "Costs money. CryptoHFTData has Hyperliquid free since Sep 2025."
 
 [[market]]
 id = "open-interest"
@@ -256,6 +280,14 @@ page = true
 perpetual = "Since Jan 2025"
 detail = "Every market in one file a day"
 note = "Free public files. One day holds all markets, so it is large."
+
+[[market.source]]
+id = "hyperliquid"
+page = true
+perpetual = "From their own files"
+detail = "Their own files"
+price = "You pay Amazon"
+note = "Costs money. CryptoHFTData has Hyperliquid free since Sep 2025."
 
 # Companies, economy and options, through OpenBB 5. Each call was run once.
 # FRED's two need the user's own free key and could not be run here.

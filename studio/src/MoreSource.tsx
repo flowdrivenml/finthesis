@@ -103,6 +103,8 @@ function Page({
   const [chosen, setChosen] = useState<string[]>([]);
   const [refresh, setRefresh] = useState(false);
   const [yes, setYes] = useState(false);
+  // Where asking which files exist costs money too.
+  const [mayAsk, setMayAsk] = useState(false);
   const [then, setThen] = useState<"notebook" | "download">("notebook");
   const [picked, setProject] = useState("");
   // Projects can arrive after the page is drawn.
@@ -147,8 +149,10 @@ function Page({
       plan: await post<Plan>(`/get-data/more/${id}/plan`, {
         ...request,
         login,
+        yes: mayAsk,
       }),
     }),
+    onSettled: () => setMayAsk(false),
   });
   const shown = plan.data?.asked === asked ? plan.data.plan : undefined;
   const queue = useQuery({
@@ -501,10 +505,32 @@ function Page({
             </label>
           </div>
         )}
+        {info.cost && !shown && (
+          <div className="ms-cost">
+            <p>
+              <strong>{info.cost}</strong>{" "}
+              <a href={info.cost_url} target="_blank" rel="noreferrer">
+                Amazon&apos;s prices
+              </a>
+            </p>
+            <label>
+              <input
+                type="checkbox"
+                checked={mayAsk}
+                onChange={(e) => setMayAsk(e.target.checked)}
+              />
+              Yes, ask Amazon which files there are. It charges for this too.
+            </label>
+          </div>
+        )}
         <div className="row">
           <button
             type="button"
-            disabled={!chosen.length || plan.isPending}
+            disabled={
+              !chosen.length ||
+              plan.isPending ||
+              (!!info.cost && (!mayAsk || !login))
+            }
             onClick={() => plan.mutate()}
           >
             {plan.isPending ? "Looking…" : "Show what will be downloaded"}

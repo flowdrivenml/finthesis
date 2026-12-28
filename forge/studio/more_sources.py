@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from forge.getdata import engine, more
 from forge.getdata.jobs import GetJob, GetKind, GetPart, Queue
-from forge.getdata.more import cryptohftdata
+from forge.getdata.more import cryptohftdata, hyperliquid
 from forge.getdata.more.base import SourceInfo, SourceMarket, SourcePlan, Web
 from forge.getdata.targets import SourceTarget
 from forge.shared.errors import FinThesisError
@@ -50,15 +50,15 @@ class SourceRequest(SourceList):
     first: date
     last: date
     refresh: bool = False
+    # Where asking costs money: the name of a login and one clear yes.
+    login: str = Field(default="", max_length=128)
+    yes: bool = False
 
 
 class SourceGet(SourceRequest):
     then: Literal["notebook", "download"] = "download"
     project: str | None = None
     editor: Literal["marimo", "jupyter"] = "marimo"
-    # For a download that costs money: the name of a login and one clear yes.
-    login: str = Field(default="", max_length=128)
-    yes: bool = False
 
 
 class SourceKey(BaseModel):
@@ -164,13 +164,24 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
         chosen = targets(id, body)
         ctx = downloads.context(source=id)
         ctx.refresh = body.refresh
-        if isinstance(body, SourceGet):
-            ctx.login = body.login
+        ctx.login = body.login
         return chosen, await source(id).plan(ctx, chosen, body.data, body.first, body.last)
+
+    @api.get("/{id}/logins")
+    async def logins(id: str) -> list[str]:
+        if not source(id).INFO.takes_login:
+            raise HTTPException(404, "This source takes no login.")
+        try:
+            return await hyperliquid.logins()
+        except _ERRORS as error:
+            raise _said(error) from None
 
     @api.post("/{id}/plan")
     async def plan(id: str, body: SourceRequest) -> SourcePlan:
         try:
+            # Looking is charged too, so it needs its own yes.
+            if source(id).INFO.cost and not (body.yes and body.login):
+                raise FinThesisError("Say yes to the cost first, and choose a login.")
             return (await planned(id, body))[1]
         except _ERRORS as error:
             raise _said(error) from None

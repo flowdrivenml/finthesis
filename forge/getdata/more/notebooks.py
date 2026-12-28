@@ -60,8 +60,21 @@ _KRAKEN = '''def kraken_trades(folder, day):
         )
     )'''
 
+_HYPERLIQUID = '''def hyperliquid_bytes(folder, day, number=0):
+    """One of Hyperliquid's files of a UTC day, unpacked. number counts them from the first."""
+    import pyarrow
+
+    path = files_of(folder, day)[number]
+    with pyarrow.input_stream(str(path), compression="lz4") as unpacked:
+        return unpacked.read()'''
+
 # The helpers, and the names each gives the other cells.
-GIVEN = {_HOURS: ["recorded_hours"], _LIGHTER: ["lighter_day"], _KRAKEN: ["kraken_trades"]}
+GIVEN = {
+    _HOURS: ["recorded_hours"],
+    _LIGHTER: ["lighter_day"],
+    _KRAKEN: ["kraken_trades"],
+    _HYPERLIQUID: ["hyperliquid_bytes"],
+}
 
 _UNITS = (
     '# Numbers are written as text to keep every digit: pl.col("price").cast(pl.Float64).\n'
@@ -103,6 +116,8 @@ def cell(
 ) -> tuple[str, str, str, str, str]:
     day_name = f"day_{number}"
     variable = f"{data.replace('-', '_')}_{number}"
+    if target.source == "hyperliquid":
+        return _hyperliquid(target, data, folder, first, last, day_name, variable)
     if target.source == "kraken":
         return _kraken(target, folder, first, last, day_name, variable)
     if target.source == "lighter":
@@ -181,3 +196,42 @@ def _kraken(
         f"{variable}.head()",
     ]
     return _KRAKEN, "kraken_trades", variable, day_name, "\n".join(lines)
+
+
+def _hyperliquid(
+    target: SourceTarget,
+    data: str,
+    folder: Path,
+    first: date,
+    last: date,
+    day_name: str,
+    variable: str,
+) -> tuple[str, str, str, str, str]:
+    lines = [
+        f"# Hyperliquid, {target.symbol}: {data}. Its own files, unpacked here as they are.",
+        "# Hyperliquid does not document their columns. Times are UTC.",
+    ]
+    read = f"hyperliquid_bytes({str(folder)!r}, {day_name})"
+    lines += [
+        f"# Downloaded {first} to {last}. Change the day to load another.",
+        f"{day_name} = date({first.year}, {first.month}, {first.day})",
+    ]
+    if data == "order-book":
+        lines += [
+            "# One file is one hour of one coin: add a number to read a later hour.",
+            f"{variable} = pl.read_ndjson({read})",
+        ]
+    elif data == "trades":
+        lines += [
+            f"# Every coin is in here, not only {target.symbol}. One file is one part of the day.",
+            f"{variable} = pl.read_ndjson({read})",
+        ]
+    else:
+        lines += [
+            "# The day's file holds every coin, with funding and open interest together.",
+            f"{variable} = pl.read_csv({read})",
+            f'if "coin" in {variable}.columns:',
+            f'    {variable} = {variable}.filter(pl.col("coin") == {target.symbol!r})',
+        ]
+    lines.append(f"{variable}.head()")
+    return _HYPERLIQUID, "hyperliquid_bytes", variable, day_name, "\n".join(lines)

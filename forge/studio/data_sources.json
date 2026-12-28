@@ -339,27 +339,31 @@
   {
    "id": "hyperliquid",
    "name": "Hyperliquid",
-   "about": "Order book snapshots and trades. The user pays AWS for the download.",
+   "about": "Its own order book, funding and trade files. You pay Amazon for the transfer.",
    "website": "https://hyperliquid.xyz",
-   "terms": "Check its terms before sharing the data.",
+   "terms": "Amazon charges you for the download. Its website terms exclude some countries, the US too.",
    "access": "paid",
-   "tag": "Later",
+   "tag": "",
    "data": [
     {
      "type": "trades",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "snapshots",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "funding",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "open_interest",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     }
    ],
    "ccxt": {

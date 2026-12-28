@@ -64,6 +64,7 @@ def test_works_means_the_downloader_accepts_it() -> None:
         "cryptohftdata": {"trades", "order_book", "funding", "open_interest", "liquidations"},
         "lighter": {"trades", "open_interest", "mark_prices"},
         "kraken": {"trades"},
+        "hyperliquid": {"trades", "snapshots", "funding", "open_interest"},
     }
     assert all(
         item.status == "works"

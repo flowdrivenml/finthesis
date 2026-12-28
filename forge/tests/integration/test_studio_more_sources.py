@@ -6,6 +6,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
+from forge.getdata import catalogue, more
 from forge.getdata.jobs import Queue
 from forge.getdata.more import cryptohftdata
 from forge.studio import more_sources
@@ -82,3 +83,9 @@ async def test_a_key_is_saved_only_once_accepted(tmp_path: Path) -> None:
         for path in tmp_path.rglob("*")  # noqa: ASYNC240
         if path.is_file()
     )
+
+
+def test_a_source_that_costs_money_is_never_called_free() -> None:
+    offers = [s for kind in catalogue.load().kinds for s in kind.sources if s.page]
+    for offer in offers:
+        assert (offer.price != "Free") == bool(more.SOURCES[offer.id].INFO.cost), offer.id

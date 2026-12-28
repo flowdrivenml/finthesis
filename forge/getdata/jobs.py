@@ -183,6 +183,17 @@ class Queue:
             job = self._find(job_id)
             if job.state in ("queued", "running"):
                 return job.model_copy(deep=True)
+            if more.costs(job.source):
+                # One yes is for one run: going on again costs money again.
+                job.refresh = False
+                if not confirmed:
+                    job.state = "confirm"
+                    job.message = (
+                        "Going on asks Amazon again, and Amazon charges you for it. Only "
+                        "files that are not here yet are downloaded."
+                    )
+                    self._save()
+                    return job.model_copy(deep=True)
             job.state, job.message = "queued", ""
             job.confirmed = job.confirmed or confirmed
             self._stop.discard(job.id)
@@ -230,6 +241,8 @@ class Queue:
             except Exception as error:  # Whatever happens, the page must hear of it.
                 job.state, job.message = "failed", f"The download failed ({type(error).__name__})."
             with self._lock:
+                if more.costs(job.source):
+                    job.confirmed = False
                 self._save()
 
     def _run(self, job: GetJob) -> None:

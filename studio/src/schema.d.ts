@@ -1933,6 +1933,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/get-data/more/{id}/logins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Logins */
+        get: operations["logins_api_v1_get_data_more__id__logins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/get-data/more/{id}/plan": {
         parameters: {
             query?: never;
@@ -9353,7 +9370,7 @@ export interface components {
             hold: boolean;
         };
         /** @enum {string} */
-        MoreId: "cryptohftdata" | "lighter" | "kraken";
+        MoreId: "cryptohftdata" | "lighter" | "kraken" | "hyperliquid";
         /** MyAppend */
         MyAppend: {
             /**
@@ -11724,6 +11741,16 @@ export interface components {
              */
             refresh: boolean;
             /**
+             * Login
+             * @default
+             */
+            login: string;
+            /**
+             * Yes
+             * @default false
+             */
+            yes: boolean;
+            /**
              * Then
              * @default download
              * @enum {string}
@@ -11737,16 +11764,6 @@ export interface components {
              * @enum {string}
              */
             editor: "marimo" | "jupyter";
-            /**
-             * Login
-             * @default
-             */
-            login: string;
-            /**
-             * Yes
-             * @default false
-             */
-            yes: boolean;
         };
         /**
          * SourceInfo
@@ -11903,6 +11920,16 @@ export interface components {
              * @default false
              */
             refresh: boolean;
+            /**
+             * Login
+             * @default
+             */
+            login: string;
+            /**
+             * Yes
+             * @default false
+             */
+            yes: boolean;
         };
         /** SourceState */
         SourceState: {
@@ -16571,6 +16598,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceMarkets"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logins_api_v1_get_data_more__id__logins_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
             /** @description Validation Error */

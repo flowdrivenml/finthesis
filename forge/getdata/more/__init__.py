@@ -9,7 +9,7 @@ from datetime import date
 from typing import Protocol
 
 from ..targets import SourceTarget
-from . import cryptohftdata, kraken, lighter
+from . import cryptohftdata, hyperliquid, kraken, lighter
 from .base import Context, SourceInfo, SourceMarket, SourcePlan
 
 
@@ -27,4 +27,14 @@ class Source(Protocol):
     ) -> None: ...
 
 
-SOURCES: dict[str, Source] = {"cryptohftdata": cryptohftdata, "lighter": lighter, "kraken": kraken}
+SOURCES: dict[str, Source] = {
+    "cryptohftdata": cryptohftdata,
+    "lighter": lighter,
+    "kraken": kraken,
+    "hyperliquid": hyperliquid,
+}
+
+
+def costs(source: str) -> bool:
+    """Whether every download from this source is charged to the person."""
+    return source in SOURCES and bool(SOURCES[source].INFO.cost)
