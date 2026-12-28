@@ -1,0 +1,1204 @@
+# What each detail means, in plain words. The only place for these names: the
+# API, the page and the command line read it.
+#
+# id      never changes: saved columns, filters and links use it
+# column  the common column that holds it. The raw fields are the same detail
+#         and are not listed a second time.
+# fields  the exchange's own names. "a|b:name" counts only in those sections.
+# show    text, number, amount, money, percent, times, hours, date, yes/no, list
+# zero    "none": 0 or -1 mean no limit, or not given
+# scale   "percent": the exchange sends 30 for 30%; "bips": hundredths of a percent
+# unit    for amounts and money, when it is not the usual one (units.py)
+# checked the official pages the explanation was checked against
+
+topics = ["Basics", "Dates", "Order sizes", "Price rules", "Leverage and fees", "Order types", "Limits", "Risk", "Options", "Technical"]
+
+[sets]
+"Simple" = ["exchange", "type", "status", "price_step", "smallest_order"]
+"Before placing an order" = ["smallest_order", "smallest_order_value", "largest_market_order", "price_step", "size_step"]
+"Leverage and fees" = ["max_leverage", "funding_hours", "maker_fee", "taker_fee"]
+"Options" = ["expires", "strike", "option_side", "smallest_order"]
+
+[[detail]]
+id = "exchange"
+name = "Exchange"
+about = "Where it is traded"
+topic = "Basics"
+show = "text"
+column = "exchange"
+
+[[detail]]
+id = "symbol"
+name = "Symbol"
+about = "The exact name the exchange uses"
+topic = "Basics"
+show = "text"
+column = "symbol"
+fields = { binance = ["symbol"], bybit = ["symbol"], okx = ["instId"], bitget = ["symbol"], gateio = ["name", "id"], hyperliquid = ["name"], deribit = ["instrument_name"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md", "https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "type"
+name = "Type"
+about = "Spot, perpetual, future or option"
+topic = "Basics"
+show = "text"
+column = "type"
+fields = { okx = ["instType"], bitget = ["type"], deribit = ["kind"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "status"
+name = "Status"
+about = "Whether you can trade it now"
+topic = "Basics"
+show = "text"
+column = "status"
+fields = { binance = ["status", "contractStatus"], bybit = ["status"], okx = ["state"], bitget = ["status"], gateio = ["trade_status", "status"], deribit = ["state", "is_active"], hyperliquid = ["isDelisted"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md", "https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/CurrencyPair.md", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "base"
+name = "Base"
+about = "What you buy or sell"
+topic = "Basics"
+show = "text"
+column = "base"
+fields = { binance = ["baseAsset"], bybit = ["baseCoin"], okx = ["baseCcy"], bitget = ["baseCoin"], gateio = ["base"], deribit = ["base_currency"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md", "https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/CurrencyPair.md", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "quote"
+name = "Quoted in"
+about = "The money the price is shown in"
+topic = "Basics"
+show = "text"
+column = "quote"
+fields = { binance = ["quoteAsset"], bybit = ["quoteCoin"], okx = ["quoteCcy"], bitget = ["quoteCoin"], gateio = ["quote"], deribit = ["counter_currency", "quote_currency"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md", "https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/CurrencyPair.md", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "settle"
+name = "Settled in"
+about = "The coin your profit and loss is paid in"
+topic = "Basics"
+show = "text"
+column = "settle"
+fields = { binance = ["marginAsset"], bybit = ["settleCoin"], okx = ["settleCcy"], deribit = ["settlement_currency"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "coin"
+name = "Coin"
+about = "The same coin on every exchange, so you can compare it"
+topic = "Basics"
+show = "text"
+column = "coin"
+
+[[detail]]
+id = "coin_multiplier"
+name = "Coins in one unit"
+about = "Some instruments bundle cheap coins: 1000PEPE is 1,000 PEPE"
+topic = "Basics"
+show = "number"
+column = "coin_multiplier"
+
+[[detail]]
+id = "underlying"
+name = "Based on"
+about = "The price this instrument follows"
+topic = "Basics"
+show = "text"
+fields = { binance = ["underlying", "pair"], okx = ["uly"], gateio = ["underlying"], deribit = ["price_index"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/DeliveryContract.md", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "underlying_type"
+name = "Kind of asset"
+about = "For example a coin, a stock or a commodity"
+topic = "Basics"
+show = "text"
+fields = { binance = ["underlyingType"], deribit = ["underlying_type"], bitget = ["symbolType"], okx = ["instCategory"] }
+values = { okx = { "1" = "Crypto", "3" = "Stocks", "4" = "Commodities", "5" = "Forex", "6" = "Bonds" } }
+checked = ["https://www.bitget.com/api-doc/uta/public/Instruments", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "full_name"
+name = "Full name"
+about = "The name of the coin or company written out"
+topic = "Basics"
+show = "text"
+fields = { bybit = ["fullName"], bitget = ["fullName"], gateio = ["base_name"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/CurrencyPair.md"]
+
+[[detail]]
+id = "contract_direction"
+name = "Linear or inverse"
+about = "Inverse contracts are paid in the coin itself, linear ones in money"
+topic = "Basics"
+show = "text"
+fields = { okx = ["ctType"], gateio = ["futures_usdt|futures_btc|delivery_usdt:type"], deribit = ["instrument_type"] }
+values = { okx = { "linear" = "Linear", "inverse" = "Inverse" }, gateio = { "direct" = "Linear", "inverse" = "Inverse" }, deribit = { "linear" = "Linear", "reversed" = "Inverse" } }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://github.com/gateio/gateapi-python/blob/master/docs/DeliveryContract.md", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "market_region"
+name = "Stock market"
+about = "The country whose market hours the underlying share follows"
+topic = "Basics"
+show = "text"
+fields = { bybit = ["marketRegion"], bitget = ["marketRegion"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "underlying_ticker"
+name = "Share ticker"
+about = "The ticker of the underlying share on its own market"
+topic = "Basics"
+show = "text"
+fields = { bybit = ["underlyingTicker"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "shares_per_token"
+name = "Shares per token"
+about = "How many shares one stock token stands for"
+topic = "Basics"
+show = "number"
+fields = { bybit = ["xstockMultiplier"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "real_world_asset"
+name = "Real-world asset"
+about = "It follows something outside crypto, such as a share"
+topic = "Basics"
+show = "yes/no"
+fields = { bitget = ["isRwa"] }
+checked = ["https://www.bitget.com/api-doc/uta/public/Instruments"]
+
+[[detail]]
+id = "stock_token"
+name = "Real stock token"
+about = "A token that stands for a real share"
+topic = "Basics"
+show = "yes/no"
+fields = { bitget = ["isReality"] }
+checked = ["https://www.bitget.com/api-doc/uta/public/Instruments"]
+
+[[detail]]
+id = "warning_label"
+name = "Warning label"
+about = "The exchange has marked this for special care"
+topic = "Basics"
+show = "yes/no"
+fields = { bybit = ["stTag"], gateio = ["st_tag"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument", "https://github.com/gateio/gateapi-python/blob/master/docs/CurrencyPair.md"]
+
+[[detail]]
+id = "pre_market"
+name = "Not fully launched"
+about = "Traded early, before the coin is widely available"
+topic = "Basics"
+show = "yes/no"
+fields = { bybit = ["isPreListing"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "listed"
+name = "Listed"
+about = "The day trading started"
+topic = "Dates"
+show = "date"
+column = "listed"
+fields = { binance = ["onboardDate"], bybit = ["launchTime"], okx = ["listTime"], bitget = ["launchTime"], gateio = ["create_time", "buy_start"], deribit = ["creation_timestamp"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/OptionsContract.md", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "expires"
+name = "Expires"
+about = "The day a future or option ends"
+topic = "Dates"
+show = "date"
+column = "expires"
+fields = { binance = ["deliveryDate", "expiryDate"], okx = ["expTime"], gateio = ["expire_time", "expiration_time"], deribit = ["expiration_timestamp"], bitget = ["deliveryTime"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/DeliveryContract.md", "https://github.com/gateio/gateapi-python/blob/master/docs/OptionsContract.md", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "delivery_or_delisting"
+name = "Ends on"
+about = "For a future, the day it ends. For a perpetual, the day it is removed"
+topic = "Dates"
+show = "date"
+fields = { bybit = ["deliveryTime"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "delisted"
+name = "Delisting"
+about = "The day it was, or will be, removed"
+topic = "Dates"
+show = "date"
+column = "delisted"
+fields = { bitget = ["offTime"], gateio = ["spot:delisting_time"] }
+checked = ["https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://github.com/gateio/gateapi-python/blob/master/docs/CurrencyPair.md"]
+
+[[detail]]
+id = "removed_on"
+name = "Removed"
+about = "The day the contract was taken off the exchange"
+topic = "Dates"
+show = "date"
+fields = { gateio = ["delisted_time"] }
+checked = ["https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md"]
+
+[[detail]]
+id = "closing_only_from"
+name = "Closing only from"
+about = "From then on you can only close positions, not open new ones"
+topic = "Dates"
+show = "date"
+fields = { gateio = ["futures_usdt|futures_btc:delisting_time"], bitget = ["limitOpenTime"] }
+checked = ["https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://www.bitget.com/api-doc/uta/public/Instruments"]
+
+[[detail]]
+id = "leaving"
+name = "Being removed"
+about = "The exchange has announced that it will remove this"
+topic = "Dates"
+show = "yes/no"
+fields = { gateio = ["in_delisting"] }
+checked = ["https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://github.com/gateio/gateapi-python/blob/master/docs/DeliveryContract.md"]
+
+[[detail]]
+id = "selling_opens"
+name = "Selling opens"
+about = "The time you can first sell it"
+topic = "Dates"
+show = "date"
+fields = { gateio = ["sell_start"] }
+checked = ["https://github.com/gateio/gateapi-python/blob/master/docs/CurrencyPair.md"]
+
+[[detail]]
+id = "normal_trading_from"
+name = "Normal trading from"
+about = "When the opening auction or early phase ended or ends"
+topic = "Dates"
+show = "date"
+fields = { okx = ["contTdSwTime", "preMktSwTime"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "delivery_starts"
+name = "Delivery starts"
+about = "When a future starts to be paid out"
+topic = "Dates"
+show = "date"
+fields = { bitget = ["deliveryStartTime"] }
+checked = ["https://www.bitget.com/api-doc/uta/public/Instruments"]
+
+[[detail]]
+id = "price_step"
+name = "Price step"
+about = "The smallest amount the price can move"
+topic = "Price rules"
+show = "number"
+column = "price_step"
+fields = { binance = ["filters.PRICE_FILTER.tickSize"], bybit = ["priceFilter.tickSize"], okx = ["tickSz"], bitget = ["priceMultiplier"], gateio = ["order_price_round", "precision"], deribit = ["tick_size"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md", "https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "min_price"
+name = "Lowest order price"
+about = "You cannot place an order below this price"
+topic = "Price rules"
+show = "number"
+zero = "none"
+fields = { binance = ["filters.PRICE_FILTER.minPrice"], bybit = ["priceFilter.minPrice"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md", "https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "max_price"
+name = "Highest order price"
+about = "You cannot place an order above this price"
+topic = "Price rules"
+show = "number"
+zero = "none"
+fields = { binance = ["filters.PRICE_FILTER.maxPrice"], bybit = ["priceFilter.maxPrice"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md", "https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "price_steps_by_price"
+name = "Higher price steps"
+about = "The price step gets larger when the price is higher"
+topic = "Price rules"
+show = "list"
+fields = { deribit = ["tick_size_steps"], bybit = ["priceFilter.tickSizeStep"] }
+checked = ["https://docs.deribit.com/api-reference/market-data/public-get_instruments", "https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "price_deviation"
+name = "Allowed distance from mark"
+about = "How far from the mark price an order may be"
+topic = "Price rules"
+show = "percent"
+fields = { gateio = ["order_price_deviate"] }
+checked = ["https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://github.com/gateio/gateapi-python/blob/master/docs/OptionsContract.md"]
+
+[[detail]]
+id = "buy_price_limit"
+name = "Highest buy above market"
+about = "How far above the market price a buy order may be"
+topic = "Price rules"
+show = "percent"
+fields = { bitget = ["buyLimitPriceRatio"] }
+checked = ["https://www.bitget.com/api-doc/uta/public/Instruments"]
+
+[[detail]]
+id = "sell_price_limit"
+name = "Lowest sell below market"
+about = "How far below the market price a sell order may be"
+topic = "Price rules"
+show = "percent"
+fields = { bitget = ["sellLimitPriceRatio"] }
+checked = ["https://www.bitget.com/api-doc/uta/public/Instruments"]
+
+[[detail]]
+id = "first_minutes_band"
+name = "Price band at launch"
+about = "How far prices may move during the first ten minutes"
+topic = "Price rules"
+show = "percent"
+fields = { okx = ["initPxLmtPct"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "normal_band"
+name = "Price band"
+about = "How far order prices may be from the market in normal trading"
+topic = "Price rules"
+show = "percent"
+fields = { okx = ["floatPxLmtPct"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "band_ceiling"
+name = "Price band ceiling"
+about = "The most an order price may ever differ from the index price"
+topic = "Price rules"
+show = "percent"
+fields = { okx = ["maxPxLmtPct"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "buy_high_factor"
+name = "Highest buy price factor"
+about = "A buy price may be at most the recent average times this"
+topic = "Price rules"
+show = "times"
+fields = { binance = ["filters.PERCENT_PRICE_BY_SIDE.bidMultiplierUp"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md"]
+
+[[detail]]
+id = "buy_low_factor"
+name = "Lowest buy price factor"
+about = "A buy price must be at least the recent average times this"
+topic = "Price rules"
+show = "times"
+fields = { binance = ["filters.PERCENT_PRICE_BY_SIDE.bidMultiplierDown"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md"]
+
+[[detail]]
+id = "sell_high_factor"
+name = "Highest sell price factor"
+about = "A sell price may be at most the recent average times this"
+topic = "Price rules"
+show = "times"
+fields = { binance = ["filters.PERCENT_PRICE_BY_SIDE.askMultiplierUp"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md"]
+
+[[detail]]
+id = "sell_low_factor"
+name = "Lowest sell price factor"
+about = "A sell price must be at least the recent average times this"
+topic = "Price rules"
+show = "times"
+fields = { binance = ["filters.PERCENT_PRICE_BY_SIDE.askMultiplierDown"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md"]
+
+[[detail]]
+id = "mark_price_step"
+name = "Mark price step"
+about = "The smallest amount the mark price can move"
+topic = "Price rules"
+show = "number"
+fields = { gateio = ["mark_price_round"] }
+checked = ["https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://github.com/gateio/gateapi-python/blob/master/docs/DeliveryContract.md", "https://github.com/gateio/gateapi-python/blob/master/docs/OptionsContract.md"]
+
+[[detail]]
+id = "size_step"
+name = "Size step"
+about = "Order sizes go up by this amount"
+topic = "Order sizes"
+show = "amount"
+column = "size_step"
+fields = { binance = ["filters.LOT_SIZE.stepSize"], bybit = ["lotSizeFilter.qtyStep", "lotSizeFilter.basePrecision"], okx = ["lotSz"], bitget = ["quantityMultiplier"], hyperliquid = ["szDecimals", "baseToken.szDecimals"], gateio = ["amount_precision"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md", "https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/tick-and-lot-size"]
+
+[[detail]]
+id = "smallest_order"
+name = "Smallest order"
+about = "The least you can buy or sell"
+topic = "Order sizes"
+show = "amount"
+column = "smallest_order"
+fields = { binance = ["filters.LOT_SIZE.minQty"], bybit = ["lotSizeFilter.minOrderQty"], okx = ["minSz"], bitget = ["minOrderQty"], gateio = ["order_size_min", "min_base_amount"], deribit = ["min_trade_amount"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md", "https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://github.com/gateio/gateapi-python/blob/master/docs/CurrencyPair.md", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "smallest_order_value"
+name = "Smallest order value"
+about = "The least an order can be worth"
+topic = "Order sizes"
+show = "money"
+column = "smallest_order_value"
+fields = { binance = ["filters.NOTIONAL.minNotional", "filters.MIN_NOTIONAL.notional"], bybit = ["lotSizeFilter.minNotionalValue", "lotSizeFilter.minOrderAmt"], bitget = ["minOrderAmount"], gateio = ["min_quote_amount"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md", "https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/CurrencyPair.md"]
+
+[[detail]]
+id = "largest_order"
+name = "Largest limit order"
+about = "The most you can put in one limit order"
+topic = "Order sizes"
+show = "amount"
+zero = "none"
+fields = { binance = ["filters.LOT_SIZE.maxQty"], bybit = ["spot:lotSizeFilter.maxLimitOrderQty", "linear|inverse|option:lotSizeFilter.maxOrderQty"], okx = ["maxLmtSz"], bitget = ["maxOrderQty"], gateio = ["order_size_max", "max_base_amount"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md", "https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://github.com/gateio/gateapi-python/blob/master/docs/CurrencyPair.md"]
+
+[[detail]]
+id = "largest_market_order"
+name = "Largest market order"
+about = "The most you can buy or sell at once at the current price"
+topic = "Order sizes"
+show = "amount"
+zero = "none"
+fields = { binance = ["filters.MARKET_LOT_SIZE.maxQty"], bybit = ["linear|inverse:lotSizeFilter.maxMktOrderQty", "spot:lotSizeFilter.maxMarketOrderQty"], okx = ["maxMktSz"], bitget = ["maxMarketOrderQty"] }
+units = { "okx:SPOT:maxMktSz" = "quote" }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md", "https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://www.bitget.com/api-doc/uta/public/Instruments"]
+
+[[detail]]
+id = "largest_order_value"
+name = "Largest order value"
+about = "The most one order can be worth"
+topic = "Order sizes"
+show = "money"
+zero = "none"
+fields = { binance = ["filters.NOTIONAL.maxNotional"], gateio = ["max_quote_amount"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md", "https://github.com/gateio/gateapi-python/blob/master/docs/CurrencyPair.md"]
+
+[[detail]]
+id = "largest_limit_value_usd"
+name = "Largest USD limit order"
+about = "The most one limit order can be worth, in US dollars"
+topic = "Order sizes"
+show = "money"
+zero = "none"
+unit = "USD"
+fields = { okx = ["maxLmtAmt"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "largest_market_value_usd"
+name = "Largest USD market order"
+about = "The most one market order can be worth, in US dollars"
+topic = "Order sizes"
+show = "money"
+zero = "none"
+unit = "USD"
+fields = { okx = ["maxMktAmt"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "largest_post_only"
+name = "Largest post-only order"
+about = "The most in one order that must wait in the book"
+topic = "Order sizes"
+show = "amount"
+zero = "none"
+fields = { bybit = ["spot:lotSizeFilter.postOnlyMaxLimitOrderSize"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "smallest_market_order"
+name = "Smallest market order"
+about = "The least you can buy or sell at the current price"
+topic = "Order sizes"
+show = "amount"
+zero = "none"
+fields = { binance = ["filters.MARKET_LOT_SIZE.minQty"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md"]
+
+[[detail]]
+id = "market_size_step"
+name = "Market order size step"
+about = "Market order sizes go up by this amount"
+topic = "Order sizes"
+show = "amount"
+zero = "none"
+fields = { binance = ["filters.MARKET_LOT_SIZE.stepSize"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md"]
+
+[[detail]]
+id = "contract_size"
+name = "Contract size"
+about = "How much one contract is worth"
+topic = "Order sizes"
+show = "amount"
+column = "contract_size"
+fields = { binance = ["contractSize", "unit"], okx = ["SWAP|FUTURES:ctVal"], gateio = ["quanto_multiplier", "multiplier"], deribit = ["contract_size"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://github.com/gateio/gateapi-python/blob/master/docs/OptionsContract.md", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "contract_size_unit"
+name = "Contract size is in"
+about = "The coin or money the contract size is counted in"
+topic = "Order sizes"
+show = "text"
+column = "contract_size_unit"
+fields = { okx = ["ctValCcy"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "option_contract_value"
+name = "Contract value"
+about = "The value of one contract before the multiplier is applied"
+topic = "Order sizes"
+show = "number"
+fields = { okx = ["OPTION:ctVal"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "contract_multiplier"
+name = "Contract multiplier"
+about = "The contract size is multiplied by this"
+topic = "Order sizes"
+show = "number"
+fields = { okx = ["ctMult"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "max_leverage"
+name = "Maximum leverage"
+about = "How many times larger than your money a position can be"
+topic = "Leverage and fees"
+show = "times"
+column = "max_leverage"
+fields = { bybit = ["leverageFilter.maxLeverage"], okx = ["lever"], bitget = ["maxLeverage"], gateio = ["leverage_max"], hyperliquid = ["maxLeverage"], deribit = ["max_leverage"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://hyperliquid.gitbook.io/hyperliquid-docs/trading/margining", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "min_leverage"
+name = "Minimum leverage"
+about = "The lowest leverage you can choose"
+topic = "Leverage and fees"
+show = "times"
+fields = { bybit = ["leverageFilter.minLeverage"], bitget = ["minLeverage"], gateio = ["leverage_min"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md"]
+
+[[detail]]
+id = "leverage_step"
+name = "Leverage step"
+about = "Leverage goes up by this amount"
+topic = "Leverage and fees"
+show = "number"
+fields = { bybit = ["leverageFilter.leverageStep"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "other_profile_leverage"
+name = "Leverage, other risk profile"
+about = "The most leverage under the non-default risk profile"
+topic = "Leverage and fees"
+show = "times"
+fields = { deribit = ["max_non_default_leverage"] }
+checked = ["https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "funding_hours"
+name = "Hours between funding"
+about = "How often long and short traders pay each other to hold a perpetual"
+topic = "Leverage and fees"
+show = "hours"
+column = "funding_hours"
+fields = { bybit = ["fundingInterval"], bitget = ["fundInterval"], gateio = ["funding_interval"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md"]
+
+[[detail]]
+id = "funding_max"
+name = "Highest funding rate"
+about = "The funding rate cannot go above this"
+topic = "Leverage and fees"
+show = "percent"
+fields = { bybit = ["upperFundingRate"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "funding_min"
+name = "Lowest funding rate"
+about = "The funding rate cannot go below this"
+topic = "Leverage and fees"
+show = "percent"
+fields = { bybit = ["lowerFundingRate"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "maker_fee"
+name = "Maker fee"
+about = "The public fee when your order waits in the book. Yours may differ"
+topic = "Leverage and fees"
+show = "percent"
+column = "maker_fee"
+fields = { bitget = ["makerFeeRate"], gateio = ["maker_fee_rate", "fee"], deribit = ["maker_commission"] }
+checked = ["https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://github.com/gateio/gateapi-python/blob/master/docs/CurrencyPair.md", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "taker_fee"
+name = "Taker fee"
+about = "The public fee when your order trades at once. Yours may differ"
+topic = "Leverage and fees"
+show = "percent"
+column = "taker_fee"
+fields = { bitget = ["takerFeeRate"], gateio = ["taker_fee_rate"], deribit = ["taker_commission"] }
+checked = ["https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://github.com/gateio/gateapi-python/blob/master/docs/CurrencyPair.md", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "delivery_fee"
+name = "Delivery fee"
+about = "The fee when a contract ends and is paid out"
+topic = "Leverage and fees"
+show = "percent"
+fields = { bybit = ["deliveryFeeRate"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "block_fee"
+name = "Block trade fee"
+about = "The fee for large trades agreed outside the normal book"
+topic = "Leverage and fees"
+show = "percent"
+fields = { deribit = ["block_trade_commission"] }
+checked = ["https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "extra_fee"
+name = "Extra fee"
+about = "How much the fee is raised above the basic one"
+topic = "Leverage and fees"
+show = "percent"
+fields = { bitget = ["feeRateUpRatio"] }
+checked = ["https://www.bitget.com/api-doc/uta/public/Instruments"]
+
+[[detail]]
+id = "extra_open_cost"
+name = "Extra cost to open"
+about = "How much more it costs to open a position"
+topic = "Leverage and fees"
+show = "percent"
+fields = { bitget = ["openCostUpRatio"] }
+checked = ["https://www.bitget.com/api-doc/uta/public/Instruments"]
+
+[[detail]]
+id = "order_types"
+name = "Order types"
+about = "The kinds of orders you can place"
+topic = "Order types"
+show = "list"
+fields = { binance = ["orderTypes"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md"]
+
+[[detail]]
+id = "time_in_force"
+name = "How long orders stay"
+about = "The choices for how long an order stays open"
+topic = "Order types"
+show = "list"
+fields = { binance = ["timeInForce"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md"]
+
+[[detail]]
+id = "trailing_stop"
+name = "Trailing stop"
+about = "A stop order that follows the price"
+topic = "Order types"
+show = "yes/no"
+fields = { binance = ["allowTrailingStop"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/faqs/trailing-stop-faq.md"]
+
+[[detail]]
+id = "iceberg"
+name = "Iceberg orders"
+about = "Large orders that show only a small part at a time"
+topic = "Order types"
+show = "yes/no"
+fields = { binance = ["icebergAllowed"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md"]
+
+[[detail]]
+id = "iceberg_parts"
+name = "Iceberg parts"
+about = "How many pieces a hidden large order can be split into"
+topic = "Order types"
+show = "number"
+fields = { binance = ["filters.ICEBERG_PARTS.limit"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md"]
+
+[[detail]]
+id = "oco"
+name = "One cancels the other"
+about = "Two orders placed together: when one trades, the other is cancelled"
+topic = "Order types"
+show = "yes/no"
+fields = { binance = ["ocoAllowed"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md"]
+
+[[detail]]
+id = "oto"
+name = "One triggers the other"
+about = "A second order is placed only after the first one trades"
+topic = "Order types"
+show = "yes/no"
+fields = { binance = ["otoAllowed"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md"]
+
+[[detail]]
+id = "opo"
+name = "One funds the other"
+about = "What the first order buys is used by the second"
+topic = "Order types"
+show = "yes/no"
+fields = { binance = ["opoAllowed"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/faqs/opo.md"]
+
+[[detail]]
+id = "order_by_value"
+name = "Order by value"
+about = "Market orders can be given as an amount of money"
+topic = "Order types"
+show = "yes/no"
+fields = { binance = ["quoteOrderQtyMarketAllowed"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md"]
+
+[[detail]]
+id = "replace_order"
+name = "Replace in one step"
+about = "Cancel an order and place a new one together"
+topic = "Order types"
+show = "yes/no"
+fields = { binance = ["cancelReplaceAllowed"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md"]
+
+[[detail]]
+id = "amend_order"
+name = "Change an open order"
+about = "Make an order smaller without losing its place in the queue"
+topic = "Order types"
+show = "yes/no"
+fields = { binance = ["amendAllowed"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/faqs/order_amend_keep_priority.md"]
+
+[[detail]]
+id = "pegged_orders"
+name = "Pegged orders"
+about = "Limit orders whose price follows the order book"
+topic = "Order types"
+show = "yes/no"
+fields = { binance = ["pegInstructionsAllowed"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/faqs/pegged_orders.md"]
+
+[[detail]]
+id = "self_trade"
+name = "Self-trade protection"
+about = "Ways to stop your own orders from trading with each other"
+topic = "Order types"
+show = "list"
+fields = { binance = ["allowedSelfTradePreventionModes"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/faqs/stp_faq.md"]
+
+[[detail]]
+id = "self_trade_default"
+name = "Usual self-trade protection"
+about = "What is used when you choose nothing"
+topic = "Order types"
+show = "text"
+fields = { binance = ["defaultSelfTradePreventionMode"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/faqs/stp_faq.md"]
+
+[[detail]]
+id = "spot_trading"
+name = "Spot trading"
+about = "You can buy and sell the coin itself"
+topic = "Order types"
+show = "yes/no"
+fields = { binance = ["isSpotTradingAllowed"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md"]
+
+[[detail]]
+id = "margin_trading"
+name = "Margin trading"
+about = "You can trade this pair with borrowed money"
+topic = "Order types"
+show = "yes/no"
+fields = { binance = ["isMarginTradingAllowed"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md"]
+
+[[detail]]
+id = "margin_accounts"
+name = "Margin trading accounts"
+about = "Which accounts can trade this pair with borrowed money"
+topic = "Order types"
+show = "text"
+fields = { bybit = ["marginTrading"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "copy_trading"
+name = "Copy trading"
+about = "Whether it can be used in copy trading"
+topic = "Order types"
+show = "text"
+fields = { bybit = ["copyTrading"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "trading_money"
+name = "Money you can use"
+about = "The currencies you can trade it against"
+topic = "Order types"
+show = "list"
+fields = { okx = ["tradeQuoteCcyList"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "opening_method"
+name = "How it opened"
+about = "The way trading started for this pair"
+topic = "Order types"
+show = "text"
+fields = { okx = ["openType"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "trading_rules"
+name = "Trading rules"
+about = "Normal, early trading or a special kind of contract"
+topic = "Order types"
+show = "text"
+fields = { okx = ["ruleType"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "max_open_orders"
+name = "Most open orders"
+about = "How many orders you can have open at once"
+topic = "Limits"
+show = "number"
+zero = "none"
+fields = { binance = ["filters.MAX_NUM_ORDERS.maxNumOrders", "filters.MAX_NUM_ORDERS.limit"], gateio = ["orders_limit"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md", "https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://github.com/gateio/gateapi-python/blob/master/docs/OptionsContract.md"]
+
+[[detail]]
+id = "max_open_orders_market"
+name = "Most orders, all instruments"
+about = "Open orders allowed across all instruments of this kind"
+topic = "Limits"
+show = "number"
+fields = { bitget = ["maxProductOrderNum"] }
+checked = ["https://www.bitget.com/api-doc/uta/public/Instruments"]
+
+[[detail]]
+id = "max_positions"
+name = "Most open positions"
+about = "How many positions you can hold at once"
+topic = "Limits"
+show = "number"
+fields = { bitget = ["maxPositionNum"] }
+checked = ["https://www.bitget.com/api-doc/uta/public/Instruments"]
+
+[[detail]]
+id = "max_stop_orders"
+name = "Most open stop orders"
+about = "How many stop orders you can have open at once"
+topic = "Limits"
+show = "number"
+fields = { binance = ["filters.MAX_NUM_ALGO_ORDERS.maxNumAlgoOrders", "filters.MAX_NUM_ALGO_ORDERS.limit"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md"]
+
+[[detail]]
+id = "max_order_lists"
+name = "Most order groups"
+about = "How many linked order groups can be open at once"
+topic = "Limits"
+show = "number"
+fields = { binance = ["filters.MAX_NUM_ORDER_LISTS.maxNumOrderLists"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md"]
+
+[[detail]]
+id = "max_amends"
+name = "Most order changes"
+about = "How many times one order can be changed"
+topic = "Limits"
+show = "number"
+fields = { binance = ["filters.MAX_NUM_ORDER_AMENDS.maxNumOrderAmends"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md"]
+
+[[detail]]
+id = "max_holding"
+name = "Largest holding"
+about = "You cannot buy more once you hold this much"
+topic = "Limits"
+show = "amount"
+unit = "base"
+fields = { binance = ["filters.MAX_POSITION.maxPosition"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md"]
+
+[[detail]]
+id = "largest_iceberg"
+name = "Largest iceberg order"
+about = "The most you can put in one iceberg order"
+topic = "Limits"
+show = "amount"
+zero = "none"
+fields = { okx = ["maxIcebergSz"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "largest_twap"
+name = "Largest TWAP order"
+about = "The most in one order that is spread over time"
+topic = "Limits"
+show = "amount"
+zero = "none"
+fields = { okx = ["maxTwapSz"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "largest_trigger"
+name = "Largest trigger order"
+about = "The most in one order that waits for a price"
+topic = "Limits"
+show = "amount"
+zero = "none"
+fields = { okx = ["maxTriggerSz"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "largest_stop"
+name = "Largest stop market order"
+about = "The most in one stop order at the market price"
+topic = "Limits"
+show = "amount"
+zero = "none"
+fields = { okx = ["maxStopSz"] }
+units = { "okx:SPOT:maxStopSz" = "quote" }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "trailing_above_min"
+name = "Smallest trail above"
+about = "The nearest a trailing stop can follow above the price"
+topic = "Limits"
+show = "percent"
+scale = "bips"
+fields = { binance = ["filters.TRAILING_DELTA.minTrailingAboveDelta"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md", "https://github.com/binance/binance-spot-api-docs/blob/master/faqs/trailing-stop-faq.md"]
+
+[[detail]]
+id = "trailing_above_max"
+name = "Largest trail above"
+about = "The furthest a trailing stop can follow above the price"
+topic = "Limits"
+show = "percent"
+scale = "bips"
+fields = { binance = ["filters.TRAILING_DELTA.maxTrailingAboveDelta"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md", "https://github.com/binance/binance-spot-api-docs/blob/master/faqs/trailing-stop-faq.md"]
+
+[[detail]]
+id = "trailing_below_min"
+name = "Smallest trail below"
+about = "The nearest a trailing stop can follow below the price"
+topic = "Limits"
+show = "percent"
+scale = "bips"
+fields = { binance = ["filters.TRAILING_DELTA.minTrailingBelowDelta"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md", "https://github.com/binance/binance-spot-api-docs/blob/master/faqs/trailing-stop-faq.md"]
+
+[[detail]]
+id = "trailing_below_max"
+name = "Largest trail below"
+about = "The furthest a trailing stop can follow below the price"
+topic = "Limits"
+show = "percent"
+scale = "bips"
+fields = { binance = ["filters.TRAILING_DELTA.maxTrailingBelowDelta"] }
+checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters.md", "https://github.com/binance/binance-spot-api-docs/blob/master/faqs/trailing-stop-faq.md"]
+
+[[detail]]
+id = "upcoming_changes"
+name = "Announced changes"
+about = "Changes to the rules that are already announced"
+topic = "Limits"
+show = "list"
+fields = { okx = ["upcChg"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "maintenance_margin"
+name = "Maintenance margin"
+about = "The share of a position you must keep, or it is closed"
+topic = "Risk"
+show = "percent"
+fields = { gateio = ["maintenance_rate"] }
+checked = ["https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://github.com/gateio/gateapi-python/blob/master/docs/DeliveryContract.md"]
+
+[[detail]]
+id = "isolated_only"
+name = "Isolated margin only"
+about = "Each position has its own money, apart from the rest of your account"
+topic = "Risk"
+show = "yes/no"
+fields = { hyperliquid = ["onlyIsolated"] }
+checked = ["https://hyperliquid.gitbook.io/hyperliquid-docs/trading/margining"]
+
+[[detail]]
+id = "margin_mode"
+name = "Margin rules"
+about = "Special rules for the money behind a position"
+topic = "Risk"
+show = "text"
+fields = { hyperliquid = ["marginMode"] }
+values = { hyperliquid = { "strictIsolated" = "Isolated, money cannot be taken out", "noCross" = "Isolated only" } }
+checked = ["https://hyperliquid.gitbook.io/hyperliquid-docs/trading/margining"]
+
+[[detail]]
+id = "profit_locked"
+name = "Unrealised profit locked"
+about = "Profit from an open position cannot be withdrawn"
+topic = "Risk"
+show = "yes/no"
+fields = { bybit = ["forbidUplWithdrawal"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument"]
+
+[[detail]]
+id = "largest_position_usd"
+name = "Largest position"
+about = "The most your position can be worth, in US dollars"
+topic = "Risk"
+show = "money"
+zero = "none"
+unit = "USD"
+fields = { okx = ["posLmtAmt"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "largest_position_share"
+name = "Largest position share"
+about = "The part of all open positions one user may hold"
+topic = "Risk"
+show = "percent"
+scale = "percent"
+fields = { okx = ["posLmtPct"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "open_interest_cap"
+name = "Cap on all positions"
+about = "No new positions once all users together hold this much"
+topic = "Risk"
+show = "money"
+zero = "none"
+unit = "USD"
+fields = { okx = ["maxPlatOILmt"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+[[detail]]
+id = "liquidation_fee_max"
+name = "Largest liquidation fee"
+about = "The most charged when your position is closed for you"
+topic = "Risk"
+show = "percent"
+fields = { deribit = ["max_liquidation_commission"] }
+checked = ["https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "liquidation_price_source"
+name = "Mark price source"
+about = "Where the price used to value positions comes from"
+topic = "Risk"
+show = "text"
+fields = { gateio = ["mark_type"] }
+checked = ["https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md", "https://github.com/gateio/gateapi-python/blob/master/docs/DeliveryContract.md"]
+
+[[detail]]
+id = "portfolio_margin"
+name = "Portfolio margin"
+about = "Can be used in an account that nets risk across positions"
+topic = "Risk"
+show = "yes/no"
+fields = { gateio = ["enable_credit"] }
+checked = ["https://github.com/gateio/gateapi-python/blob/master/docs/Contract.md"]
+
+[[detail]]
+id = "strike"
+name = "Strike"
+about = "The price an option is based on"
+topic = "Options"
+show = "money"
+column = "strike"
+fields = { binance = ["strikePrice"], okx = ["stk"], gateio = ["strike_price"], deribit = ["strike"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "option_side"
+name = "Call or put"
+about = "A call gains when the price goes up, a put when it goes down"
+topic = "Options"
+show = "text"
+column = "option"
+fields = { binance = ["side"], bybit = ["optionsType"], okx = ["optType"], gateio = ["is_call"], deribit = ["option_type"] }
+checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/OptionsContract.md", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "settlement_period"
+name = "Contract length"
+about = "The calendar period this contract runs for"
+topic = "Options"
+show = "text"
+fields = { deribit = ["settlement_period"], bitget = ["deliveryPeriod"], gateio = ["cycle"] }
+checked = ["https://docs.deribit.com/api-reference/market-data/public-get_instruments", "https://www.bitget.com/api-doc/uta/public/Instruments", "https://github.com/gateio/gateapi-python/blob/master/docs/DeliveryContract.md"]
+
+[[detail]]
+id = "block_min"
+name = "Smallest block trade"
+about = "The smallest trade that can be agreed outside the book"
+topic = "Order sizes"
+show = "amount"
+fields = { deribit = ["block_trade_min_trade_amount"] }
+checked = ["https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "block_price_step"
+name = "Block trade price step"
+about = "The smallest price change for block trades"
+topic = "Price rules"
+show = "number"
+fields = { deribit = ["block_trade_tick_size"] }
+checked = ["https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "daily_settlement"
+name = "Daily settlement"
+about = "Profit on this future can be paid out every day"
+topic = "Leverage and fees"
+show = "yes/no"
+fields = { okx = ["futureSettlement"] }
+checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
