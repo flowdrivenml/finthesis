@@ -131,14 +131,6 @@ const day = new Intl.DateTimeFormat("en-GB", {
 export const date = (iso: string) => day.format(new Date(iso));
 
 /** Moves the decimal point two places, without rounding. */
-export function say(key: string, value: string | null | undefined) {
-  if (value == null) return "—";
-  if (["listed", "expires", "delisted"].includes(key)) return date(value);
-  if (["type", "status", "option"].includes(key)) return title(value);
-  if (key.endsWith("_fee")) return toPercent(value) + "%";
-  return value;
-}
-
 function shift(value: string, places: number) {
   const sign = value.startsWith("-") ? "-" : "";
   const found = /^-?(\d*)(?:\.(\d*))?$/.exec(value);

@@ -1,9 +1,22 @@
 /** Every detail of one instrument. */
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { api } from "./api";
-import { date, say, type Details, type Field } from "./instruments";
+import { date, type Details, type Field } from "./instruments";
+
+const TOPICS = [
+  "Basics",
+  "Dates",
+  "Order sizes",
+  "Price rules",
+  "Leverage and fees",
+  "Order types",
+  "Limits",
+  "Risk",
+  "Options",
+  "Technical",
+];
 
 type Props = {
   selected: [string, string, string];
@@ -29,8 +42,15 @@ export default function InstrumentDetails({ selected, fields, show }: Props) {
   const label = (key: string) =>
     fields.find((field) => field.key === key)?.label ?? key;
   const data = found.data;
-  const everything = data?.everything.filter((item) =>
-    (item.name + " " + item.value).toLowerCase().includes(find.toLowerCase()),
+  const everything = (data?.fields ?? []).filter((item) =>
+    [item.label, item.name, item.about, item.text, item.value]
+      .join(" ")
+      .toLowerCase()
+      .includes(find.toLowerCase()),
+  );
+  // Grouped by topic, in the order the details file gives them.
+  const topics = [...new Set(everything.map((item) => item.topic))].sort(
+    (a, b) => TOPICS.indexOf(a) - TOPICS.indexOf(b),
   );
   return (
     <aside className="panel pad in-details" aria-label="Details">
@@ -87,10 +107,10 @@ export default function InstrumentDetails({ selected, fields, show }: Props) {
           </div>
           {tab === "main" ? (
             <dl>
-              {data.main.map((item) => (
+              {data.main_text?.map((item) => (
                 <div key={item.name}>
                   <dt>{label(item.name)}</dt>
-                  <dd>{say(item.name, item.value)}</dd>
+                  <dd>{item.value}</dd>
                 </div>
               ))}
             </dl>
@@ -103,12 +123,30 @@ export default function InstrumentDetails({ selected, fields, show }: Props) {
                 value={find}
                 onChange={(e) => setFind(e.target.value)}
               />
-              <dl className="mono">
-                {everything?.map((item) => (
-                  <div key={item.name}>
-                    <dt>{item.name}</dt>
-                    <dd>{item.value}</dd>
-                  </div>
+              <dl>
+                {topics.map((topic) => (
+                  <Fragment key={topic}>
+                    <h3>{topic}</h3>
+                    {everything
+                      .filter((item) => item.topic === topic)
+                      .map((item) => (
+                        <div key={item.name}>
+                          <dt className="in-dt" title={item.about}>
+                            {item.label}
+                            <code className="muted">{item.name}</code>
+                          </dt>
+                          <dd>
+                            {item.text}
+                            {item.text !== item.value && (
+                              <code className="muted in-raw">
+                                {" "}
+                                {item.value}
+                              </code>
+                            )}
+                          </dd>
+                        </div>
+                      ))}
+                  </Fragment>
                 ))}
               </dl>
             </>

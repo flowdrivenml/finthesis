@@ -144,6 +144,8 @@ test("find instruments and their details", { timeout: 180_000 }, async () => {
       .getByText(/tickSize/)
       .first()
       .waitFor();
+    // In plain words first, with the exchange's name and exact value beside it.
+    await details.locator("dt", { hasText: "Price step" }).first().waitFor();
     await shot("details");
 
     await page.getByRole("button", { name: "Remove Maximum leverage" }).click();

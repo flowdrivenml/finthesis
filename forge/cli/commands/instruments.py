@@ -8,10 +8,11 @@ from datetime import datetime
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
+from typing import cast
 
 import polars as pl
 
-from forge.instruments import query, store
+from forge.instruments import details, query, store
 from forge.instruments.model import COLUMNS, EXCHANGES, HISTORY, TYPES
 from forge.instruments.refresh import ExchangeResult, names, refresh
 from forge.instruments.values import parse
@@ -38,6 +39,10 @@ def configure(parser: argparse.ArgumentParser) -> None:
     show.add_argument("exchange")
     show.add_argument("section", help="The exchange's own part of its list, such as linear.")
     show.add_argument("symbol")
+    explain = commands.add_parser(
+        "details", help="What a detail means, in plain words.", allow_abbrev=False
+    )
+    explain.add_argument("search", nargs="*", help="A word, such as leverage.")
     parser.set_defaults(service_handler=run)
 
 
@@ -80,8 +85,32 @@ def _report(root: Path, result: ExchangeResult) -> None:
             print(f"  {section.section}: {', '.join(changes)}")
 
 
+def _explain(search: list[str], *, as_json: bool) -> int:
+    """The details whose name, explanation, topic or original name has every word."""
+    words = [word.lower() for word in search]
+    found: list[dict[str, object]] = []
+    for detail in details.catalogue().details.values():
+        originals = {e: [n.field for n in names] for e, names in detail.fields.items()}
+        own = [name for names in originals.values() for name in names]
+        text = " ".join([detail.name, detail.about, detail.topic, detail.id, *own]).lower()
+        if all(word in text for word in words):
+            found.append({"name": detail.name, "about": detail.about, "originals": originals})
+    if as_json:
+        print(json.dumps(found, ensure_ascii=False))
+    elif not found:
+        print("No detail has these words.")
+    else:
+        for item in found:
+            print(f"{item['name']}\n  {item['about']}.")
+            for exchange, names in cast("dict[str, list[str]]", item["originals"]).items():
+                print(f"  {EXCHANGES[exchange]}: {', '.join(names)}")
+    return 0
+
+
 def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     root = context.paths.data_root
+    if arguments.instruments_action == "details":
+        return _explain(arguments.search, as_json=arguments.as_json)
     if arguments.instruments_action == "refresh":
         chosen = names(arguments.exchanges, root, context.paths)
         results = asyncio.run(

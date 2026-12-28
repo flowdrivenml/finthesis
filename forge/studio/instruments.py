@@ -745,8 +745,8 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
                     when=c.when.isoformat(),
                     column=c.column,
                     detail=c.label,
-                    before=c.before,
-                    after=c.after,
+                    before=c.was,
+                    after=c.now,
                 )
                 for c in found.changed
             ],
@@ -880,7 +880,9 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
             ],
             changes=[
                 InstrumentChange(until=until, label=label, before=before, after=after)
-                for until, label, before, after in snapshot.changes(exchange, section, symbol)
+                for until, label, before, after in snapshot.changes(
+                    exchange, section, symbol, formatted=True
+                )
             ],
             also=also,
             through=str(row["source"]) if str(row["source"]).startswith("ccxt ") else None,

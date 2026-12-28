@@ -35,3 +35,13 @@ async def test_list_and_show(
     shown = output("show", "bybit", "linear", "BTCUSDT")
     assert isinstance(shown, dict) and shown["current"]["symbol"] == "BTCUSDT"
     assert shown["everything"]["priceFilter"]["tickSize"] == "0.10"
+
+
+def test_what_a_detail_means(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "forge").mkdir()
+    (tmp_path / "forge" / "pyproject.toml").write_text("")
+    (tmp_path / "engine").mkdir()
+    command = ["--project-root", str(tmp_path), "instruments", "details", "trailing", "stop"]
+    assert main(command) == 0
+    output = capsys.readouterr().out
+    assert "Trailing stop\n" in output and "allowTrailingStop" in output

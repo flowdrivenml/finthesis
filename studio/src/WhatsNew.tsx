@@ -1,7 +1,7 @@
 /** What appeared, left and changed, from the history that is already saved. */
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
-import { date, say, title, type Entry, type News } from "./instruments";
+import { date, title, type Entry, type News } from "./instruments";
 
 const PERIODS = [
   ["last", "Since the last refresh"],
@@ -128,14 +128,8 @@ export default function WhatsNew({ query, period, change, show }: Props) {
                     <span>{name(item)}</span>
                     <span>{item.label}</span>
                     <span>
-                      {item.detail}:{" "}
-                      {item.before == null
-                        ? "nothing"
-                        : say(item.column, item.before)}{" "}
-                      →{" "}
-                      {item.after == null
-                        ? "nothing"
-                        : say(item.column, item.after)}
+                      {item.detail}: {item.before ?? "nothing"} →{" "}
+                      {item.after ?? "nothing"}
                     </span>
                     <span className="muted">{date(item.when)}</span>
                   </li>
