@@ -1,0 +1,51 @@
+# What Get data offers. Only what was fetched for real is listed.
+
+# The first day each source had BTC/USDT when this was checked.
+checked = "28 Dec 2026"
+
+[[market]]
+id = "trades"
+group = "Trades"
+name = "Every trade"
+tag = "Ticks"
+about = "Each buy and sell, with its price, size and exact time."
+
+[[market.source]]
+id = "binance"
+spot = "Since Aug 2017"
+perpetual = "Since Sep 2019"
+note = "Futures files appear about two days late."
+
+[[market.source]]
+id = "bybit"
+spot = "Since Nov 2022"
+perpetual = "Since Mar 2020"
+
+[[market.source]]
+id = "okx"
+spot = "Since late 2021"
+perpetual = "Since late 2021"
+note = "Its days start at 16:00 UTC, so one day needs two files."
+
+[[market.source]]
+id = "bitget"
+spot = "Since 2019 or earlier"
+perpetual = "Since 2021 or earlier"
+note = "Its days start at 16:00 UTC, so one day needs two files."
+
+[[market.source]]
+id = "gateio"
+spot = "Since 2019 or earlier"
+perpetual = "Since 2019 or earlier"
+note = "Whole months only, published after the month ends."
+
+[[market]]
+id = "option-trades"
+group = "Trades"
+name = "Option trades"
+tag = ""
+about = "Every trade in options."
+
+[[market.source]]
+id = "okx"
+option = "Since late 2021 or earlier"

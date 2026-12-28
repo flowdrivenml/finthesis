@@ -1864,6 +1864,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/get-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Offered */
+        get: operations["offered_api_v1_get_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/instruments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Found */
+        get: operations["found_api_v1_get_data_instruments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jobs */
+        get: operations["jobs_api_v1_get_data_queue_get"];
+        put?: never;
+        /** Get */
+        post: operations["get_api_v1_get_data_queue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/queue/{job_id}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume */
+        post: operations["resume_api_v1_get_data_queue__job_id__continue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/queue/{job_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_api_v1_get_data_queue__job_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/queue/{job_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss */
+        post: operations["dismiss_api_v1_get_data_queue__job_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -6238,6 +6341,21 @@ export interface components {
             /** Found */
             found: boolean;
         };
+        /** DataKind */
+        DataKind: {
+            /** Id */
+            id: string;
+            /** Group */
+            group: string;
+            /** Name */
+            name: string;
+            /** Tag */
+            tag: string;
+            /** About */
+            about: string;
+            /** Sources */
+            sources: components["schemas"]["KindSource"][];
+        };
         /** DatabaseHealth */
         DatabaseHealth: {
             /**
@@ -7028,6 +7146,183 @@ export interface components {
              */
             confirm: string;
         };
+        /** GetCatalogue */
+        GetCatalogue: {
+            /** Checked */
+            checked: string;
+            /** Kinds */
+            kinds: components["schemas"]["DataKind"][];
+        };
+        /** @enum {string} */
+        GetCategory: "spot" | "linear" | "inverse" | "option";
+        /**
+         * GetInstrument
+         * @description One coin and type, with each source's own name for it.
+         */
+        GetInstrument: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Targets */
+            targets: {
+                [key: string]: components["schemas"]["Target-Output"];
+            };
+        };
+        /** GetJob */
+        GetJob: {
+            /** Id */
+            id?: string;
+            /** Source */
+            source: string;
+            /** Parts */
+            parts: components["schemas"]["GetPart"][];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * One Day
+             * @default false
+             */
+            one_day: boolean;
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /**
+             * Then
+             * @default download
+             * @enum {string}
+             */
+            then: "notebook" | "download";
+            /** Project */
+            project?: string | null;
+            /**
+             * Editor
+             * @default marimo
+             * @enum {string}
+             */
+            editor: "marimo" | "jupyter";
+            /** @default queued */
+            state: components["schemas"]["GetState"];
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Files
+             * @default 0
+             */
+            files: number;
+            /**
+             * Done
+             * @default 0
+             */
+            done: number;
+            /**
+             * Bytes
+             * @default 0
+             */
+            bytes: number;
+            /**
+             * Size
+             * @default 0
+             */
+            size: number;
+            /**
+             * Free
+             * @default 0
+             */
+            free: number;
+            /**
+             * Notebook
+             * @default
+             */
+            notebook: string;
+        };
+        /** @enum {string} */
+        GetKind: "trades" | "option-trades";
+        /**
+         * GetPart
+         * @description One instrument's one kind of data.
+         */
+        GetPart: {
+            target: components["schemas"]["Target-Output"];
+            kind: components["schemas"]["GetKind"];
+            /** @default queued */
+            state: components["schemas"]["GetState"];
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Dataset
+             * @default
+             */
+            dataset: string;
+            /**
+             * Days
+             * @default 0
+             */
+            days: number;
+        };
+        /** GetQueue */
+        GetQueue: {
+            /** Jobs */
+            jobs: components["schemas"]["GetJob"][];
+        };
+        /** GetRequest */
+        GetRequest: {
+            /** Source */
+            source: string;
+            /** Targets */
+            targets: components["schemas"]["forge__getdata__targets__Target"][];
+            /** Kinds */
+            kinds: components["schemas"]["GetKind"][];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * One Day
+             * @default false
+             */
+            one_day: boolean;
+            /**
+             * Then
+             * @default download
+             * @enum {string}
+             */
+            then: "notebook" | "download";
+            /** Project */
+            project?: string | null;
+            /**
+             * Editor
+             * @default marimo
+             * @enum {string}
+             */
+            editor: "marimo" | "jupyter";
+        };
+        /** @enum {string} */
+        GetState: "queued" | "running" | "done" | "failed" | "stopped" | "confirm";
+        /** @enum {string} */
+        GetType: "spot" | "perpetual" | "future" | "option";
         /** GitHubResults */
         GitHubResults: {
             /** Ids */
@@ -8073,6 +8368,29 @@ export interface components {
         };
         /** @enum {string} */
         Kind: "Listing" | "Delisting" | "Maintenance" | "Rule change" | "Rate decision" | "Speech" | "Economic release" | "Filing" | "Other";
+        /** KindSource */
+        KindSource: {
+            /** Id */
+            id: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Spot */
+            spot?: string | null;
+            /** Perpetual */
+            perpetual?: string | null;
+            /** Future */
+            future?: string | null;
+            /** Option */
+            option?: string | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
         /** Known */
         Known: {
             /** Exchanges */
@@ -11016,6 +11334,33 @@ export interface components {
              */
             queued: number;
         };
+        /**
+         * Target
+         * @description One instrument as one source's archive knows it.
+         */
+        "Target-Output": {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "binance" | "bybit" | "okx" | "bitget" | "gateio";
+            type: components["schemas"]["GetType"];
+            category: components["schemas"]["GetCategory"];
+            /** Symbol */
+            symbol: string;
+            /** Base */
+            base?: string | null;
+            /** Quote */
+            quote?: string | null;
+            /** Settle */
+            settle?: string | null;
+            /** Price Step */
+            price_step?: string | null;
+            /** Size Step */
+            size_step?: string | null;
+            /** Contract Size */
+            contract_size?: string | null;
+        };
         /** Template */
         Template: {
             /** Reference */
@@ -11138,6 +11483,33 @@ export interface components {
             notebook: components["schemas"]["forge__studio__workflow_library__Name"];
             /** Registry */
             registry: string;
+        };
+        /**
+         * Target
+         * @description One instrument as one source's archive knows it.
+         */
+        forge__getdata__targets__Target: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "binance" | "bybit" | "okx" | "bitget" | "gateio";
+            type: components["schemas"]["GetType"];
+            category: components["schemas"]["GetCategory"];
+            /** Symbol */
+            symbol: string;
+            /** Base */
+            base?: string | null;
+            /** Quote */
+            quote?: string | null;
+            /** Settle */
+            settle?: string | null;
+            /** Price Step */
+            price_step?: string | null;
+            /** Size Step */
+            size_step?: string | null;
+            /** Contract Size */
+            contract_size?: string | null;
         };
         /** Wanted */
         forge__lab__discovery__osv__Wanted: {
@@ -14914,6 +15286,206 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdapterJob"];
+                };
+            };
+        };
+    };
+    offered_api_v1_get_data_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetCatalogue"];
+                };
+            };
+        };
+    };
+    found_api_v1_get_data_instruments_get: {
+        parameters: {
+            query?: {
+                search?: string;
+                id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetInstrument"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jobs_api_v1_get_data_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetQueue"];
+                };
+            };
+        };
+    };
+    get_api_v1_get_data_queue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_api_v1_get_data_queue__job_id__continue_post: {
+        parameters: {
+            query?: {
+                confirmed?: boolean;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_v1_get_data_queue__job_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_api_v1_get_data_queue__job_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetQueue"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

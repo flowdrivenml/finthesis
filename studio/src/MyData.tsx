@@ -86,11 +86,7 @@ function AddLine({ item, workspace }: { item: Item; workspace: Workspace }) {
     notebooks.find((n) => n.project.id + "/" + n.file === chosen) ??
     notebooks[0];
   if (item.kind !== "canonical")
-    return (
-      <p className="muted">
-        Raw files. An adapter turns them into data a notebook reads.
-      </p>
-    );
+    return <p className="muted">Original files, as the source gave them.</p>;
   if (!target)
     return (
       <button type="button" onClick={() => workspace.navigate("/notebooks")}>

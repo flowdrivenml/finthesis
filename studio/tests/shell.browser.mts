@@ -49,7 +49,7 @@ const links = async (page: Page, section: string) =>
   page
     .locator('nav[aria-label="Workspace"] section')
     .filter({ has: page.getByText(section, { exact: true }) })
-    // The list of sources under Data sources has its own test.
+    // The list of sources under Get data has its own test.
     .locator("a:not(.sb-list a)")
     .allTextContents();
 
@@ -129,6 +129,7 @@ try {
     await page.goto(address);
     await link("Notebooks").waitFor();
     assert.deepEqual(await links(page, "Data"), [
+      "Get data",
       "Instruments",
       "Datasets",
       "Markets",

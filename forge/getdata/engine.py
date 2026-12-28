@@ -142,6 +142,7 @@ async def run(
     transport: httpx.AsyncBaseTransport | None = None,
     stopped: Callable[[], bool] = lambda: False,
     today: date | None = None,
+    folder: str = FOLDER,
 ) -> None:
     """Get the missing files of one instrument from one source."""
     settings = settings or HttpSettings()
@@ -223,22 +224,22 @@ async def run(
         if not confirmed:
             await _size_check(http, needed, data_root)
 
-        folder = data_root / FOLDER / name
-        folder.mkdir(parents=True, exist_ok=True)
+        into = data_root / folder / name
+        into.mkdir(parents=True, exist_ok=True)
         added: list[dict[str, object]] = []
         try:
             for item in needed:
                 check()
                 progress.message = item.filename
                 try:
-                    added.append(await _fetch(http, item, folder, held, progress, check))
+                    added.append(await _fetch(http, item, into, held, progress, check))
                     progress.done += 1
                 except (httpx.HTTPError, ArchiveFileError, OSError) as error:
-                    progress.failed.append(f"{item.filename}: {_why(error)}")
+                    progress.failed.append(f"{item.filename}: {why(error)}")
         finally:
             # What arrived complete is kept, also after Stop.
             if added:
-                _add(data, data_root, target, kind, name, added)
+                _add(data, data_root / folder, target, kind, name, added)
         if progress.failed:
             raise FinThesisError(
                 f"{len(progress.failed)} of {len(needed)} files did not arrive. "
@@ -252,7 +253,7 @@ async def run(
         progress.message = " ".join([f"{len(have)} of {len(wanted)} days.", *notes])
 
 
-def _why(error: Exception) -> str:
+def why(error: Exception) -> str:
     """Never the address: it can carry a temporary signature."""
     if isinstance(error, httpx.HTTPStatusError):
         return f"HTTP {error.response.status_code}"
@@ -360,13 +361,13 @@ async def _fetch(
 
 def _add(
     data: Store,
-    data_root: Path,
+    downloads: Path,
     target: Target,
     kind: str,
     name: str,
     files: list[dict[str, object]],
 ) -> None:
-    staging = data_root / FOLDER / ".adding" / uuid.uuid4().hex
+    staging = downloads / ".adding" / uuid.uuid4().hex
     staging.mkdir(parents=True)
     suffix = "".join(Path(str(files[0]["path"])).suffixes[-2:]).lstrip(".")
     manifest = {

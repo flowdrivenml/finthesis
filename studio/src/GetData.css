@@ -1,0 +1,159 @@
+@reference "tailwindcss";
+
+.gd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 20px;
+  margin-bottom: 20px;
+}
+.gd {
+  display: grid;
+  grid-template-columns: minmax(180px, 230px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.gd-main {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.gd-kinds {
+  display: grid;
+  gap: 16px;
+}
+.gd-kinds [role="group"] {
+  display: grid;
+  gap: 4px;
+}
+.gd-kinds [role="group"] > button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  background: transparent;
+}
+.gd-kinds [role="group"] > button[aria-pressed="true"],
+.gd-what [aria-pressed="true"] {
+  background: var(--panel-active);
+  border-color: var(--text);
+}
+.gd small {
+  font-size: 13px;
+}
+.gd-kinds small {
+  opacity: 0.7;
+}
+.gd-what {
+  display: grid;
+  gap: 16px;
+}
+.gd-field {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 8px;
+}
+.gd-field > span {
+  padding-top: 8px;
+}
+.gd-field label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gd-field input:is([type="radio"], [type="checkbox"]) {
+  min-height: 0;
+}
+.gd-field input[type="search"] {
+  width: 100%;
+}
+.gd-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.gd-chosen li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 12px;
+  border: 1px solid var(--text);
+  border-radius: var(--radius);
+}
+.gd-chosen button {
+  background: transparent;
+  padding: 4px 8px;
+}
+.gd-chosen svg {
+  width: 16px;
+  height: 16px;
+}
+.gd-found {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+  max-height: 320px;
+  overflow: auto;
+}
+.gd-found button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+}
+.gd-own {
+  margin-top: 8px;
+}
+.gd-sources,
+.gd-jobs {
+  display: grid;
+}
+.gd-sources li,
+.gd-jobs li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--panel-active);
+}
+.gd-sources li > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  flex: 1 1 300px;
+}
+.gd-sources strong {
+  min-width: 80px;
+}
+.gd-sources small {
+  flex-basis: 100%;
+}
+.gd-price {
+  font-size: 13px;
+}
+.gd-jobs li > div:first-child {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 300px;
+  overflow-wrap: anywhere;
+}
+.gd-jobs progress {
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .gd,
+  .gd-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gd-field > span {
+    padding-top: 0;
+  }
+}
+.gd .panel {
+  padding: 16px;
+}

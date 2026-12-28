@@ -1,0 +1,287 @@
+"""Downloads that wait in a queue, one at a time, and outlive the page.
+
+The queue is written to disk, so after a restart an unfinished download can
+continue; files that are complete are not fetched again. Nothing starts by
+itself.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import threading
+import uuid
+from collections.abc import Callable
+from datetime import date
+from pathlib import Path
+from typing import Literal
+
+import httpx
+from pydantic import BaseModel, Field, ValidationError
+
+from forge.datastore.store import Store
+from forge.shared.errors import FinThesisError
+
+from . import engine
+from .targets import NAMES, Target
+
+type GetState = Literal["queued", "running", "done", "failed", "stopped", "confirm"]
+type GetKind = Literal["trades", "option-trades"]
+_KEPT = 30
+
+
+class GetPart(BaseModel):
+    """One instrument's one kind of data."""
+
+    target: Target
+    kind: GetKind
+    state: GetState = "queued"
+    message: str = ""
+    dataset: str = ""
+    # The days that are there afterwards.
+    days: int = 0
+
+
+class GetJob(BaseModel):
+    id: str = Field(default_factory=lambda: uuid.uuid4().hex)
+    source: str
+    parts: list[GetPart]
+    first: date
+    last: date
+    one_day: bool = False
+    confirmed: bool = False
+    then: Literal["notebook", "download"] = "download"
+    project: str | None = None
+    editor: Literal["marimo", "jupyter"] = "marimo"
+    state: GetState = "queued"
+    message: str = ""
+    files: int = 0
+    done: int = 0
+    bytes: int = 0
+    # Set when the download asks first.
+    size: int = 0
+    free: int = 0
+    notebook: str = ""
+
+    @property
+    def label(self) -> str:
+        symbols = ", ".join(dict.fromkeys(part.target.symbol for part in self.parts))
+        return f"{NAMES[self.source]} {symbols}"
+
+
+# Makes the notebook of a finished job and returns its name.
+type MakeNotebook = Callable[[GetJob], str]
+
+
+class Queue:
+    def __init__(
+        self,
+        data_root: Path,
+        store: Callable[[], Store],
+        *,
+        folder: str = "downloads",
+        notebook: MakeNotebook | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
+        running: Callable[[], object] | None = None,
+        **options: object,
+    ) -> None:
+        self.data_root = data_root
+        self.store = store
+        self.file = data_root / folder / "queue.json"
+        self.folder = folder
+        self.notebook = notebook
+        self.transport = transport
+        self.options = options
+        self._around = running
+        self._jobs: list[GetJob] | None = None
+        self._lock = threading.RLock()
+        self._thread: threading.Thread | None = None
+        self._stop: set[str] = set()
+        self._closing = False
+
+    # Reading and writing
+
+    def _load(self) -> list[GetJob]:
+        if self._jobs is None:
+            self._jobs = []
+            try:
+                saved = json.loads(self.file.read_text())
+                self._jobs = [GetJob.model_validate(item) for item in saved]
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError, ValidationError):
+                # An unreadable queue only loses its list; the files stay.
+                self._jobs = []
+            for job in self._jobs:
+                if job.state in ("queued", "running"):
+                    job.state = "stopped"
+                    job.message = "Studio was closed. Press Continue."
+        return self._jobs
+
+    def _save(self) -> None:
+        jobs = self._load()
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.file.with_suffix(".tmp")
+        temporary.write_text(json.dumps([job.model_dump(mode="json") for job in jobs]))
+        os.replace(temporary, self.file)
+
+    def jobs(self) -> list[GetJob]:
+        with self._lock:
+            return [job.model_copy(deep=True) for job in self._load()]
+
+    def busy(self) -> bool:
+        with self._lock:
+            return any(job.state in ("queued", "running") for job in self._jobs or [])
+
+    def _find(self, job_id: str) -> GetJob:
+        for job in self._load():
+            if job.id == job_id:
+                return job
+        raise FinThesisError("There is no such download.")
+
+    # What the person asks
+
+    def add(self, job: GetJob) -> GetJob:
+        with self._lock:
+            jobs = self._load()
+            jobs.append(job)
+            finished = [j for j in jobs if j.state == "done"]
+            for old in finished[: max(0, len(jobs) - _KEPT)]:
+                jobs.remove(old)
+            self._save()
+            self._wake()
+            return job.model_copy(deep=True)
+
+    def resume(self, job_id: str, *, confirmed: bool = False) -> GetJob:
+        with self._lock:
+            job = self._find(job_id)
+            if job.state in ("queued", "running"):
+                return job.model_copy(deep=True)
+            job.state, job.message = "queued", ""
+            job.confirmed = job.confirmed or confirmed
+            self._stop.discard(job.id)
+            self._save()
+            self._wake()
+            return job.model_copy(deep=True)
+
+    def stop(self, job_id: str) -> GetJob:
+        with self._lock:
+            job = self._find(job_id)
+            self._stop.add(job.id)
+            if job.state in ("queued", "confirm"):
+                job.state = "stopped"
+                self._save()
+            return job.model_copy(deep=True)
+
+    def dismiss(self, job_id: str) -> None:
+        """Takes a finished line off the page. No file is touched."""
+        with self._lock:
+            job = self._find(job_id)
+            if job.state in ("queued", "running"):
+                raise FinThesisError("Stop the download first.")
+            self._load().remove(job)
+            self._save()
+
+    # The worker
+
+    def _wake(self) -> None:
+        if self._thread is None or not self._thread.is_alive():
+            self._thread = threading.Thread(target=self._work, daemon=True)
+            self._thread.start()
+
+    def _work(self) -> None:
+        while True:
+            with self._lock:
+                job = next((j for j in self._load() if j.state == "queued"), None)
+                if job is None or self._closing:
+                    self._thread = None
+                    return
+                job.state = "running"
+                job.files = job.done = job.bytes = 0
+                self._save()
+            try:
+                self._run(job)
+            except Exception as error:  # Whatever happens, the page must hear of it.
+                job.state, job.message = "failed", f"The download failed ({type(error).__name__})."
+            with self._lock:
+                self._save()
+
+    def _run(self, job: GetJob) -> None:
+        stopped = lambda: job.id in self._stop or self._closing  # noqa: E731
+        before_files = before_done = before_bytes = 0
+        for part in job.parts:
+            if part.state == "done":
+                continue
+            progress = engine.Progress()
+            part.state = "running"
+
+            def show(
+                part: GetPart = part,
+                progress: engine.Progress = progress,
+                before: tuple[int, int, int] = (before_files, before_done, before_bytes),
+            ) -> bool:
+                job.files = before[0] + progress.files
+                job.done = before[1] + progress.done
+                job.bytes = before[2] + progress.bytes
+                job.message = progress.message
+                part.dataset = progress.dataset
+                return stopped()
+
+            try:
+                asyncio.run(
+                    engine.run(
+                        part.target,
+                        part.kind,
+                        job.first,
+                        job.last,
+                        self.store(),
+                        self.data_root,
+                        progress,
+                        one_day=job.one_day,
+                        confirmed=job.confirmed,
+                        transport=self.transport,
+                        stopped=show,
+                        folder=self.folder,
+                        **self.options,  # pyright: ignore[reportArgumentType]
+                    )
+                )
+                part.state, part.message = "done", progress.message
+            except engine.Stopped:
+                show()
+                part.state = "queued"
+                job.state = "stopped"
+                job.message = "Stopped. Complete files are kept."
+                return
+            except engine.TooBig as ask:
+                part.state = "queued"
+                job.state, job.size, job.free = "confirm", ask.size, ask.free
+                job.message = ""
+                return
+            except FinThesisError as error:
+                part.state, part.message = "failed", str(error)
+            except (httpx.HTTPError, OSError) as error:
+                part.state, part.message = "failed", engine.why(error)
+            show()
+            part.days = progress.days
+            before_files, before_done, before_bytes = job.files, job.done, job.bytes
+        failed = [part for part in job.parts if part.state == "failed"]
+        job.state = "failed" if failed else "done"
+        job.message = " ".join(
+            dict.fromkeys(f"{part.target.symbol}: {part.message}" for part in job.parts)
+            if len(job.parts) > 1
+            else [job.parts[0].message]
+        )
+        if job.then == "notebook" and self.notebook and len(failed) < len(job.parts):
+            try:
+                job.notebook = self.notebook(job)
+            except FinThesisError as error:
+                job.message += f" The notebook could not be made: {error}"
+
+    def wait(self) -> None:
+        if thread := self._thread:
+            thread.join(timeout=60)
+
+    def shutdown(self) -> None:
+        self._closing = True
+        self.wait()

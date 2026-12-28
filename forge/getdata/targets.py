@@ -10,8 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from forge.historical.archives.config import ArchiveRequest, ArchiveScope
 
-type InstrumentType = Literal["spot", "perpetual", "future", "option"]
-type Category = Literal["spot", "linear", "inverse", "option"]
+type GetType = Literal["spot", "perpetual", "future", "option"]
+type GetCategory = Literal["spot", "linear", "inverse", "option"]
 
 NAMES = {
     "binance": "Binance",
@@ -30,8 +30,8 @@ class Target(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     source: Literal["binance", "bybit", "okx", "bitget", "gateio"]
-    type: InstrumentType
-    category: Category
+    type: GetType
+    category: GetCategory
     # The exchange's own symbol, as the list or the person wrote it.
     symbol: str = Field(pattern=_SYMBOL)
     base: str | None = None
@@ -103,7 +103,7 @@ class Target(BaseModel):
         return document
 
 
-def category(type: str, section: str) -> Category:
+def category(type: str, section: str) -> GetCategory:
     """From the section of the Instruments list the instrument is in."""
     if type == "spot":
         return "spot"

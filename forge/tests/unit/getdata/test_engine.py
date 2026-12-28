@@ -48,8 +48,8 @@ class Binance:
         for day in days:
             self.put(day, "100")
 
-    def put(self, day: int, price: str) -> None:
-        name = f"ABCUSDT-trades-2026-03-{day:02}"
+    def put(self, day: int, price: str, symbol: str = "ABCUSDT") -> None:
+        name = f"{symbol}-trades-2026-03-{day:02}"
         stamp = 1772323200_000000 + (day - 1) * 86400_000000
         row = f"{day},{price},1,100,{stamp},False,True\n"
         self.files[f"{name}.zip"] = zipped(f"{name}.csv", row)
@@ -65,6 +65,7 @@ class Binance:
                 f"<Contents><Key>{prefix}{n}</Key>"
                 f'<ETag>"{hashlib.md5(body).hexdigest()}"</ETag></Contents>'
                 for n, body in sorted(self.files.items())
+                if f"/{n.split('-')[0]}/" in prefix
             )
             return httpx.Response(
                 200,

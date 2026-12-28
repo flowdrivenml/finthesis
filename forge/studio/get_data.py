@@ -1,0 +1,326 @@
+"""The Get data page: what can be had, the queue, and the notebook that opens it."""
+
+from __future__ import annotations
+
+import os
+import re
+from collections.abc import Callable
+from contextlib import ExitStack, suppress
+from datetime import date
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from forge.datastore.store import Store
+from forge.getdata import catalogue, notebook
+from forge.getdata.jobs import GetJob, GetKind, GetPart, Queue
+from forge.getdata.targets import NAMES, Target, category
+from forge.instruments.browse import Saved, Snapshot
+from forge.lab import projects
+from forge.shared.database.connection import database_environment
+from forge.shared.errors import FinThesisError
+from forge.shared.ownership import WorkspaceOwnership
+from forge.startup.context import ApplicationContext
+
+_SOURCES = tuple(NAMES)
+_FOUND = 20
+
+
+class GetInstrument(BaseModel):
+    """One coin and type, with each source's own name for it."""
+
+    id: str
+    label: str
+    targets: dict[str, Target]
+
+
+class GetRequest(BaseModel):
+    source: str
+    targets: list[Target] = Field(min_length=1, max_length=20)
+    kinds: list[GetKind] = Field(min_length=1)
+    first: date
+    last: date
+    one_day: bool = False
+    then: Literal["notebook", "download"] = "download"
+    project: str | None = None
+    editor: Literal["marimo", "jupyter"] = "marimo"
+
+
+class GetQueue(BaseModel):
+    jobs: list[GetJob]
+
+
+def _text(value: object) -> str | None:
+    return (
+        None if value is None else format(value, "f") if hasattr(value, "is_finite") else str(value)
+    )
+
+
+def _label(row: dict[str, object]) -> str:
+    pair = str(row["base"]) + (f"/{row['quote']}" if row["quote"] else "")
+    kind = str(row["type"])
+    expires = row["expires"]
+    dated = f" {expires:%-d %b %Y}" if kind == "future" and expires else ""
+    settled = ""
+    if kind != "spot" and row["settle"] not in (None, row["quote"]):
+        settled = f", paid in {row['settle']}"
+    return f"{pair} {kind}{dated}{settled}"
+
+
+def instruments(snapshot: Snapshot, search: str, chosen: list[str]) -> list[GetInstrument]:
+    """Matching coins, the best known first. ``chosen`` ids are always returned."""
+    import polars as pl
+
+    rows = snapshot.rows
+    if not rows.height:
+        return []
+    rows = rows.filter(
+        pl.col("exchange").is_in(_SOURCES)
+        & pl.col("type").is_in(["spot", "perpetual", "future", "option"])
+        & pl.col("base").is_not_null()
+    ).with_columns(
+        pair=pl.concat_str(
+            [
+                pl.col("base"),
+                pl.col("quote").fill_null(""),
+                pl.col("type"),
+                pl.col("settle").fill_null(""),
+                pl.col("expires").dt.strftime("%Y%m%d").fill_null(""),
+            ],
+            separator="|",
+        )
+    )
+    words = [word for word in re.split(r"[\s/]+", search.strip().lower()) if word]
+    matched = rows.filter(pl.col("type") != "option")
+    for word in words:
+        matched = matched.filter(
+            pl.concat_str(
+                [pl.col("base"), pl.col("quote"), pl.col("type"), pl.col("symbol")],
+                separator=" ",
+                ignore_nulls=True,
+            )
+            .str.to_lowercase()
+            .str.contains(word, literal=True)
+        )
+    first = words[0].upper() if words else ""
+    ranked = (
+        matched.group_by("pair")
+        .agg(
+            exact=(pl.col("base") == first).any(),
+            sources=pl.col("exchange").n_unique(),
+            usual=pl.col("quote").is_in(["USDT"]).any(),
+            base=pl.col("base").first(),
+        )
+        .sort(
+            ["exact", "sources", "usual", "base", "pair"],
+            descending=[True, True, True, False, False],
+        )
+    )
+    keys = list(dict.fromkeys([*chosen, *ranked["pair"].head(_FOUND if words else 0).to_list()]))
+    found: dict[str, GetInstrument] = {}
+    for row in (
+        rows.filter(pl.col("pair").is_in(keys)).sort("status", "symbol").iter_rows(named=True)
+    ):
+        item = found.setdefault(
+            row["pair"], GetInstrument(id=row["pair"], label=_label(row), targets={})
+        )
+        source = str(row["exchange"])
+        # "trading" sorts after "delisted" and "expired", so it wins.
+        item.targets[source] = Target.model_validate(
+            {
+                "source": source,
+                "type": row["type"],
+                "category": category(row["type"], str(row["section"])),
+                "symbol": row["symbol"],
+                **{
+                    key: _text(row[key])
+                    for key in (
+                        "base",
+                        "quote",
+                        "settle",
+                        "price_step",
+                        "size_step",
+                        "contract_size",
+                    )
+                },
+            }
+        )
+    return [found[key] for key in keys if key in found]
+
+
+def _options(chosen: Target) -> Target:
+    """OKX gives option trades for a whole coin, priced in USD."""
+    return Target(
+        source=chosen.source,
+        type="option",
+        category="option",
+        symbol=f"{chosen.base}-USD",
+        base=chosen.base,
+        quote="USD",
+    )
+
+
+def make_notebook(
+    context: ApplicationContext, store: Callable[[], Store]
+) -> Callable[[GetJob], str]:
+    def make(job: GetJob) -> str:
+        paths = context.paths
+        if not job.project:
+            raise FinThesisError("Choose a project.")
+        project = projects.resolve(paths, job.project)
+        data = store()
+        sources = [
+            notebook.Source(part.target, data.folder("raw", part.dataset), job.first, job.last)
+            for part in job.parts
+            if part.state == "done"
+        ]
+        if job.one_day:
+            sources = [
+                notebook.Source(s.target, s.folder, latest, latest)
+                for s, latest in zip(sources, _latest(data, job), strict=True)
+            ]
+        content = notebook.content(job.editor, sources)
+        symbol = re.sub(r"[^a-z0-9]+", "-", job.parts[0].target.symbol.lower()).strip("-")
+        base = f"{job.parts[0].kind}-{job.source}-{symbol}"
+        suffix = ".py" if job.editor == "marimo" else ".ipynb"
+        with WorkspaceOwnership(paths), ExitStack() as stack:
+            folder = projects.checked_directory(stack, project)
+            with suppress(FileExistsError):
+                os.mkdir("notebooks", dir_fd=folder)
+            inside = os.open(
+                "notebooks", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=folder
+            )
+            stack.callback(os.close, inside)
+            for number in range(1, 100):
+                name = f"{base}{'' if number == 1 else f'-{number}'}{suffix}"
+                try:
+                    projects.publish_exclusive(inside, name, content)
+                except FileExistsError:
+                    continue
+                return name
+        raise FinThesisError("There are too many notebooks with this name.")
+
+    def _latest(data: Store, job: GetJob) -> list[date]:
+        """For one day: the day that was fetched."""
+        days: list[date] = []
+        for part in job.parts:
+            if part.state != "done":
+                continue
+            files = data.load(part.dataset, "raw").latest.files
+            last = max((f.end_time for f in files if f.end_time is not None), default=None)
+            days.append(job.last if last is None else min(job.last, _day(last)))
+        return days
+
+    return make
+
+
+def _day(ns: int) -> date:
+    from datetime import UTC, datetime
+
+    return datetime.fromtimestamp(ns // 1_000_000_000, UTC).date()
+
+
+def queue(context: ApplicationContext) -> Queue:
+    testing = context.testing
+
+    def store() -> Store:
+        return Store(context.paths, testing=testing)
+
+    class _Queue(Queue):
+        def _run(self, job: GetJob) -> None:
+            # A thread does not inherit which registry Studio was opened on.
+            with database_environment(testing=testing):
+                super()._run(job)
+
+    return _Queue(
+        context.paths.data_root,
+        store,
+        folder="downloads-testing" if testing else "downloads",
+        notebook=make_notebook(context, store),
+        settings=context.settings.http,
+    )
+
+
+def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
+    api = APIRouter(prefix="/get-data")
+    saved = Saved(context.paths.data_root)
+
+    def refuse(error: Exception) -> HTTPException:
+        return HTTPException(409, str(error))
+
+    @api.get("")
+    def offered() -> catalogue.GetCatalogue:
+        return catalogue.load()
+
+    @api.get("/instruments")
+    def found(search: str = "", id: str = "") -> list[GetInstrument]:
+        return instruments(saved.snapshot(), search, [one for one in id.split(",") if one])
+
+    @api.get("/queue")
+    def jobs() -> GetQueue:
+        return GetQueue(jobs=downloads.jobs())
+
+    @api.post("/queue")
+    def get(body: GetRequest) -> GetJob:
+        if body.source not in NAMES or any(t.source != body.source for t in body.targets):
+            raise refuse(FinThesisError("Every instrument must be of the chosen source."))
+        if body.last < body.first:
+            raise refuse(FinThesisError("The last day is before the first."))
+        if body.then == "notebook" and not body.project:
+            raise refuse(FinThesisError("Choose a project for the notebook."))
+        offered = {
+            (kind.id, source.id, type)
+            for kind in catalogue.load().kinds
+            for source in kind.sources
+            for type in ("spot", "perpetual", "future", "option")
+            if getattr(source, type) or (type == "future" and source.perpetual)
+        }
+        parts: list[GetPart] = []
+        for kind in body.kinds:
+            for target in body.targets:
+                if kind == "option-trades" and target.base:
+                    target = _options(target)
+                part = GetPart(target=target, kind=kind)
+                if (kind, body.source, target.type) in offered and part not in parts:
+                    parts.append(part)
+        if not parts:
+            raise refuse(FinThesisError(f"{NAMES[body.source]} does not have this."))
+        job = GetJob(
+            source=body.source,
+            parts=parts,
+            first=body.first,
+            last=body.last,
+            one_day=body.one_day,
+            then=body.then,
+            project=body.project,
+            editor=body.editor,
+        )
+        try:
+            return downloads.add(job)
+        except (FinThesisError, OSError) as error:
+            raise refuse(error) from None
+
+    @api.post("/queue/{job_id}/continue")
+    def resume(job_id: str, confirmed: bool = False) -> GetJob:
+        try:
+            return downloads.resume(job_id, confirmed=confirmed)
+        except (FinThesisError, OSError) as error:
+            raise refuse(error) from None
+
+    @api.post("/queue/{job_id}/stop")
+    def stop(job_id: str) -> GetJob:
+        try:
+            return downloads.stop(job_id)
+        except (FinThesisError, OSError) as error:
+            raise refuse(error) from None
+
+    @api.post("/queue/{job_id}/dismiss")
+    def dismiss(job_id: str) -> GetQueue:
+        try:
+            downloads.dismiss(job_id)
+        except (FinThesisError, OSError) as error:
+            raise refuse(error) from None
+        return GetQueue(jobs=downloads.jobs())
+
+    return api
