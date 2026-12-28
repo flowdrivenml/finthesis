@@ -276,3 +276,23 @@ async def test_plain_words_units_and_old_names(context: ApplicationContext) -> N
         preview = (await api.get("/instruments/preview", params={"column": "price_step"})).json()
         assert len({r["exchange"] for r in preview}) == 3
         assert (await api.get("/instruments", params={"column": "nothing"})).status_code == 422
+
+
+@pytest.mark.anyio
+async def test_a_product_on_a_crypto_exchange_stays_crypto(context: ApplicationContext) -> None:
+    def shares(value: dict[str, object]) -> None:
+        value["result"]["list"][0]["symbolType"] = "stock"  # type: ignore[index]
+
+    changed = edited("bybit_linear", shares)
+    await run(
+        context.paths.data_root,
+        "bybit",
+        change=lambda name: changed if name == "bybit_linear" else None,
+    )
+    async with client(context, page.Refreshes(context)) as api:
+        rows = (await api.get("/instruments", params={"type": "perpetual"})).json()["rows"]
+        (row,) = [r for r in rows if r["follows"]]
+        assert row["follows"] == "a stock"
+        params = {key: row[key] for key in ("exchange", "section", "symbol")}
+        details = (await api.get("/instruments/details", params=params)).json()
+        assert details["about"].endswith("Follows a stock")

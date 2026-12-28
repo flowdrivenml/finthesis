@@ -7799,6 +7799,8 @@ export interface components {
             };
             /** Options */
             options?: number | null;
+            /** Follows */
+            follows?: string | null;
             /** Shown */
             shown?: {
                 [key: string]: string;

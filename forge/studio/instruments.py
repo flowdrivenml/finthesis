@@ -22,6 +22,7 @@ from forge.instruments.browse import (
     plain,
     read_key,
 )
+from forge.instruments.follows import follows
 from forge.instruments.model import EXCHANGES
 from forge.instruments.refresh import ExchangeResult, names, refresh
 from forge.instruments.values import obj
@@ -64,6 +65,8 @@ class InstrumentRow(BaseModel):
     values: dict[str, str | None] = Field(default_factory=dict[str, str | None])
     # How many options a group holds.
     options: int | None = None
+    # "a stock", when the exchange says the product follows one.
+    follows: str | None = None
     # The chosen columns as people read them, with their units.
     shown: dict[str, str] = Field(default_factory=dict[str, str])
 
@@ -579,6 +582,13 @@ def _field_words(row: dict[str, object], name: str, value: str) -> InstrumentFie
     )
 
 
+def _about(label: str, row: dict[str, object]) -> str:
+    """Such as "Bybit perpetual · Follows a stock"."""
+    text = f"{label} {_TYPE_NAMES.get(str(row['type']), 'instrument')}"
+    said = follows(str(row["exchange"]), leaves(str(row["everything"])))
+    return f"{text} · Follows {said}" if said else text
+
+
 def _ccxt(context: ApplicationContext) -> InstrumentCcxt:
     """What can be added, read from files. Nothing is started or contacted."""
     paths, root = context.paths, context.paths.data_root
@@ -676,6 +686,11 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
                         k: _text(snapshot, k, item["row"], plain(v[item["row"]]))
                         for k, v in columns.items()
                     },
+                    follows=None
+                    if item["options"]
+                    else follows(
+                        item["exchange"], leaves(snapshot.rows["everything"][item["row"]])
+                    ),
                 )
             )
         return InstrumentList(
@@ -868,7 +883,7 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
             section=section,
             symbol=symbol,
             name=str(row["name"] or symbol),
-            about=f"{snapshot.exchanges[exchange]} {_TYPE_NAMES.get(str(row['type']), 'instrument')}",
+            about=_about(snapshot.exchanges[exchange], row),
             main=[
                 InstrumentDetail(name=key, value=text)
                 for key in LABELS

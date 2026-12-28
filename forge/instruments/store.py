@@ -10,7 +10,15 @@ from tempfile import NamedTemporaryFile
 
 import polars as pl
 
-from forge.instruments.model import COLUMNS, EXCHANGES, GONE, HISTORY, SCHEMA, Row
+from forge.instruments.model import (
+    COLUMNS,
+    CRYPTO,
+    EXCHANGES,
+    GONE,
+    HISTORY,
+    SCHEMA,
+    Row,
+)
 from forge.instruments.values import array, obj, same
 
 _META = "finthesis"
@@ -101,11 +109,13 @@ _TIMES = [name for name, kind in COLUMNS.items() if kind == "time"]
 
 
 def load(path: Path) -> pl.DataFrame:
-    """A saved file with every column, also one written before there was a source."""
+    """A saved file with every column, also one written before some of them."""
     table = pl.read_parquet(path)
     if "source" not in table.columns:
         table = table.with_columns(source=pl.lit("exchange", pl.String))
-    return table.select(list(SCHEMA))
+    absent = [name for name in SCHEMA if name not in table.columns]
+    table = table.with_columns(pl.lit(None, SCHEMA[name]).alias(name) for name in absent)
+    return table.with_columns(pl.col("market").fill_null(CRYPTO)).select(list(SCHEMA))
 
 
 def read_rows(path: Path) -> list[Row]:
@@ -189,6 +199,8 @@ def merge(
         if row["section"] == section and row["valid_to"] is None
     }
     found = {str(row["symbol"]): row for row in fetched.rows}
+    for row in found.values():
+        row.setdefault("market", CRYPTO)
     open_ = [s for s, r in current.items() if r["status"] not in GONE and not _expired(r, now)]
     missing = [s for s in open_ if s not in found and s not in fetched.unreadable]
     if (current if waiting is None else open_) and not found:

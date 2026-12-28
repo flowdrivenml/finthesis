@@ -14,7 +14,13 @@ EXCHANGES = {
     "hyperliquid": "Hyperliquid",
     "deribit": "Deribit",
 }
+# What is traded on a crypto exchange.
 TYPES = ("spot", "perpetual", "future", "option", "other")
+# The markets, and the one type each list market holds. Everything sold on a
+# crypto exchange is crypto, also when it follows a share or gold.
+CRYPTO = "crypto"
+LIST_TYPES = {"stocks": "stock", "etfs": "etf", "indices": "index", "forex": "forex"}
+MARKETS = (CRYPTO, *LIST_TYPES)
 STATUSES = ("upcoming", "trading", "paused", "expired", "delisted")
 GONE = frozenset(("expired", "delisted"))
 
@@ -46,6 +52,21 @@ COLUMNS: dict[str, Kind] = {
     "funding_hours": "exact",
     "maker_fee": "exact",
     "taker_fee": "exact",
+    # Empty where they do not apply. Files without a market are crypto.
+    "market": "text",
+    "name": "text",
+    # Where the company is, which need not be where it is traded.
+    "country": "text",
+    "listed_in_country": "text",
+    "mic": "text",
+    "exchange_name": "text",
+    "currency": "text",
+    "sector": "text",
+    "industry": "text",
+    "category": "text",
+    "isin": "text",
+    "figi": "text",
+    "company_key": "text",
     # "exchange", or "ccxt <version>". Files written before this column are the former.
     "source": "text",
     "everything": "text",

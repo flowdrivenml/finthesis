@@ -340,6 +340,9 @@ export default function Instruments({ navigate }: Workspace) {
           <button className="in-name" aria-current={current || undefined}>
             {row.name}
             <span className="muted mono">{row.symbol}</span>
+            {row.follows && (
+              <span className="muted">Follows {row.follows}</span>
+            )}
           </button>
         </td>
         {shown.map((key) => (

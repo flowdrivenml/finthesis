@@ -164,7 +164,8 @@ class Snapshot:
     @cached_property
     def history(self) -> pl.DataFrame:
         """Every version of every instrument on show."""
-        return query.table(self.data_root, history=True)
+        # Without the stored name: crypto rows are named from their pair.
+        return query.table(self.data_root, history=True).drop("name")
 
     def own(self, exchange: str) -> list[dict[str, str]]:
         """Each row's own fields, read once. Other exchanges' rows are empty."""
