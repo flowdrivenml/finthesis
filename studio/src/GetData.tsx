@@ -12,6 +12,7 @@ import { projectTitle } from "./names";
 import type { components } from "./schema";
 import { AllOpenbb, TopicPanel, type Topic } from "./GetTopic";
 import Typed from "./Typed";
+import { myDataPath } from "./tools";
 import "./GetData.css";
 
 const DataSources = lazy(() => import("./DataSources"));
@@ -264,10 +265,10 @@ function Page(workspace: Workspace) {
           The source&apos;s own files, kept unchanged on this computer.
         </p>
         <a
-          href="/data-sources/mine"
+          href="/my-data"
           onClick={(e) => {
             e.preventDefault();
-            navigate("/data-sources/mine");
+            navigate("/my-data");
           }}
         >
           My data
@@ -867,7 +868,7 @@ function Line({
             `/notebooks/${job.project}?show=${encodeURIComponent("notebooks/" + job.notebook)}`,
             "Open notebook",
           )}
-        {opened && link("/data-sources/mine", "Open")}
+        {opened && link(myDataPath({ open: "raw/" + opened }), "Open")}
         {!running && job.state !== "queued" && (
           <button type="button" onClick={() => act("dismiss")}>
             {job.state === "confirm" ? "Cancel" : "Clear"}

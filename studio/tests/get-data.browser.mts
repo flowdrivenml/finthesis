@@ -229,6 +229,7 @@ print(project.id)`,
     await page.getByRole("button", { name: "Install OpenBB" }).waitFor();
 
     await page.goto(new URL("/data-sources/mine", page.url()).href);
+    await page.waitForURL(/\/my-data$/);
     await page.getByRole("heading", { name: "My data" }).first().waitFor();
     await page.goto(new URL("/data-sources", page.url()).href);
     await page.getByRole("heading", { name: "Get data" }).waitFor();

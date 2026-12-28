@@ -40,6 +40,7 @@ test("the default sidebar matches the agreed tools", () => {
         "Data",
         [
           "data-sources",
+          "my-data",
           "instruments",
           "datasets",
           "markets",

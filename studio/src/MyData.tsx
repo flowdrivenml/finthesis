@@ -1,5 +1,5 @@
-/** The datasets on this computer: from the new registry, then the old one. */
-import { useState, type DragEvent } from "react";
+/** My data: the datasets on this computer. */
+import { useState } from "react";
 import {
   useInfiniteQuery,
   useMutation,
@@ -7,26 +7,24 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { api, post, type Workspace } from "./api";
-import { Handoff } from "./Handoff";
-import { notebookTitle, projectTitle } from "./names";
-import { notebookList } from "./notebooks";
+import { displayName, notebookTitle } from "./names";
 import type { components } from "./schema";
 import { day, size, utc } from "./time";
+import { myDataPath } from "./tools";
 import "./DataSources.css";
 
 type Schema = components["schemas"];
 export type Item = Schema["MyItem"];
 type Detail = Schema["MyDetail"];
 
-const DRAG = "application/x-finthesis-dataset";
-
 export function useMyData(filters: Record<string, string>) {
   return useInfiniteQuery({
     queryKey: ["my-data", filters],
-    initialPageParam: "new:0",
+    initialPageParam: 0,
     queryFn: ({ signal, pageParam }) =>
       api<Schema["MyPage"]>(
-        "/my-data?" + new URLSearchParams({ ...filters, cursor: pageParam }),
+        "/my-data?" +
+          new URLSearchParams({ ...filters, cursor: String(pageParam) }),
         signal,
       ),
     getNextPageParam: (page) => page.cursor,
@@ -34,9 +32,7 @@ export function useMyData(filters: Record<string, string>) {
 }
 
 const address = (item: Item) =>
-  item.origin === "new"
-    ? `/data-sources/mine/${item.kind}/${item.name}`
-    : `/datasets/${item.stage}/${item.key}`;
+  myDataPath({ open: item.kind + "/" + item.name });
 
 const dates = (item: Item) => {
   const from = day(item.start);
@@ -53,18 +49,6 @@ function useAppend() {
   });
 }
 
-/** Writing into an open notebook could be undone by its own next save. */
-function useOpenNotebooks() {
-  const sessions = useQuery({
-    queryKey: ["sessions"],
-    queryFn: ({ signal }) => api<Schema["Session"][]>("/sessions", signal),
-  });
-  return (project: string, file: string) =>
-    !!sessions.data?.some(
-      (s) => s.project_id === project && s.notebook === file,
-    );
-}
-
 function Result({ state }: { state: ReturnType<typeof useAppend> }) {
   if (state.error) return <p role="alert">{state.error.message}</p>;
   if (!state.data) return null;
@@ -78,87 +62,53 @@ function Result({ state }: { state: ReturnType<typeof useAppend> }) {
 }
 
 function AddLine({ item, workspace }: { item: Item; workspace: Workspace }) {
-  const notebooks = notebookList(workspace.projects);
+  const notebooks = useQuery({
+    queryKey: ["my-data", "notebooks"],
+    queryFn: ({ signal }) =>
+      api<Schema["MyNotebook"][]>("/my-data/notebooks", signal),
+  });
   const [chosen, choose] = useState("");
   const append = useAppend();
-  const open = useOpenNotebooks();
+  if (item.kind !== "canonical" || !notebooks.data) return null;
   const target =
-    notebooks.find((n) => n.project.id + "/" + n.file === chosen) ??
-    notebooks[0];
-  if (item.kind !== "canonical")
-    return <p className="muted">Original files, as the source gave them.</p>;
+    notebooks.data.find((n) => n.project + "/" + n.file === chosen) ??
+    notebooks.data[0];
   if (!target)
     return (
       <button type="button" onClick={() => workspace.navigate("/notebooks")}>
         Create a notebook first
       </button>
     );
-  const busy = open(target.project.id, target.file);
   return (
     <div className="ds-add">
       <select
         aria-label={"Notebook for " + item.name}
-        value={target.project.id + "/" + target.file}
+        value={target.project + "/" + target.file}
         onChange={(e) => choose(e.target.value)}
       >
-        {notebooks.map((n) => (
-          <option
-            key={n.project.id + n.file}
-            value={n.project.id + "/" + n.file}
-          >
-            {projectTitle(n.project)} · {notebookTitle(n.name)}
+        {notebooks.data.map((n) => (
+          <option key={n.project + n.file} value={n.project + "/" + n.file}>
+            {displayName(n.project_name)} · {notebookTitle(n.file)}
           </option>
         ))}
       </select>
       <button
         type="button"
-        disabled={busy || append.isPending}
+        disabled={target.open || append.isPending}
         onClick={() =>
           append.mutate({
             kind: "canonical",
             name: item.name,
-            project: target.project.id,
+            project: target.project,
             notebook: target.file,
           })
         }
       >
         Add to notebook
       </button>
-      {busy && <p className="muted">Close that notebook first.</p>}
+      {target.open && <p className="muted">Close that notebook first.</p>}
       <Result state={append} />
     </div>
-  );
-}
-
-function OldHandoff({ item, workspace }: { item: Item; workspace: Workspace }) {
-  const detail = useQuery({
-    queryKey: ["datasets", "detail", item.key],
-    queryFn: ({ signal }) =>
-      api<Schema["Detail"]>("/datasets/" + item.key, signal),
-  });
-  const stream = detail.data?.streams?.[0];
-  if (detail.isPending) return <p role="status">Checking…</p>;
-  if (!stream)
-    return (
-      <p className="muted">
-        {detail.data?.reason ?? "Not ready for a notebook."}
-      </p>
-    );
-  return (
-    <Handoff
-      workspace={workspace}
-      label="Add to notebook"
-      selection={{
-        key: item.key!,
-        stream: stream.key,
-        time_field: "event_timestamp_ns",
-        start: null,
-        end: null,
-      }}
-      row={detail.data!.row}
-      stream={stream}
-      streams={detail.data!.streams!}
-    />
   );
 }
 
@@ -210,21 +160,9 @@ export function DatasetCard({
   item: Item;
   workspace: Workspace;
 }) {
-  const fresh = item.origin === "new";
-  const [asked, ask] = useState(false);
   const gone = item.state === "missing" || item.state === "changed";
   return (
-    <li
-      className="ds-card"
-      aria-label={item.name}
-      draggable={fresh && item.kind === "canonical"}
-      onDragStart={(e: DragEvent) =>
-        e.dataTransfer.setData(
-          DRAG,
-          JSON.stringify({ kind: item.kind, name: item.name }),
-        )
-      }
-    >
+    <li className="ds-card" aria-label={item.name}>
       <a
         href={address(item)}
         onClick={(e) => {
@@ -234,12 +172,11 @@ export function DatasetCard({
       >
         <code>{item.name}</code>
       </a>
-      {!fresh && <small className="ds-old">Old format</small>}
       <small className="muted">
-        {dates(item)} · {size(item.bytes)} · {fresh ? item.kind : item.stage} ·{" "}
-        {item.state}
+        {dates(item)} · {size(item.bytes)} ·{" "}
+        {item.kind === "raw" ? "Original" : "Standard format"} · {item.state}
       </small>
-      {fresh && <Use item={item} />}
+      <Use item={item} />
       {gone && (
         <p role="alert">
           {item.state === "missing"
@@ -247,63 +184,15 @@ export function DatasetCard({
             : "A file of this dataset has changed."}
         </p>
       )}
-      {fresh ? (
-        <AddLine item={item} workspace={workspace} />
-      ) : item.stage === "Raw" ? null : asked ? (
-        // Reading an old dataset's streams is worth doing only when asked.
-        <OldHandoff item={item} workspace={workspace} />
-      ) : (
-        <button type="button" onClick={() => ask(true)}>
-          Add to notebook
-        </button>
-      )}
+      <AddLine item={item} workspace={workspace} />
     </li>
-  );
-}
-
-function DropTargets({ workspace }: { workspace: Workspace }) {
-  const append = useAppend();
-  const open = useOpenNotebooks();
-  const notebooks = notebookList(workspace.projects).slice(0, 12);
-  if (!notebooks.length) return null;
-  return (
-    <aside className="panel pad stack" aria-label="Notebooks">
-      <h2>Notebooks</h2>
-      <p className="muted">Drag a canonical dataset onto a name.</p>
-      {notebooks.map((n) => (
-        <div
-          key={n.project.id + n.file}
-          className="ds-drop"
-          onDragOver={(e) => {
-            if (e.dataTransfer.types.includes(DRAG)) e.preventDefault();
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            const dropped = e.dataTransfer.getData(DRAG);
-            if (!dropped || open(n.project.id, n.file)) return;
-            append.mutate({
-              ...(JSON.parse(dropped) as { kind: "canonical"; name: string }),
-              project: n.project.id,
-              notebook: n.file,
-            });
-          }}
-        >
-          {notebookTitle(n.name)}
-          <small className="muted">
-            {projectTitle(n.project)}
-            {open(n.project.id, n.file) && " · open"}
-          </small>
-        </div>
-      ))}
-      <Result state={append} />
-    </aside>
   );
 }
 
 function List({ workspace }: { workspace: Workspace }) {
   const [filters, set] = useState({
     search: "",
-    source: "",
+    source: new URLSearchParams(location.search).get("source") ?? "",
     type: "",
     state: "",
   });
@@ -335,7 +224,7 @@ function List({ workspace }: { workspace: Workspace }) {
         />
         {select("source", first?.sources ?? [])}
         {select("type", first?.types ?? [])}
-        {select("state", ["ready", "complete", "missing", "changed"])}
+        {select("state", ["ready", "missing", "changed"])}
       </div>
       <div className="ds-columns">
         <section className="panel" aria-label="Datasets">
@@ -352,13 +241,13 @@ function List({ workspace }: { workspace: Workspace }) {
             <p className="muted">
               {Object.values(filters).some(Boolean)
                 ? "Nothing matches these filters."
-                : "No datasets yet. Get data from a source, or run ft data add."}
+                : "Nothing here yet. Get data from a source to start."}
             </p>
           )}
           <ul>
             {items.map((item) => (
               <DatasetCard
-                key={item.origin + item.kind + item.name + item.key}
+                key={item.kind + item.name}
                 item={item}
                 workspace={workspace}
               />
@@ -374,8 +263,8 @@ function List({ workspace }: { workspace: Workspace }) {
             </button>
           )}
         </section>
-        <DropTargets workspace={workspace} />
       </div>
+      <Older {...workspace} />
     </div>
   );
 }
@@ -408,7 +297,7 @@ function Opened({
     mutationFn: () => post("/my-data/remove", { kind, name }),
     onSuccess: () => {
       client.removeQueries({ queryKey: ["my-data"] });
-      workspace.navigate("/data-sources/mine");
+      workspace.navigate("/my-data");
     },
   });
   if (detail.isPending) return <p role="status">Opening the dataset…</p>;
@@ -419,7 +308,8 @@ function Opened({
       <div>
         <h1>{d.item.name}</h1>
         <p className="muted">
-          {d.format} · {dates(d.item)} · {size(d.item.bytes)} · {d.item.kind} ·{" "}
+          {d.format} · {dates(d.item)} · {size(d.item.bytes)} ·{" "}
+          {d.item.kind === "raw" ? "Original" : "Standard format"} ·{" "}
           {d.item.state}
           {d.terms && (
             <>
@@ -529,9 +419,35 @@ function Opened({
   );
 }
 
-/** `/data-sources/mine`, and `/data-sources/mine/<kind>/<name>`. */
+/** One quiet line for what is still kept the old way. */
+function Older({ navigate }: Workspace) {
+  const older = useQuery({
+    queryKey: ["my-data", "older"],
+    queryFn: ({ signal }) => api<boolean>("/my-data/older", signal),
+    staleTime: Infinity,
+  });
+  if (!older.data) return null;
+  return (
+    <p className="muted">
+      Data you prepared earlier is on the{" "}
+      <a
+        href="/datasets"
+        onClick={(e) => {
+          e.preventDefault();
+          navigate("/datasets");
+        }}
+      >
+        Datasets page
+      </a>
+      .
+    </p>
+  );
+}
+
+/** `/my-data`, and `/my-data?open=<kind>/<name>` with one dataset chosen. */
 export default function MyData(workspace: Workspace) {
-  const [, , , kind, ...name] = location.pathname.split("/");
+  const open = new URLSearchParams(location.search).get("open") ?? "";
+  const [kind, ...name] = open.split("/");
   if ((kind === "raw" || kind === "canonical") && name.length)
     return <Opened kind={kind} name={name.join("/")} workspace={workspace} />;
   return <List workspace={workspace} />;

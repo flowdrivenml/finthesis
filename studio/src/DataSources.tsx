@@ -2,7 +2,7 @@
 import AdapterDownload from "./AdapterDownload";
 import type { Workspace } from "./api";
 import Library from "./Library";
-import MyData, { DatasetCard, useMyData } from "./MyData";
+import { useMyData } from "./MyData";
 import {
   acquire,
   held,
@@ -11,6 +11,8 @@ import {
   types,
   type Source,
 } from "./sources";
+import { size } from "./time";
+import { myDataPath } from "./tools";
 import "./DataSources.css";
 import Alpaca from "./Alpaca";
 
@@ -25,14 +27,11 @@ function SourcePage({
 }) {
   const mine = useMyData({ source: source.id });
   const items = mine.data?.pages[0].items ?? [];
-  const more = items.length > SHOWN || mine.hasNextPage;
   const owned = new Set(
     items.flatMap((item) =>
       held({
         data_type: item.type,
-        instrument_type:
-          item.instrument_type ??
-          (item.name.includes("option") ? "option" : null),
+        instrument_type: item.name.includes("option") ? "option" : null,
       }),
     ),
   );
@@ -102,7 +101,7 @@ function SourcePage({
           )}
         </section>
         <aside className="panel pad stack" aria-label="My data">
-          <h2>On your computer</h2>
+          <h2>What you have from here</h2>
           {mine.isPending && <p role="status">Reading your datasets…</p>}
           {mine.error && (
             <>
@@ -121,19 +120,26 @@ function SourcePage({
           )}
           <ul className="ds-mine">
             {items.slice(0, SHOWN).map((item) => (
-              <DatasetCard
-                key={item.origin + item.kind + item.name + item.key}
-                item={item}
-                workspace={workspace}
-              />
+              <li key={item.kind + item.name}>
+                <a
+                  href={myDataPath({ open: item.kind + "/" + item.name })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate(myDataPath({ open: item.kind + "/" + item.name }));
+                  }}
+                >
+                  {item.name}
+                </a>
+                <small className="muted">{size(item.bytes)}</small>
+              </li>
             ))}
           </ul>
-          {more && (
+          {items.length > 0 && (
             <button
               type="button"
-              onClick={() => navigate("/data-sources/mine")}
+              onClick={() => navigate(myDataPath({ source: source.id }))}
             >
-              See all in My data
+              Open in My data
             </button>
           )}
         </aside>
@@ -149,7 +155,6 @@ export default function DataSources(workspace: Workspace) {
   const id = location.pathname.split("/")[2] ?? "";
   const library = libraries.find((l) => l.id === id);
   if (library) return <Library {...workspace} library={library.id} />;
-  if (id === "mine") return <MyData {...workspace} />;
   if (id === "alpaca") return <Alpaca {...workspace} />;
   const type = location.pathname.split("/")[3];
   if (

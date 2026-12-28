@@ -392,10 +392,7 @@ export default function AdapterDownload({
               {job.data.message && (
                 <p className="muted">Gaps: {job.data.message}</p>
               )}
-              <button
-                type="button"
-                onClick={() => navigate("/data-sources/mine")}
-              >
+              <button type="button" onClick={() => navigate("/my-data")}>
                 Open My data
               </button>
             </>

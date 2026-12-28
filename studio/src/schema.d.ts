@@ -1711,6 +1711,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-data/older": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Has Older */
+        get: operations["has_older_api_v1_my_data_older_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/notebooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every Notebook */
+        get: operations["every_notebook_api_v1_my_data_notebooks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/my-data/dataset": {
         parameters: {
             query?: never;
@@ -9297,11 +9331,6 @@ export interface components {
         };
         /** MyItem */
         MyItem: {
-            /**
-             * Origin
-             * @enum {string}
-             */
-            origin: "new" | "old";
             /** Kind */
             kind: string;
             /** Name */
@@ -9320,12 +9349,6 @@ export interface components {
             state: string;
             /** Version */
             version?: number | null;
-            /** Key */
-            key?: string | null;
-            /** Stage */
-            stage?: string | null;
-            /** Instrument Type */
-            instrument_type?: string | null;
             /**
              * Keep
              * @default true
@@ -9357,12 +9380,23 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** MyNotebook */
+        MyNotebook: {
+            /** Project */
+            project: string;
+            /** Project Name */
+            project_name: string;
+            /** File */
+            file: string;
+            /** Open */
+            open: boolean;
+        };
         /** MyPage */
         MyPage: {
             /** Items */
             items: components["schemas"]["MyItem"][];
             /** Cursor */
-            cursor: string | null;
+            cursor: number | null;
             /** Sources */
             sources: string[];
             /** Types */
@@ -15731,7 +15765,7 @@ export interface operations {
                 type?: string;
                 state?: string;
                 search?: string;
-                cursor?: string;
+                cursor?: number;
             };
             header?: never;
             path?: never;
@@ -15755,6 +15789,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    has_older_api_v1_my_data_older_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+        };
+    };
+    every_notebook_api_v1_my_data_notebooks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyNotebook"][];
                 };
             };
         };

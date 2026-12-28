@@ -1,11 +1,13 @@
-"""One list of the datasets on this computer: the new registry, then the old one.
+"""The My data page: the datasets of the data registry on this computer.
 
-Listing reads the two databases and looks at file sizes; it never reads a data file.
+It works from ``forge/datastore`` alone. The old registry is only asked, apart from
+the list, whether it holds anything. Listing never reads a data file.
 Only an opened dataset shows its first rows, and only those rows are read.
 """
 
 from __future__ import annotations
 
+import asyncio
 import gzip
 import json
 import os
@@ -20,25 +22,22 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from forge.datasets import workspace_inventory
 from forge.datastore.store import Dataset, Store, StoreError
 from forge.getdata import use
 from forge.lab import editors, projects
-from forge.shared.database.connection import selected_registry_id
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.startup.context import ApplicationContext
-from forge.studio import datasets
 from forge.studio.get_data import ProjectData
 
 PAGE = 50
 PREVIEW = 20
-STAGES = ("Merged", "Converted", "Normalized", "Raw")
+OLD_STAGES = ("Merged", "Converted", "Normalized", "Raw")
+OLD_WAIT_SECONDS = 3.0
 IMPORT = "from forge.datastore import data"
 
 
 class MyItem(BaseModel):
-    origin: Literal["new", "old"]
     kind: str
     name: str
     type: str
@@ -48,9 +47,6 @@ class MyItem(BaseModel):
     bytes: str | None
     state: str
     version: int | None = None
-    key: str | None = None  # an old dataset's key on the Datasets page
-    stage: str | None = None
-    instrument_type: str | None = None
     # False only for data fetched for a project that nobody said to keep.
     keep: bool = True
     used_by: list[str] = []
@@ -62,7 +58,7 @@ class MyItem(BaseModel):
 
 class MyPage(BaseModel):
     items: list[MyItem]
-    cursor: str | None
+    cursor: int | None
     sources: list[str]
     types: list[str]
 
@@ -110,6 +106,14 @@ class MyAppend(MyName):
     notebook: str = Field(max_length=200)
 
 
+class MyNotebook(BaseModel):
+    project: str
+    project_name: str
+    file: str
+    # Writing into an open notebook could be undone by its own next save.
+    open: bool
+
+
 class MyAppended(BaseModel):
     notebook: str
     variable: str
@@ -129,10 +133,9 @@ def _wanted(item: MyItem, source: str, type: str, state: str, search: str) -> bo
     )
 
 
-def _new_items(store: Store) -> list[MyItem]:
+def _items(store: Store) -> list[MyItem]:
     return [
         MyItem(
-            origin="new",
             kind=e.kind,
             name=e.name,
             type=e.type,
@@ -180,90 +183,53 @@ def _describe(
     )
 
 
-def _old_item(row: datasets.Row) -> MyItem:
-    number = f"publication {row.publication}" if row.publication else None
-    parts = (row.exchange, row.symbol or number, row.data_type)
-    return MyItem(
-        origin="old",
-        kind="old",
-        name="/".join(p for p in parts if p).lower() or row.stage.lower(),
-        type=(row.data_type or "").lower(),
-        source=(row.exchange or "").lower(),
-        start=row.start,
-        end=row.finish,
-        bytes=row.recorded_bytes,
-        state=row.state,
-        key=row.key,
-        stage=row.stage,
-        instrument_type=row.instrument_type,
-    )
-
-
-async def page(
+def page(
     context: ApplicationContext,
     *,
     source: str = "",
     type: str = "",
     state: str = "",
     search: str = "",
-    cursor: str = "new:0",
+    offset: int = 0,
 ) -> MyPage:
-    """New datasets first, then old ones, in pieces of about fifty."""
+    """The datasets, in pieces of about fifty."""
     store = Store(context.paths)
-    every = _new_items(store)
-    stage, _, rest = cursor.partition(":")
-    if stage not in ("new", *STAGES) or not rest.isdigit():
-        raise StoreError("That page does not exist.")
-    offset, search = int(rest), search.strip().lower()
-    items: list[MyItem] = []
-    following: str | None = None
-    if stage == "new":
-        found = [item for item in every if _wanted(item, source, type, state, search)]
-        items = found[offset : offset + PAGE]
-        there, named = _uses(context)
-        for item in items:
-            # Sizes and times only: say at once when a file has gone or changed.
-            try:
-                dataset = store.load(item.name, item.kind)
-                item.state = store.state(dataset, dataset.latest)
-                _describe(item, store, dataset, context.paths.data_root, there, named)
-            except (StoreError, OSError):
-                item.state = "missing"
-        if offset + PAGE < len(found):
-            following = f"new:{offset + PAGE}"
-        stage, offset = STAGES[0], 0
-    if following is None:
+    every = _items(store)
+    search = search.strip().lower()
+    found = [item for item in every if _wanted(item, source, type, state, search)]
+    items = found[offset : offset + PAGE]
+    there, named = _uses(context)
+    for item in items:
+        # Sizes and times only: say at once when a file has gone or changed.
         try:
-            registry = await selected_registry_id(context.paths.root)
-            index = STAGES.index(stage)
-            while index < len(STAGES) and len(items) < PAGE:
-                rows, more = await workspace_inventory.stage_page(
-                    context.paths,
-                    STAGES[index],
-                    offset,
-                    search or source,
-                    label_namespace=datasets.LEGACY_SAMPLE,
-                )
-                for row in rows:
-                    found_row = datasets._row(STAGES[index], row, registry)  # pyright: ignore[reportPrivateUsage]
-                    item = _old_item(found_row)
-                    if _wanted(item, source, type, state, search):
-                        items.append(item)
-                if more:
-                    offset += len(rows)
-                else:
-                    index, offset = index + 1, 0
-            if index < len(STAGES):
-                following = f"{STAGES[index]}:{offset}"
-        except (FinThesisError, sqlite3.Error, OSError):
-            # No current registry, or it cannot be read: the new data still shows.
-            pass
+            dataset = store.load(item.name, item.kind)
+            item.state = store.state(dataset, dataset.latest)
+            _describe(item, store, dataset, context.paths.data_root, there, named)
+        except (StoreError, OSError):
+            item.state = "missing"
     return MyPage(
         items=items,
-        cursor=following,
+        cursor=offset + PAGE if offset + PAGE < len(found) else None,
         sources=sorted({item.source for item in every}),
         types=sorted({item.type for item in every}),
     )
+
+
+async def older(context: ApplicationContext) -> bool:
+    """Whether the old registry holds datasets. No, when it cannot say so quickly."""
+    from forge.datasets import workspace_inventory
+
+    async def any_row() -> bool:
+        for stage in OLD_STAGES:
+            rows, _ = await workspace_inventory.stage_page(context.paths, stage, 0)
+            if rows:
+                return True
+        return False
+
+    try:
+        return await asyncio.wait_for(any_row(), OLD_WAIT_SECONDS)
+    except (FinThesisError, sqlite3.Error, OSError, TimeoutError):
+        return False
 
 
 def _preview(path: Path, kind: str) -> tuple[list[MyColumn], list[list[str]]]:
@@ -316,7 +282,6 @@ def detail(context: ApplicationContext, kind: str, name: str) -> MyDetail:
             pass  # The files and versions are still worth showing.
     return MyDetail(
         item=MyItem(
-            origin="new",
             kind=dataset.kind,
             name=dataset.name,
             type=dataset.type,
@@ -393,6 +358,32 @@ def with_line(text: str, python: bool, name: str, variable: str) -> tuple[str, s
     return f"{text[: guard.start()]}{cell}\n\n{text[guard.start() :]}", taken, True
 
 
+def is_open(context: ApplicationContext, project: str, file: str) -> bool:
+    """Whether an editor of this Studio has the notebook open."""
+    from forge.studio import lab
+
+    return any(
+        server.status.project_id == project
+        and server.status.state != "stopped"
+        and (server.notebook or "").removeprefix("notebooks/") == file
+        for server in lab.owned(context)
+    )
+
+
+def notebooks(context: ApplicationContext) -> list[MyNotebook]:
+    """Every notebook, read from the project folders alone."""
+    return [
+        MyNotebook(
+            project=project.id,
+            project_name=project.name,
+            file=file,
+            open=is_open(context, project.id, file),
+        )
+        for project in projects.discover(context.paths, limit=512).projects
+        for file in editors.notebooks(project)
+    ]
+
+
 def append(context: ApplicationContext, body: MyAppend) -> MyAppended:
     paths = context.paths
     project = projects.resolve(paths, str(body.project))
@@ -400,6 +391,9 @@ def append(context: ApplicationContext, body: MyAppend) -> MyAppended:
     file = body.notebook.removeprefix("notebooks/")
     if file not in editors.notebooks(project):
         raise FinThesisError("Choose a notebook of that project.")
+    if is_open(context, project.id, file):
+        # Its own next save could undo what is written here.
+        raise FinThesisError("Close that notebook first.")
     dataset = Store(paths).load(body.name, body.kind)
     if dataset.kind != "canonical":
         raise FinThesisError("Notebooks read canonical data. This dataset is raw.")
@@ -432,24 +426,32 @@ def router(context: ApplicationContext, data: ProjectData | None = None) -> APIR
         return HTTPException(409, str(error))
 
     @api.get("")
-    async def listing(
+    def listing(
         source: str = "",
         type: str = "",
         state: str = "",
         search: str = "",
-        cursor: str = "new:0",
+        cursor: int = 0,
     ) -> MyPage:
         try:
-            return await page(
+            return page(
                 context,
                 source=source,
                 type=type,
                 state=state,
                 search=search[:128],
-                cursor=cursor,
+                offset=max(0, cursor),
             )
-        except FinThesisError as error:
+        except (FinThesisError, sqlite3.Error) as error:
             raise refuse(error) from None
+
+    @api.get("/older")
+    async def has_older() -> bool:
+        return await older(context)
+
+    @api.get("/notebooks")
+    def every_notebook() -> list[MyNotebook]:
+        return notebooks(context)
 
     @api.get("/dataset")
     def opened(kind: Literal["raw", "canonical"], name: str) -> MyDetail:
@@ -490,7 +492,6 @@ def router(context: ApplicationContext, data: ProjectData | None = None) -> APIR
             store = Store(context.paths)
             dataset = store.load(body.name, body.kind)
             item = MyItem(
-                origin="new",
                 kind=dataset.kind,
                 name=dataset.name,
                 type=dataset.type,

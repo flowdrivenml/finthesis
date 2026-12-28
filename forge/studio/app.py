@@ -247,8 +247,12 @@ def create_app(
                         )
                         and not path.startswith(API + "/recovery")
                         and not (
-                            # The instrument list is files of its own and needs no registry.
-                            path.startswith(API + "/instruments")
+                            # These read files of their own and need no registry.
+                            path.startswith(
+                                tuple(
+                                    API + p for p in ("/instruments", "/my-data", "/get-data/queue")
+                                )
+                            )
                         )
                     ):
                         if (
@@ -363,7 +367,7 @@ def create_app(
         if path in ("mark.svg", "favicon.svg") and (assets / path).is_file():
             return FileResponse(assets / path)
         if "." in path.rsplit("/", 1)[-1] and not path.startswith(
-            ("datasets/", "projects/", "runs/")
+            ("datasets/", "projects/", "runs/", "data-sources/mine/")
         ):
             return problem(404, "Unknown asset.")
         return FileResponse(assets / "index.html")

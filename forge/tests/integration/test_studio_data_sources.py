@@ -102,9 +102,10 @@ async def test_a_saved_sidebar_gains_data_sources_once(context: ApplicationConte
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:
         shown = (await client.get("/layout")).json()
-        assert [s["name"] for s in shown["sections"]] == ["My data", "Mine"]
-        # Instruments, added later, comes right after it.
-        offered = ["data-sources", "instruments", "markets", "datasets", "gone"]
+        # Study, which has a place of its own, comes in a section of its own.
+        assert [s["name"] for s in shown["sections"]] == ["My data", "Mine", "Research"]
+        # My data and Instruments, added later, come right after it.
+        offered = ["data-sources", "my-data", "instruments", "markets", "datasets", "gone"]
         assert shown["sections"][0]["tools"] == offered
         # Reading changes nothing on disk.
         assert saved(context).read_text() == before
@@ -131,14 +132,19 @@ def test_instruments_follows_data_sources_wherever_it_was_put() -> None:
             layout.SidebarSection(id="mine", name="Mine", tools=["home", "data-sources", "news"]),
         ]
     )
-    shown = layout.offer(saved, {"data-sources"}).sections
+    shown = layout.offer(saved, {"data-sources", "study"}).sections
     assert shown is not None
     assert [s.tools for s in shown] == [
         ["datasets"],
-        ["home", "data-sources", "instruments", "news"],
+        ["home", "data-sources", "my-data", "instruments", "news"],
     ]
     # Offered once: afterwards the saved sidebar is left as the user made it.
-    assert layout.offer(saved, {"data-sources", "instruments"}) == saved
+    offered = {"data-sources", "my-data", "instruments", "study"}
+    assert layout.offer(saved, offered) == saved
+    # Who already had Instruments gets My data alone, once.
+    later = layout.offer(saved, offered - {"my-data"}).sections
+    assert later is not None
+    assert later[1].tools == ["home", "data-sources", "my-data", "news"]
 
 
 def test_openbb_notebook_uses_the_chosen_environment(
