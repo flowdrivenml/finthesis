@@ -32,6 +32,7 @@ from forge.studio import (
     datasets,
     discovery,
     environments,
+    get_data,
     history,
     imports,
     instruments,
@@ -117,6 +118,8 @@ def create_app(
     apps = Apps(context)
     downloads = adapters.Downloads(context)
     brokerage = alpaca.Alpaca(context)
+    fetching = get_data.queue(context, brokerage.key)
+    brokerage.removed = lambda: fetching.stop_source("alpaca")
     # "For you" follows the specializations chosen in Discover.
     papers = Papers(
         catalogue.store.following,
@@ -144,7 +147,7 @@ def create_app(
             await asyncio.to_thread(papers.shutdown)
             await asyncio.to_thread(apps.shutdown)
             await asyncio.to_thread(downloads.shutdown)
-            await asyncio.to_thread(brokerage.shutdown)
+            await asyncio.to_thread(fetching.shutdown)
             try:
                 await operations.shutdown(context)
             finally:
@@ -312,7 +315,7 @@ def create_app(
         running = (
             (controller.active(), "An operation in Runs"),
             (downloads.job.state == "running", "A data download"),
-            (brokerage.job.state == "running", "A data download from Alpaca"),
+            (fetching.busy(), "A download in Get data"),
             (refreshes.job.running, "An instrument refresh"),
             (importing.running(), "A project import"),
             (any(j.status == "running" for j in adding.values()), "A file being added"),
@@ -326,11 +329,13 @@ def create_app(
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(data_sources.router(context), prefix=API)
     app.include_router(instruments.router(context, refreshes), prefix=API)
-    app.include_router(my_data.router(context), prefix=API)
+    project_data = get_data.ProjectData(context, fetching, lambda: downloads.job.state == "running")
+    app.include_router(my_data.router(context, project_data), prefix=API)
     app.include_router(adapters.router(downloads), prefix=API)
+    app.include_router(get_data.router(context, fetching), prefix=API)
     app.include_router(alpaca.router(brokerage), prefix=API)
     app.include_router(research.router(context), prefix=API)
-    app.include_router(project_import.router(context, importing), prefix=API)
+    app.include_router(project_import.router(context, importing, project_data), prefix=API)
     app.include_router(discovery.router(catalogue), prefix=API)
     app.include_router(news_routes.router(news, context), prefix=API)
     app.include_router(paper_routes.router(papers, context), prefix=API)

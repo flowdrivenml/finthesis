@@ -69,9 +69,9 @@ test(
       await page.goto(address);
       const nav = page.getByRole("navigation", { name: "Workspace" });
       const list = nav.getByRole("group", { name: "Sources" });
-      const toggle = nav.getByRole("button", { name: "Data sources" });
+      const toggle = nav.getByRole("button", { name: "Sources and keys" });
       await nav.getByText("Will be replaced").waitFor();
-      assert.equal(await list.getByRole("link").count(), 15);
+      assert.equal(await list.getByRole("link").count(), 16);
 
       // The list stays as it was left, and works from the keyboard.
       await toggle.focus();
@@ -620,7 +620,7 @@ test(
 
       // Removing it from the sidebar is remembered.
       await nav.getByRole("button", { name: "Edit sidebar" }).click();
-      await nav.getByRole("button", { name: "Unpin Data sources" }).click();
+      await nav.getByRole("button", { name: "Unpin Get data" }).click();
       await nav.getByRole("button", { name: "Done" }).click();
       await page.reload();
       await nav.getByRole("link", { name: "Datasets" }).waitFor();

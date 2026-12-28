@@ -1762,6 +1762,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-data/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep */
+        post: operations["keep_api_v1_my_data_keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/delete-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Files */
+        post: operations["delete_files_api_v1_my_data_delete_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/my-data/notebook": {
         parameters: {
             query?: never;
@@ -1864,6 +1898,211 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/get-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Offered */
+        get: operations["offered_api_v1_get_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/outputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Outputs */
+        get: operations["outputs_api_v1_get_data_outputs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/outputs/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove Outputs */
+        post: operations["remove_outputs_api_v1_get_data_outputs_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/openbb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Installed */
+        get: operations["installed_api_v1_get_data_openbb_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/openbb/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calls */
+        get: operations["calls_api_v1_get_data_openbb_calls_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/openbb/markets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cftc */
+        post: operations["cftc_api_v1_get_data_openbb_markets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/openbb/notebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Topic Notebook */
+        post: operations["topic_notebook_api_v1_get_data_openbb_notebook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/instruments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Found */
+        get: operations["found_api_v1_get_data_instruments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jobs */
+        get: operations["jobs_api_v1_get_data_queue_get"];
+        put?: never;
+        /** Get */
+        post: operations["get_api_v1_get_data_queue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/queue/{job_id}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume */
+        post: operations["resume_api_v1_get_data_queue__job_id__continue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/queue/{job_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_api_v1_get_data_queue__job_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/queue/{job_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss */
+        post: operations["dismiss_api_v1_get_data_queue__job_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alpaca": {
         parameters: {
             query?: never;
@@ -1909,40 +2148,6 @@ export interface paths {
         put?: never;
         /** Remove */
         post: operations["remove_api_v1_alpaca_key_remove_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/alpaca/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Download */
-        post: operations["download_api_v1_alpaca_download_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/alpaca/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Stop */
-        post: operations["stop_api_v1_alpaca_stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2395,6 +2600,23 @@ export interface paths {
         put?: never;
         /** Delete */
         post: operations["delete_api_v1_projects__project_id__import_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/import/only-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Only Data */
+        get: operations["only_data_api_v1_projects__project_id__import_only_data_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5389,8 +5611,6 @@ export interface components {
             /** Url */
             url: string;
         };
-        /** @enum {string} */
-        Adjustment: "raw" | "split";
         /** AdminApproval */
         AdminApproval: {
             /** Id */
@@ -5430,49 +5650,6 @@ export interface components {
              */
             plan: string;
         };
-        /** AlpacaBars */
-        AlpacaBars: {
-            /** Symbol */
-            symbol: string;
-            /** @default 1d */
-            interval: components["schemas"]["Interval"];
-            /** @default raw */
-            adjustment: components["schemas"]["Adjustment"];
-            /**
-             * Start
-             * Format: date
-             */
-            start: string;
-            /**
-             * End
-             * Format: date
-             */
-            end: string;
-        };
-        /** AlpacaJob */
-        AlpacaJob: {
-            /**
-             * State
-             * @default idle
-             * @enum {string}
-             */
-            state: "idle" | "running" | "done" | "failed" | "stopped";
-            /**
-             * Name
-             * @default
-             */
-            name: string;
-            /**
-             * Bars
-             * @default 0
-             */
-            bars: number;
-            /**
-             * Message
-             * @default
-             */
-            message: string;
-        };
         /** AlpacaKey */
         AlpacaKey: {
             /** Key */
@@ -5488,7 +5665,6 @@ export interface components {
             kept: boolean;
             /** Symbols */
             symbols: number;
-            job: components["schemas"]["AlpacaJob"];
         };
         AppId: string;
         /** AppItem */
@@ -6122,6 +6298,20 @@ export interface components {
         };
         /** @enum {string} */
         CellKind: "markdown" | "code" | "raw" | "unknown";
+        /** CftcMarket */
+        CftcMarket: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** CftcSearch */
+        CftcSearch: {
+            /** Environment */
+            environment: string;
+            /** Query */
+            query: string;
+        };
         /** Checked */
         Checked: {
             /** Distribution */
@@ -6384,6 +6574,104 @@ export interface components {
             path: string;
             /** Found */
             found: boolean;
+        };
+        /** DataKind */
+        DataKind: {
+            /** Id */
+            id: string;
+            /** Group */
+            group: string;
+            /** Name */
+            name: string;
+            /** Tag */
+            tag: string;
+            /** About */
+            about: string;
+            /**
+             * Try Day
+             * @default false
+             */
+            try_day: boolean;
+            /**
+             * Own Files
+             * @default false
+             */
+            own_files: boolean;
+            /**
+             * Sources
+             * @default []
+             */
+            sources: components["schemas"]["KindSource"][];
+        };
+        /**
+         * DataTarget
+         * @description One instrument as one source's archive knows it.
+         */
+        DataTarget: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "binance" | "bybit" | "okx" | "bitget" | "gateio" | "alpaca";
+            type: components["schemas"]["GetType"];
+            category: components["schemas"]["GetCategory"];
+            /** Symbol */
+            symbol: string;
+            /** Base */
+            base?: string | null;
+            /** Quote */
+            quote?: string | null;
+            /** Settle */
+            settle?: string | null;
+            /** Price Step */
+            price_step?: string | null;
+            /** Size Step */
+            size_step?: string | null;
+            /** Contract Size */
+            contract_size?: string | null;
+        };
+        /** DataTopic */
+        DataTopic: {
+            /** Id */
+            id: string;
+            /** Group */
+            group: string;
+            /** Name */
+            name: string;
+            /** Tag */
+            tag: string;
+            /** About */
+            about: string;
+            /** Ask */
+            ask: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Sources */
+            sources: components["schemas"]["DataTopicSource"][];
+        };
+        /** DataTopicSource */
+        DataTopicSource: {
+            /** Name */
+            name: string;
+            /** About */
+            about: string;
+            /** Call */
+            call: string;
+            /** Args */
+            args: string[];
+            /**
+             * Key
+             * @default false
+             */
+            key: boolean;
+            /**
+             * Published
+             * @default
+             */
+            published: string;
         };
         /** DatabaseHealth */
         DatabaseHealth: {
@@ -7175,6 +7463,202 @@ export interface components {
              */
             confirm: string;
         };
+        /** GetCatalogue */
+        GetCatalogue: {
+            /** Checked */
+            checked: string;
+            /** Kinds */
+            kinds: components["schemas"]["DataKind"][];
+            /** Topics */
+            topics: components["schemas"]["DataTopic"][];
+        };
+        /** @enum {string} */
+        GetCategory: "spot" | "linear" | "inverse" | "option" | "stock";
+        /**
+         * GetInstrument
+         * @description One coin and type, with each source's own name for it.
+         */
+        GetInstrument: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Targets */
+            targets: {
+                [key: string]: components["schemas"]["DataTarget"];
+            };
+        };
+        /** GetJob */
+        GetJob: {
+            /** Id */
+            id?: string;
+            /** Source */
+            source: string;
+            /** Parts */
+            parts: components["schemas"]["GetPart"][];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * One Day
+             * @default false
+             */
+            one_day: boolean;
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /**
+             * Then
+             * @default download
+             * @enum {string}
+             */
+            then: "notebook" | "download";
+            /** Project */
+            project?: string | null;
+            /**
+             * Editor
+             * @default marimo
+             * @enum {string}
+             */
+            editor: "marimo" | "jupyter";
+            /** @default queued */
+            state: components["schemas"]["GetState"];
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Files
+             * @default 0
+             */
+            files: number;
+            /**
+             * Done
+             * @default 0
+             */
+            done: number;
+            /**
+             * Bytes
+             * @default 0
+             */
+            bytes: number;
+            /**
+             * Size
+             * @default 0
+             */
+            size: number;
+            /**
+             * Free
+             * @default 0
+             */
+            free: number;
+            /**
+             * Notebook
+             * @default
+             */
+            notebook: string;
+        };
+        /** @enum {string} */
+        GetKind: "bars" | "mark-index" | "trades" | "option-trades" | "quotes" | "order-book" | "funding" | "open-interest";
+        /**
+         * GetPart
+         * @description One instrument's one kind of data.
+         */
+        GetPart: {
+            target: components["schemas"]["DataTarget"];
+            kind: components["schemas"]["GetKind"];
+            /**
+             * Data
+             * @default
+             */
+            data: string;
+            /** @default queued */
+            state: components["schemas"]["GetState"];
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Dataset
+             * @default
+             */
+            dataset: string;
+            /**
+             * Days
+             * @default 0
+             */
+            days: number;
+        };
+        /** GetQueue */
+        GetQueue: {
+            /** Jobs */
+            jobs: components["schemas"]["GetJob"][];
+        };
+        /** GetRequest */
+        GetRequest: {
+            /** Source */
+            source: string;
+            /** Targets */
+            targets: components["schemas"]["DataTarget"][];
+            /** Kinds */
+            kinds: components["schemas"]["GetKind"][];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * One Day
+             * @default false
+             */
+            one_day: boolean;
+            /**
+             * Then
+             * @default download
+             * @enum {string}
+             */
+            then: "notebook" | "download";
+            /** Project */
+            project?: string | null;
+            /**
+             * Editor
+             * @default marimo
+             * @enum {string}
+             */
+            editor: "marimo" | "jupyter";
+            /**
+             * Interval
+             * @default 1m
+             * @enum {string}
+             */
+            interval: "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
+            /**
+             * Adjustment
+             * @default raw
+             * @enum {string}
+             */
+            adjustment: "raw" | "split";
+        };
+        /** @enum {string} */
+        GetState: "queued" | "running" | "done" | "failed" | "stopped" | "confirm";
+        /** @enum {string} */
+        GetType: "spot" | "perpetual" | "future" | "option" | "stock";
         /** GitHubResults */
         GitHubResults: {
             /** Ids */
@@ -7361,6 +7845,8 @@ export interface components {
              * @default false
              */
             environment: boolean;
+            /** Data */
+            data?: string[];
         };
         /** ImportDownload */
         ImportDownload: {
@@ -7785,6 +8271,11 @@ export interface components {
             also: components["schemas"]["InstrumentRef"][];
             /** Through */
             through?: string | null;
+            /**
+             * Get Data
+             * @default
+             */
+            get_data: string;
             /** Main Text */
             main_text?: components["schemas"]["InstrumentDetail"][];
             /** Fields */
@@ -8104,8 +8595,6 @@ export interface components {
              */
             ccxt: boolean;
         };
-        /** @enum {string} */
-        Interval: "1m" | "1h" | "1d";
         /** InventoryConfirmation */
         InventoryConfirmation: {
             /** Token */
@@ -8222,6 +8711,51 @@ export interface components {
         };
         /** @enum {string} */
         Kind: "Listing" | "Delisting" | "Maintenance" | "Rule change" | "Rate decision" | "Speech" | "Economic release" | "Filing" | "Other";
+        /** KindSource */
+        KindSource: {
+            /** Id */
+            id: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Spot */
+            spot?: string | null;
+            /** Perpetual */
+            perpetual?: string | null;
+            /** Future */
+            future?: string | null;
+            /** Option */
+            option?: string | null;
+            /** Stock */
+            stock?: string | null;
+            /**
+             * Price
+             * @default Free
+             */
+            price: string;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Intervals
+             * @default []
+             */
+            intervals: string[];
+            /**
+             * Adapter
+             * @default
+             */
+            adapter: string;
+        };
         /** Known */
         Known: {
             /** Exchanges */
@@ -8730,6 +9264,26 @@ export interface components {
             stage?: string | null;
             /** Instrument Type */
             instrument_type?: string | null;
+            /**
+             * Keep
+             * @default true
+             */
+            keep: boolean;
+            /**
+             * Used By
+             * @default []
+             */
+            used_by: string[];
+            /**
+             * Gone
+             * @default []
+             */
+            gone: string[];
+            /**
+             * Downloaded
+             * @default false
+             */
+            downloaded: boolean;
         };
         /** MyName */
         MyName: {
@@ -8965,6 +9519,13 @@ export interface components {
              */
             confirm: string;
         };
+        /** NotebookName */
+        NotebookName: {
+            /** Project */
+            project: string;
+            /** File */
+            file: string;
+        };
         /** NotebookPreview */
         NotebookPreview: {
             editor: components["schemas"]["Editor"];
@@ -8993,6 +9554,16 @@ export interface components {
             /** Reviewed */
             reviewed: boolean;
         };
+        /**
+         * OnlyDataset
+         * @description A dataset that only the project being deleted uses.
+         */
+        OnlyDataset: {
+            /** Name */
+            name: string;
+            /** Bytes */
+            bytes: string;
+        };
         /** Open */
         Open: {
             /** Notebook */
@@ -9007,6 +9578,55 @@ export interface components {
             state: "ready" | "starting" | "unavailable";
             /** Url */
             url: string;
+        };
+        /** OpenbbCall */
+        OpenbbCall: {
+            /** Call */
+            call: string;
+            /** About */
+            about: string;
+            /**
+             * Required
+             * @default []
+             */
+            required: string[];
+        };
+        /** OpenbbNotebook */
+        OpenbbNotebook: {
+            /** Project */
+            project: string;
+            /** Environment */
+            environment: string;
+            /** @default marimo */
+            editor: components["schemas"]["Editor"];
+            /**
+             * Topic
+             * @default
+             */
+            topic: string;
+            /**
+             * Source
+             * @default 0
+             */
+            source: number;
+            /**
+             * Call
+             * @default
+             */
+            call: string;
+            values?: components["schemas"]["TopicValues"];
+        };
+        /** OpenbbStarted */
+        OpenbbStarted: {
+            /** Project */
+            project: string;
+            /** Notebook */
+            notebook: string;
+        };
+        /** OpenbbVersion */
+        OpenbbVersion: {
+            /** Version */
+            version: string | null;
         };
         /** @enum {string} */
         Opens: "editor" | "terminal" | "default_terminal" | "console" | "shell" | "desktop" | "service" | "notebook" | "container" | "none";
@@ -10513,6 +11133,16 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * SavedOutputs
+         * @description What a notebook with Alpaca data has saved that would travel with it.
+         */
+        SavedOutputs: {
+            /** Inside */
+            inside: boolean;
+            /** Beside */
+            beside: boolean;
+        };
         Scalar: string | number | boolean;
         /** @enum {string} */
         Scope: "workspace" | "project";
@@ -11205,6 +11835,57 @@ export interface components {
         ToolId: string;
         /** @enum {string} */
         Topic: "gaps" | "funding" | "basis" | "impact" | "spread" | "depth" | "tape";
+        /**
+         * TopicValues
+         * @description What the person filled in. Each value is safe to write into code.
+         */
+        TopicValues: {
+            /**
+             * Symbol
+             * @default
+             */
+            symbol: string;
+            /**
+             * Country
+             * @default united_states
+             */
+            country: string;
+            /**
+             * Code
+             * @default
+             */
+            code: string;
+            /**
+             * Region
+             * @default america
+             * @enum {string}
+             */
+            region: "america" | "north_america" | "europe" | "japan" | "asia_pacific_ex_japan" | "developed" | "developed_ex_us" | "emerging";
+            /**
+             * Factor
+             * @default 5_factors
+             * @enum {string}
+             */
+            factor: "5_factors" | "3_factors" | "momentum" | "st_reversal" | "lt_reversal";
+            /**
+             * Frequency
+             * @default monthly
+             * @enum {string}
+             */
+            frequency: "daily" | "weekly" | "monthly" | "annual";
+            /**
+             * Period
+             * @default quarterly
+             * @enum {string}
+             */
+            period: "annual" | "quarterly" | "ttm";
+            /** Start */
+            start?: string | null;
+            /** End */
+            end?: string | null;
+            /** Date */
+            date?: string | null;
+        };
         /** TrackingStatus */
         TrackingStatus: {
             /**
@@ -14910,6 +15591,72 @@ export interface operations {
             };
         };
     };
+    keep_api_v1_my_data_keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyName"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_files_api_v1_my_data_delete_files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyName"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     notebook_api_v1_my_data_notebook_post: {
         parameters: {
             query?: never;
@@ -15069,6 +15816,401 @@ export interface operations {
             };
         };
     };
+    offered_api_v1_get_data_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetCatalogue"];
+                };
+            };
+        };
+    };
+    outputs_api_v1_get_data_outputs_get: {
+        parameters: {
+            query: {
+                project: string;
+                file: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedOutputs"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_outputs_api_v1_get_data_outputs_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotebookName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenbbStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    installed_api_v1_get_data_openbb_get: {
+        parameters: {
+            query: {
+                environment: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenbbVersion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calls_api_v1_get_data_openbb_calls_get: {
+        parameters: {
+            query: {
+                environment: string;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenbbCall"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cftc_api_v1_get_data_openbb_markets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CftcSearch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CftcMarket"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topic_notebook_api_v1_get_data_openbb_notebook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenbbNotebook"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenbbStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    found_api_v1_get_data_instruments_get: {
+        parameters: {
+            query?: {
+                search?: string;
+                id?: string;
+                kind?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetInstrument"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jobs_api_v1_get_data_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetQueue"];
+                };
+            };
+        };
+    };
+    get_api_v1_get_data_queue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_api_v1_get_data_queue__job_id__continue_post: {
+        parameters: {
+            query?: {
+                confirmed?: boolean;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_v1_get_data_queue__job_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_api_v1_get_data_queue__job_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetQueue"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     state_api_v1_alpaca_get: {
         parameters: {
             query?: never;
@@ -15138,59 +16280,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlpacaState"];
-                };
-            };
-        };
-    };
-    download_api_v1_alpaca_download_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AlpacaBars"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AlpacaJob"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    stop_api_v1_alpaca_stop_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AlpacaJob"];
                 };
             };
         };
@@ -16143,6 +17232,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    only_data_api_v1_projects__project_id__import_only_data_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlyDataset"][];
                 };
             };
             /** @description Validation Error */

@@ -173,3 +173,13 @@
 .ds-page .ds-bars[hidden] {
   display: none;
 }
+.ds-columns li.ds-card > .ds-use {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.ds-columns li.ds-card > .ds-use:empty {
+  display: none;
+}

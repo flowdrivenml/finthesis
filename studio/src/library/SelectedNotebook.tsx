@@ -11,6 +11,7 @@ import { editedOn, notebookTitle, projectTitle } from "../names";
 import { NotebookActions } from "../NotebookActions";
 import { label, type notebookList } from "../notebooks";
 import type { components } from "../schema";
+import { SavedOutputs } from "./SavedOutputs";
 
 type Schema = components["schemas"];
 export type Entry = ReturnType<typeof notebookList>[number];
@@ -111,6 +112,7 @@ export function SelectedNotebook({
             </>
           )}
         </dl>
+        <SavedOutputs project={project.id} file={file} />
         {lab.error && <p role="alert">{lab.error.message}</p>}
         {state === "failed" && lab.status?.message && (
           <p role="alert">{lab.status.message}</p>

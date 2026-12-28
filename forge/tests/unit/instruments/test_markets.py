@@ -200,3 +200,29 @@ def test_quarter_of_a_million_rows_stay_fast(tmp_path: Path) -> None:
     assert found.select(wanted).height > 0
     found.facet(wanted, "country")
     assert time.perf_counter() - started < 1
+
+
+def test_the_indices_people_know_come_first(tmp_path: Path) -> None:
+    symbols = ["^AAA", "^FTSE", "^GDAXI", "^NDX", "^GSPC"]
+    content = parquet(
+        [
+            {
+                "symbol": symbol,
+                "name": f"{number} invented index",
+                "currency": "USD",
+                "category_group": "Equities",
+                "category": "Broad",
+                "exchange": "SNP",
+                "mic": "XNAS",
+            }
+            for number, symbol in enumerate(symbols)
+        ]
+    )
+    table, _ = fd.merge(pl.DataFrame(schema=store.SCHEMA), fd.convert("indices", content), 1)
+    store.write_table(fd.path_of(tmp_path, "indices"), table, {})
+    snapshot = markets.Snapshot(tmp_path, "indices")
+    opened = snapshot.select(markets.Wanted("indices"))["symbol"].to_list()
+    assert opened == ["^GSPC", "^NDX", "^GDAXI", "^FTSE", "^AAA"]
+    # A chosen order is still obeyed.
+    by_name = snapshot.select(markets.Wanted("indices", sort="name"))["symbol"].to_list()
+    assert by_name == symbols

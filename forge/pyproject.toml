@@ -97,7 +97,7 @@ only-include = [
   "orchestration",
   "storage",
   "features",
-  "instruments",
+  "instruments", "getdata",
   "lab",
   "cli",
   "studio",

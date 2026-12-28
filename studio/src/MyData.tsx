@@ -86,11 +86,7 @@ function AddLine({ item, workspace }: { item: Item; workspace: Workspace }) {
     notebooks.find((n) => n.project.id + "/" + n.file === chosen) ??
     notebooks[0];
   if (item.kind !== "canonical")
-    return (
-      <p className="muted">
-        Raw files. An adapter turns them into data a notebook reads.
-      </p>
-    );
+    return <p className="muted">Original files, as the source gave them.</p>;
   if (!target)
     return (
       <button type="button" onClick={() => workspace.navigate("/notebooks")}>
@@ -166,6 +162,47 @@ function OldHandoff({ item, workspace }: { item: Item; workspace: Workspace }) {
   );
 }
 
+/** Who uses it, keeping it, and deleting downloaded files. */
+function Use({ item }: { item: Item }) {
+  const client = useQueryClient();
+  const act = useMutation({
+    mutationFn: (what: "keep" | "delete-files") =>
+      post("/my-data/" + what, { kind: item.kind, name: item.name }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["my-data"] }),
+  });
+  const orphaned = !!item.gone?.length && !item.used_by?.length;
+  function remove() {
+    const users = item.used_by?.length
+      ? `${item.used_by.join(", ")} uses it. `
+      : "";
+    if (
+      confirm(
+        `Delete the files of ${item.name} (${size(item.bytes)})? ${users}This cannot be undone.`,
+      )
+    )
+      act.mutate("delete-files");
+  }
+  return (
+    <div className="ds-use">
+      {!!item.used_by?.length && <small>For {item.used_by.join(", ")}</small>}
+      {orphaned && (
+        <small>Project no longer exists: {item.gone!.join(", ")}</small>
+      )}
+      {item.keep === false && (
+        <button type="button" onClick={() => act.mutate("keep")}>
+          Keep
+        </button>
+      )}
+      {item.downloaded && (
+        <button type="button" onClick={remove}>
+          {orphaned ? "Delete" : "Delete files"}
+        </button>
+      )}
+      {act.error && <p role="alert">{act.error.message}</p>}
+    </div>
+  );
+}
+
 export function DatasetCard({
   item,
   workspace,
@@ -202,6 +239,7 @@ export function DatasetCard({
         {dates(item)} · {size(item.bytes)} · {fresh ? item.kind : item.stage} ·{" "}
         {item.state}
       </small>
+      {fresh && <Use item={item} />}
       {gone && (
         <p role="alert">
           {item.state === "missing"

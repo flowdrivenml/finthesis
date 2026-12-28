@@ -58,12 +58,7 @@ export default function MarketDetailsPanel(props: Props) {
             {data.get.alpaca && (
               <button
                 className="primary"
-                onClick={() =>
-                  props.navigate(
-                    "/data-sources/alpaca?" +
-                      new URLSearchParams({ symbol: data.get.alpaca! }),
-                  )
-                }
+                onClick={() => props.navigate(data.get.alpaca!)}
               >
                 Get from Alpaca
               </button>

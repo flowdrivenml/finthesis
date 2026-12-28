@@ -189,13 +189,14 @@ export const tools: Tool[] = [
   },
   {
     id: "data-sources",
-    name: "Data sources",
-    description: "Exchanges and providers to get data from",
+    name: "Get data",
+    description: "Download market data from exchanges",
     icon: Cable,
     group: "data",
     kind: "page",
-    path: "/data-sources",
-    view: "DataSources",
+    path: "/get-data",
+    aliases: ["/data-sources"],
+    view: "GetData",
     defaultPinned: true,
   },
   {

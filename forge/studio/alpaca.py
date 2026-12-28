@@ -1,25 +1,19 @@
-"""Alpaca on the Data sources page: the person's key, and bar downloads."""
+"""The person's own Alpaca key, under Sources and keys. FinThesis has none of its own."""
 
 from __future__ import annotations
 
-import asyncio
 import json
 import re
-import threading
-import time
 from collections.abc import Callable
-from datetime import date
 from importlib import import_module
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from forge.datastore.store import Store
 from forge.instruments import alpaca
 from forge.lab.discovery.login import Vault, secure
-from forge.shared.database.connection import database_environment
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 
@@ -57,31 +51,15 @@ class AlpacaKey(BaseModel):
     secret: str
 
 
-class AlpacaBars(BaseModel):
-    symbol: str
-    interval: alpaca.Interval = "1d"
-    adjustment: alpaca.Adjustment = "raw"
-    start: date
-    end: date
-
-
-class AlpacaJob(BaseModel):
-    state: Literal["idle", "running", "done", "failed", "stopped"] = "idle"
-    name: str = ""
-    bars: int = 0
-    message: str = ""
-
-
 class AlpacaState(BaseModel):
     connected: bool
     # False: the key is forgotten when Studio closes.
     kept: bool
     symbols: int
-    job: AlpacaJob
 
 
 class Alpaca:
-    """One key and at most one download at a time."""
+    """The one key. Downloads are Get data's."""
 
     def __init__(
         self,
@@ -91,13 +69,11 @@ class Alpaca:
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.context = context
-        self.job = AlpacaJob()
         self.transport = transport
         self._open_vault = vault
         self._memory: str | None = None
-        self._lock = threading.Lock()
-        self._thread: threading.Thread | None = None
-        self._stop = threading.Event()
+        # Told when the key is removed, so that downloads using it stop.
+        self.removed: Callable[[], None] = lambda: None
 
     def _vault(self) -> Vault | None:
         return (self._open_vault or system_vault)()
@@ -119,7 +95,6 @@ class Alpaca:
             connected=self.key() is not None,
             kept=self._memory is None and self._vault() is not None,
             symbols=len(alpaca.assets(self.context.paths.data_root)),
-            job=self.job,
         )
 
     async def save(self, key: str, secret: str) -> None:
@@ -145,7 +120,7 @@ class Alpaca:
             self._memory = value
 
     def remove(self) -> None:
-        self.stop()
+        self.removed()
         self._memory = None
         if (vault := self._vault()) is not None:
             try:
@@ -156,77 +131,6 @@ class Alpaca:
                     "The system's password store did not remove the key. Unlock it and try again."
                 ) from None
         alpaca.assets_file(self.context.paths.data_root).unlink(missing_ok=True)
-
-    def start(self, body: AlpacaBars) -> AlpacaJob:
-        key = self.key()
-        if key is None:
-            raise FinThesisError("Add your Alpaca key first.")
-        symbol = body.symbol.strip().upper()
-        if symbol not in alpaca.assets(self.context.paths.data_root):
-            raise FinThesisError("Alpaca's list has no US stock or ETF with this symbol.")
-        if body.end < body.start:
-            raise FinThesisError("The end date is before the start date.")
-        wanted = alpaca.Wanted(symbol, body.interval, body.adjustment, body.start, body.end)
-        with self._lock:
-            if self.job.state == "running":
-                raise FinThesisError("A download is already running.")
-            self._stop.clear()
-            self.job = AlpacaJob(state="running", name=f"{symbol} {body.interval}")
-            self._thread = threading.Thread(target=self._run, args=(wanted, key), daemon=True)
-            self._thread.start()
-            return self.job.model_copy()
-
-    def _progress(self, bars: int) -> None:
-        self.job = self.job.model_copy(update={"bars": bars})
-        if self._stop.is_set():
-            raise FinThesisError("Stopped.")
-
-    def _run(self, wanted: alpaca.Wanted, key: alpaca.Key) -> None:
-        try:
-            testing = self.context.testing
-            folder = "alpaca-testing" if testing else "alpaca"
-            into = self.context.paths.data_root / folder / str(time.time_ns())
-            # A thread does not inherit which registry Studio was opened on.
-            with database_environment(testing=testing):
-                asyncio.run(
-                    alpaca.download(
-                        wanted,
-                        key,
-                        into,
-                        Store(self.context.paths),
-                        settings=self.context.settings.http,
-                        transport=self.transport,
-                        progress=self._progress,
-                    )
-                )
-            self.job = self.job.model_copy(update={"state": "done"})
-        except FinThesisError as error:
-            stopped = self._stop.is_set()
-            self.job = self.job.model_copy(
-                update={
-                    "state": "stopped" if stopped else "failed",
-                    "message": "" if stopped else str(error)[:400],
-                }
-            )
-        except Exception as error:  # Only its kind: a message could hold anything.
-            self.job = self.job.model_copy(
-                update={
-                    "state": "failed",
-                    "message": f"The download failed ({type(error).__name__}).",
-                }
-            )
-
-    def stop(self) -> AlpacaJob:
-        self._stop.set()
-        return self.job.model_copy()
-
-    def wait(self) -> None:
-        if self._thread:
-            self._thread.join(timeout=30)
-
-    def shutdown(self) -> None:
-        self.stop()
-        self.wait()
 
 
 def router(account: Alpaca) -> APIRouter:
@@ -254,16 +158,5 @@ def router(account: Alpaca) -> APIRouter:
         except (FinThesisError, OSError) as error:
             raise refuse(error) from None
         return account.state()
-
-    @api.post("/download")
-    def download(body: AlpacaBars) -> AlpacaJob:
-        try:
-            return account.start(body)
-        except (FinThesisError, OSError, ValueError) as error:
-            raise refuse(error) from None
-
-    @api.post("/stop")
-    def stop() -> AlpacaJob:
-        return account.stop()
 
     return api

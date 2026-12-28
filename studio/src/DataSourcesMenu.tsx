@@ -1,6 +1,6 @@
-/** The Data sources entry: a list that stays open or closed as it was left. */
+/** Get data, and under it the sources: a list that stays as it was left. */
 import { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, KeyRound } from "lucide-react";
 import { libraries, sources } from "./sources";
 import type { Tool } from "./tools";
 
@@ -17,12 +17,14 @@ export default function DataSourcesMenu({
   const link = (id: string, label: string, tag: string) => (
     <a
       key={id}
-      href={path + "/" + id}
-      aria-current={location.pathname === path + "/" + id ? "page" : undefined}
+      href={"/data-sources/" + id}
+      aria-current={
+        location.pathname === "/data-sources/" + id ? "page" : undefined
+      }
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey) return;
         e.preventDefault();
-        navigate(path + "/" + id);
+        navigate("/data-sources/" + id);
       }}
     >
       <span>{label}</span>
@@ -31,22 +33,35 @@ export default function DataSourcesMenu({
   );
   return (
     <>
-      <button
-        type="button"
-        className="sb-sources"
-        aria-label={name}
-        aria-expanded={open}
+      <a
+        href={path}
         title={name}
+        aria-current={location.pathname === path ? "page" : undefined}
         onClick={(e) => {
-          // The icon-only sidebar has no room for the list.
-          const label = e.currentTarget.querySelector("span");
-          if (label && !label.checkVisibility()) return navigate(path);
-          setOpen(!open);
-          localStorage.setItem(KEY, String(!open));
+          if (e.metaKey || e.ctrlKey) return;
+          e.preventDefault();
+          navigate(path);
         }}
       >
         <Icon />
         <span>{name}</span>
+      </a>
+      <button
+        type="button"
+        className="sb-sources"
+        aria-expanded={open}
+        title="Sources and keys"
+        onClick={(e) => {
+          // The icon-only sidebar has no room for the list.
+          const label = e.currentTarget.querySelector("span");
+          if (label && !label.checkVisibility())
+            return navigate("/data-sources/mine");
+          setOpen(!open);
+          localStorage.setItem(KEY, String(!open));
+        }}
+      >
+        <KeyRound />
+        <span>Sources and keys</span>
         {open ? (
           <ChevronDown className="sb-chevron" />
         ) : (
@@ -59,6 +74,7 @@ export default function DataSourcesMenu({
           {sources.map((s) => link(s.id, s.name, s.tag))}
           <hr />
           {libraries.map((l) => link(l.id, l.name, l.tag))}
+          {link("alpaca", "Alpaca", "Free key")}
         </div>
       )}
     </>

@@ -2,6 +2,7 @@
 
 from datetime import date
 from typing import Annotated, Literal
+from urllib.parse import urlencode
 
 import polars as pl
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -111,7 +112,7 @@ class MarketGet(BaseModel):
     # The symbol OpenBB is asked for.
     symbol: str
     notes: list[str]
-    # Alpaca's symbol, when its list has this US stock or ETF. OpenBB is then second.
+    # Get data with Alpaca filled in, for a US stock or ETF. OpenBB is then second.
     alpaca: str | None = None
 
 
@@ -303,7 +304,11 @@ def router(context: ApplicationContext, crypto: CryptoSaved) -> APIRouter:
         theirs = None
         if market in ("stocks", "etfs") and row["listed_in_country"] == "United States":
             symbol_there = alpaca.symbol_of(row["symbol"])
-            theirs = symbol_there if symbol_there in alpaca.assets(root) else None
+            listed = alpaca.assets(root)
+            # Before a key is saved Alpaca's list is not known; the page asks for one.
+            if not listed or symbol_there in listed:
+                query = urlencode({"kind": "bars", "i": f"stock|{symbol_there}"})
+                theirs = f"/get-data?{query}"
         return MarketDetails(
             name=row["name"],
             symbol=row["symbol"],

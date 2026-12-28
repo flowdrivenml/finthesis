@@ -36,8 +36,9 @@ Bybit's bars, mark and index prices, funding, open interest, long/short ratio
 and option volatility come the same way, from its public API. Its bars open at
 the previous close, so they are not the same as bars made from trades.
 
-## Alpaca (only on the alpaca branch)
+## Alpaca
 
-Do not merge or release this before Alpaca has had the 30 days of written notice
-its terms ask for. It adds `shares` to the `volume_unit` of the agreed `bars`
-format.
+Bars for US stocks and ETFs come from Alpaca with the person's own key, for
+their own research only. The answers are kept as sent, and the same bars in the
+`bars` format beside them, with `shares` as the volume unit. The data must not
+be shared or published.

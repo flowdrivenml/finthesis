@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { post, type Project } from "../api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, post, type Project } from "../api";
+import { size } from "../time";
 
 export function DeleteImported({
   project,
@@ -16,11 +17,23 @@ export function DeleteImported({
   const client = useQueryClient();
   const [confirm, type] = useState("");
   const [also, mark] = useState(true);
+  // Not ticked: data is deleted only when asked for.
+  const [data, markData] = useState(false);
+  const only = useQuery({
+    queryKey: ["only-data", project.id],
+    queryFn: ({ signal }) =>
+      api<{ name: string; bytes: string }[]>(
+        "/projects/" + project.id + "/import/only-data",
+        signal,
+      ),
+  });
+  const datasets = only.data ?? [];
   const remove = useMutation({
     mutationFn: () =>
       post<string>("/projects/" + project.id + "/import/delete", {
         confirm,
         environment: also && !!environment,
+        data: data ? datasets.map((item) => item.name) : [],
       }),
     onSuccess: async (message) => {
       // Only a kept environment needs saying; otherwise the list speaks.
@@ -55,6 +68,35 @@ export function DeleteImported({
             />
             Also delete its environment, if nothing else uses it
           </label>
+        )}
+        {!!datasets.length && (
+          <div>
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={data}
+                onChange={(e) => markData(e.target.checked)}
+              />
+              Also delete the{" "}
+              {datasets.length === 1
+                ? "dataset"
+                : datasets.length + " datasets"}{" "}
+              only this project uses? (
+              {size(
+                String(
+                  datasets.reduce((sum, item) => sum + Number(item.bytes), 0),
+                ),
+              )}
+              )
+            </label>
+            <ul>
+              {datasets.map((item) => (
+                <li key={item.name}>
+                  <code>{item.name}</code> · {size(item.bytes)}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <label className="row">
           Type {project.name} to confirm
