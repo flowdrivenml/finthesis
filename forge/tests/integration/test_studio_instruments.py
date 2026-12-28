@@ -337,6 +337,10 @@ async def test_market_tabs(context: ApplicationContext, monkeypatch: pytest.Monk
         ).json()
         assert (details["get"]["call"], details["get"]["symbol"]) == ("equity", "AAPL")
         assert [other["symbol"] for other in details["listings"]] == ["APC.DE", "AAPL.MX"]
+        # A notebook that found nothing is remembered, with its day.
+        data_sources.no_data_file(root).write_text("2026-12-28 equity AAPL\n")
+        again = await api.get("/instruments/markets/stocks/details", params={"symbol": "AAPL"})
+        assert "No data was found on 28 Dec." in again.json()["get"]["notes"]
         assert (await api.get("/instruments/markets/crypto")).status_code == 422
         bad = await api.get("/instruments/markets/stocks", params={"f": "leverage~is~1"})
         assert bad.status_code == 422
