@@ -26,7 +26,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from forge.datastore import coverage
-from forge.datastore.store import Dataset, Store, StoreError
+from forge.datastore.store import MANIFEST, Dataset, Store, StoreError
 from forge.getdata import notebook, use
 from forge.getdata.jobs import GetJob
 from forge.instruments.values import array, obj
@@ -47,6 +47,7 @@ from forge.studio.my_dataset import (
     One,
     target_of,
 )
+from forge.studio.my_delete import Deleting, MyDelete, MyDeleteAsk, MyDeleted, MyDeletePlan
 from forge.studio.my_rows import MyRows, rows
 
 PAGE = 50
@@ -103,6 +104,8 @@ class MyVersion(BaseModel):
     made_from: list[str]
     files: int
     state: str
+    # The user deleted some of its files.
+    deleted: bool = False
 
 
 class MyDetail(BaseModel):
@@ -169,6 +172,8 @@ def _items(store: Store) -> list[MyItem]:
             version=e.version,
         )
         for e in store.entries()
+        # dataset.json is the truth; the database can be behind after a stop.
+        if (store.folder(e.kind, e.name) / MANIFEST).is_file()
     ]
 
 
@@ -378,6 +383,7 @@ def detail(context: ApplicationContext, kind: str, name: str) -> MyDetail:
                 made_from=[f"{m.get('name')} v{m.get('version')}" for m in v.made_from],
                 files=len(v.files),
                 state=store.state(dataset, v),
+                deleted=store.deleted(dataset, v),
             )
             for v in dataset.versions
         ],
@@ -558,6 +564,7 @@ def router(
     api = APIRouter(prefix="/my-data")
     data = data or ProjectData(context, queue(context), lambda: False)
     chosen = one or One(context, data)
+    deleting = Deleting(chosen)
 
     def refuse(error: Exception) -> HTTPException:
         return HTTPException(409, str(error))
@@ -627,29 +634,25 @@ def router(
         except (FinThesisError, OSError) as error:
             raise refuse(error) from None
 
-    @api.post("/delete-files")
-    def delete_files(body: MyName) -> MyName:
+    @api.post("/delete/plan")
+    def plan_delete(body: MyDeleteAsk) -> MyDeletePlan:
         try:
-            store = Store(context.paths)
-            dataset = store.load(body.name, body.kind)
-            item = MyItem(
-                kind=dataset.kind,
-                name=dataset.name,
-                type=dataset.type,
-                source=dataset.source,
-                start=None,
-                end=None,
-                bytes=None,
-                state="",
-            )
-            _describe(item, store, dataset, context.paths.data_root, {}, {})
-            if not item.downloaded:
-                raise FinThesisError("Only downloaded data can be deleted here.")
-            busy = data.busy()
-            if busy is None or body.name in busy:
-                raise FinThesisError("A download is using it. Stop it first.")
-            store.delete(body.name, body.kind, context.paths.data_root)
-            return body
+            return deleting.plan(body)
+        except (FinThesisError, OSError) as error:
+            raise refuse(error) from None
+
+    @api.post("/delete")
+    def delete(body: MyDelete) -> list[MyDeleted]:
+        try:
+            return deleting.delete(body)
+        except (FinThesisError, OSError) as error:
+            raise refuse(error) from None
+
+    @api.post("/leftovers")
+    def clear_leftovers() -> int:
+        """The bytes freed from what a stopped deletion left."""
+        try:
+            return Store(context.paths).clear_leftovers().bytes
         except (FinThesisError, OSError) as error:
             raise refuse(error) from None
 

@@ -347,7 +347,7 @@ class One:
             source_page="" if own or dataset.source not in NAMES else dataset.source,
             day_bytes=each,
             missing_bytes=each * coverage.count(days.missing),
-            converter=self._converter(pair),
+            converter=self.converter(pair),
             unconverted=_shown(left),
             own=own,
             keep=any(use.keeps(held.dataset.model_extra) for held in pair.both),
@@ -374,7 +374,7 @@ class One:
             }
         return "/get-data?" + urlencode({k: v for k, v in values.items() if v})
 
-    def _converter(self, pair: Pair) -> Literal["ready", "absent", "none"]:
+    def converter(self, pair: Pair) -> Literal["ready", "absent", "none"]:
         if not kind_of(pair.main.dataset)[1]:
             return "none"
         if not pair.original:
@@ -470,7 +470,7 @@ class One:
 
     def convert(self, identity: str) -> MyWork:
         pair = self.pair(identity)
-        if self._converter(pair) != "ready" or not pair.original:
+        if self.converter(pair) != "ready" or not pair.original:
             raise FinThesisError("The converter for this data isn't ready yet.")
         dataset = pair.original.dataset
         self._idle(dataset.name)
@@ -503,10 +503,12 @@ class One:
         pair = self.pair(identity)
 
         def work(state: MyWork, stopped: Callable[[], bool]) -> None:
-            names = dict.fromkeys(held.dataset.name for held in pair.both)
-            states = [
-                found[3] for name in names for found in self.reader.store().check(name, full=True)
-            ]
+            store = self.reader.store()
+            for name in dict.fromkeys(held.dataset.name for held in pair.both):
+                store.check(name, full=True)
+            # Older versions may miss files that the user deleted.
+            newest = [store.load(h.dataset.name, h.dataset.kind) for h in pair.both]
+            states = [store.state(dataset, dataset.latest) for dataset in newest]
             state.message = (
                 "Some files were not found."
                 if "missing" in states
@@ -541,6 +543,7 @@ class One:
                 f.path: (store.location(held.dataset, f), f)
                 for v in held.dataset.versions
                 for f in v.files
+                if not coverage.extra(f, "deleted")
             }.values():
                 try:
                     if path.stat().st_size == file.bytes:

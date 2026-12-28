@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **My data** is a page of its own in Studio. It shows what you downloaded or added yourself, by market, kind, source or project, with the days you have and the days that are missing. Get only missing days, look for newer ones, find moved files, and delete some days, one format or everything. FinThesis deletes only files that it downloaded or made. Older datasets stay under **Datasets**.
 - **Study** in Studio lists a few people and books worth studying, each with a reason you can check, four small notebooks and the study behind it.
 - Discover has a **Chart patterns** category. A category can name exact repositories, and a few projects carry dated notes on their license and on signals that use later candles.
 - **Apps** replaces **All tools** and **Toolbox** in Studio. It finds installed tools with their icons, recommends tools by goal and for the open project, installs a reviewed command without `sudo`, adds Python tools to any managed environment, and searches Flathub. Sidebar layouts and page pins are under **Edit sidebar**.

@@ -77,38 +77,43 @@ async function studio(work: (studio: Studio) => Promise<void>) {
       };
       await page.goto(address);
       await page.getByRole("navigation", { name: "Workspace" }).waitFor();
-      await work({
-        page,
-        home,
-        outside: () => left,
-        seed: async (...args) =>
-          (
-            await promisify(execFile)(
-              python,
-              ["tests/my_data_seed.py", ...args],
-              { env },
-            )
-          ).stdout
-            .trim()
-            .split("\n"),
-        shot,
-        themes: async (name) => {
-          for (const theme of ["light", "dark"]) {
-            await page.evaluate(
-              (value) => (document.documentElement.dataset.theme = value),
-              theme,
-            );
-            await shot(`${name}-${theme}`);
-          }
-        },
-        fits: async () =>
-          assert.ok(
-            await page.evaluate(
-              () => document.documentElement.scrollWidth <= innerWidth,
+      try {
+        await work({
+          page,
+          home,
+          outside: () => left,
+          seed: async (...args) =>
+            (
+              await promisify(execFile)(
+                python,
+                ["tests/my_data_seed.py", ...args],
+                { env },
+              )
+            ).stdout
+              .trim()
+              .split("\n"),
+          shot,
+          themes: async (name) => {
+            for (const theme of ["light", "dark"]) {
+              await page.evaluate(
+                (value) => (document.documentElement.dataset.theme = value),
+                theme,
+              );
+              await shot(`${name}-${theme}`);
+            }
+          },
+          fits: async () =>
+            assert.ok(
+              await page.evaluate(
+                () => document.documentElement.scrollWidth <= innerWidth,
+              ),
             ),
-          ),
-        go: (path) => page.goto(new URL(path, page.url()).href),
-      });
+          go: (path) => page.goto(new URL(path, page.url()).href),
+        });
+      } catch (error) {
+        await shot("failed");
+        throw error;
+      }
       assert.deepEqual(failures, []);
     } finally {
       await browser.close();
@@ -340,5 +345,86 @@ test("one dataset: notebook, days, format, files", { timeout: 110_000 }, () =>
     await page.setViewportSize({ width: 390, height: 844 });
     await fits();
     await shot("panel-narrow");
+  }),
+);
+
+test("delete: some days, everything, several", { timeout: 110_000 }, () =>
+  studio(async ({ page, home, seed, shot, themes, fits, go, outside }) => {
+    await seed();
+    await go("/my-data?open=raw/bybit/linear/ethusdt/trades");
+    const panel = page.getByRole("complementary", { name: "Chosen data" });
+    await panel.getByRole("button", { name: "Delete…" }).click();
+    const form = panel.getByRole("region", { name: "Delete" });
+    const go_ = form.getByRole("button", { name: "Delete", exact: true });
+    await form.getByLabel("Some days").waitFor();
+    // Nothing is chosen beforehand, and nothing can be clicked yet.
+    assert.equal(await form.locator("input:checked").count(), 0);
+    assert.ok(await go_.isDisabled());
+    await form.getByLabel("Some days").check();
+    assert.equal(await form.getByLabel("First day").inputValue(), "");
+    assert.ok(await go_.isDisabled());
+    await form.getByLabel("First day").fill("2026-04-01");
+    await form.getByLabel("Last day").fill("2026-04-10");
+    await form.getByText("This deletes 20 files. 800 MB come back.").waitFor();
+    await form.getByText("Standard format: 1 to 10 April 2026").waitFor();
+    await form.getByText(/^Used in Night momentum/).waitFor();
+    await form.getByText(/You can download it again/).waitFor();
+    await themes("delete-days");
+    await go_.click();
+    await page.getByText("800 MB came back.").waitFor();
+    const row = page.getByRole("button", {
+      name: /ETH.USDT perpetual, Trades/,
+    });
+    await row.getByText("81 days").waitFor();
+    await row.click();
+    // Not an alarm, and offered again.
+    await panel.getByText("10 days deleted by you").waitFor();
+    assert.equal(await row.locator(".md-gap").count(), 0);
+    await panel.getByText("Files and source").click();
+    await panel
+      .getByText(/Version 1.*Some of its files were deleted/)
+      .first()
+      .waitFor();
+
+    // My own files are only taken off the list.
+    await page.getByRole("button", { name: /My recording/ }).click();
+    await panel.getByRole("button", { name: "Take off the list…" }).click();
+    await form.getByText("No file is deleted.").waitFor();
+    await form
+      .getByRole("button", { name: "Take off the list", exact: true })
+      .click();
+    await page.getByText(/^My recording.*done/).waitFor();
+    const { readdir } = await import("node:fs/promises");
+    assert.equal(
+      (await readdir(join(home, "own files", "recording"))).length,
+      30,
+    );
+
+    // Several, only of what the filters show.
+    await page.getByRole("button", { name: "Select several" }).click();
+    const marked = page.getByRole("complementary", { name: "Selected data" });
+    await marked.getByText("0 selected").waitFor();
+    await page.getByRole("button", { name: /Funding, Binance/ }).click();
+    await page.getByRole("button", { name: /Order book, Binance/ }).click();
+    await page.getByRole("button", { name: /Mark price/ }).click();
+    await marked.getByText("3 selected").waitFor();
+    await marked.getByText(/This deletes 751 files/).waitFor();
+    await shot("delete-several");
+    await page.getByLabel("Any source").selectOption("Binance");
+    await marked.getByText("2 selected").waitFor();
+    await marked.getByText(/This deletes 747 files/).waitFor();
+    await marked.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByText(/^2 sets: done/).waitFor();
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await page.getByText("5 of 5 shown").waitFor({ state: "attached" });
+    await shot("after-delete");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Select several" }).click();
+    await page.getByRole("button", { name: /Mark price/ }).click();
+    await marked.getByText("1 selected").waitFor();
+    await fits();
+    await shot("delete-narrow");
+    assert.equal(outside(), 0);
   }),
 );

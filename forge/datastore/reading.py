@@ -60,6 +60,11 @@ def data(
     dataset = store.load(name, kind)
     chosen = dataset.version(version)
     if (state := store.state(dataset, chosen)) != "ready":
+        if state == "missing" and store.deleted(dataset, chosen):
+            raise StoreError(
+                f"Some files of version {chosen.version} of {name} were deleted. "
+                "Use the newest version, or download those days again."
+            )
         raise StoreError(
             f"A file of {name} is {state}. Run `ft data check {name} --full` to look closer."
         )

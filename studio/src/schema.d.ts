@@ -1830,7 +1830,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/my-data/delete-files": {
+    "/api/v1/my-data/delete/plan": {
         parameters: {
             query?: never;
             header?: never;
@@ -1839,8 +1839,45 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Delete Files */
-        post: operations["delete_files_api_v1_my_data_delete_files_post"];
+        /** Plan Delete */
+        post: operations["plan_delete_api_v1_my_data_delete_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete */
+        post: operations["delete_api_v1_my_data_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/leftovers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear Leftovers
+         * @description The bytes freed from what a stopped deletion left.
+         */
+        post: operations["clear_leftovers_api_v1_my_data_leftovers_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9550,6 +9587,71 @@ export interface components {
              */
             last: string;
         };
+        /** MyDelete */
+        MyDelete: {
+            /** Ids */
+            ids: string[];
+            way: components["schemas"]["Way"];
+            /** First */
+            first?: string | null;
+            /** Last */
+            last?: string | null;
+            /** Token */
+            token: string;
+        };
+        /** MyDeleteAsk */
+        MyDeleteAsk: {
+            /** Ids */
+            ids: string[];
+            way: components["schemas"]["Way"];
+            /** First */
+            first?: string | null;
+            /** Last */
+            last?: string | null;
+        };
+        /** MyDeletePlan */
+        MyDeletePlan: {
+            /** Ways */
+            ways: components["schemas"]["Way"][];
+            /** Months */
+            months: boolean;
+            /** Going */
+            going: components["schemas"]["MyGoing"][];
+            /** Bytes */
+            bytes: number;
+            /** Files */
+            files: number;
+            /** Wider */
+            wider: boolean;
+            /** Everything */
+            everything: boolean;
+            /** Notes */
+            notes: string[];
+            /** Projects */
+            projects: string[];
+            /** Blocked */
+            blocked: string;
+            /** Button */
+            button: string;
+            /** Token */
+            token: string;
+        };
+        /** MyDeleted */
+        MyDeleted: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Done */
+            done: boolean;
+            /** Message */
+            message: string;
+            /**
+             * Bytes
+             * @default 0
+             */
+            bytes: number;
+        };
         /** MyDetail */
         MyDetail: {
             item: components["schemas"]["MyItem"];
@@ -9591,6 +9693,18 @@ export interface components {
             files: string[];
             /** Places */
             places: string[];
+        };
+        /** MyGoing */
+        MyGoing: {
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "original" | "standard";
+            /** Files */
+            files: number;
+            /** Days */
+            days: components["schemas"]["MyDays"][];
         };
         /** MyItem */
         MyItem: {
@@ -9778,6 +9892,10 @@ export interface components {
             bytes: number;
             /** Free */
             free: number;
+            /** Leftovers */
+            leftovers: number;
+            /** Leftover Bytes */
+            leftover_bytes: number;
             /** Unreadable */
             unreadable: string[];
         };
@@ -9815,6 +9933,11 @@ export interface components {
             files: number;
             /** State */
             state: string;
+            /**
+             * Deleted
+             * @default false
+             */
+            deleted: boolean;
         };
         /** MyWanted */
         MyWanted: {
@@ -12711,6 +12834,8 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** @enum {string} */
+        Way: "range" | "standard" | "original" | "all";
         /** WorkflowNotebook */
         WorkflowNotebook: {
             family: components["schemas"]["Family"];
@@ -16450,7 +16575,7 @@ export interface operations {
             };
         };
     };
-    delete_files_api_v1_my_data_delete_files_post: {
+    plan_delete_api_v1_my_data_delete_plan_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -16459,7 +16584,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MyName"];
+                "application/json": components["schemas"]["MyDeleteAsk"];
             };
         };
         responses: {
@@ -16469,7 +16594,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MyName"];
+                    "application/json": components["schemas"]["MyDeletePlan"];
                 };
             };
             /** @description Validation Error */
@@ -16479,6 +16604,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_api_v1_my_data_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyDelete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDeleted"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_leftovers_api_v1_my_data_leftovers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
                 };
             };
         };

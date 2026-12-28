@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, type Workspace } from "./api";
 import AddOwn from "./AddOwn";
 import MyDataSet from "./MyDataSet";
+import MyDelete, { Leftovers, Results, type Deleted } from "./MyDelete";
 import {
   amount,
   choices,
@@ -71,11 +72,14 @@ const RowButton = memo(function RowButton({
   row,
   by,
   on,
+  several,
   pick,
 }: {
   row: Row;
   by: Grouping;
   on: boolean;
+  /** Whether a click marks the row, beside others. */
+  several: boolean;
   pick: (id: string) => void;
 }) {
   // What the heading already says is left out.
@@ -94,6 +98,7 @@ const RowButton = memo(function RowButton({
         aria-label={described(row)}
         onClick={() => pick(row.id)}
       >
+        {several && <span className="md-mark" aria-hidden="true" />}
         <span className="md-name">
           <strong>{by === "market" ? row.kind : row.market}</strong>
           <small>{second.filter(Boolean).join(", ")}</small>
@@ -182,6 +187,17 @@ export default function MyData(workspace: Workspace) {
   const [pick] = useState(() => (id: string) => set({ open: id }));
 
   const [adding, add] = useState(false);
+  const [several, selecting] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [toggle] = useState(
+    () => (id: string) =>
+      setPicked((before) => {
+        const next = new Set(before);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+  );
+  const [results, setResults] = useState<Deleted[]>([]);
   const [own] = useState(() => (id: string) => {
     add(false);
     // What was just added is shown, whatever was filtered before.
@@ -192,6 +208,14 @@ export default function MyData(workspace: Workspace) {
   const offered = choices(every);
   const active = filterNames.some((name) => filters[name]);
   const rows = every.filter((row) => matches(row, filters));
+  // Only what the filters show: nothing that cannot be seen is ever deleted.
+  const marked = several ? rows.filter((row) => picked.has(row.id)) : [];
+  function finished(found: Deleted[]) {
+    setResults(found);
+    setPicked(new Set());
+    selecting(false);
+    set({ open: "" });
+  }
   const groups = grouped(rows, by as Grouping, sort as keyof typeof sorts);
   const shown = upTo(groups, limit);
   const drawn = shown.reduce((n, group) => n + group.rows.length, 0);
@@ -248,6 +272,15 @@ export default function MyData(workspace: Workspace) {
           <AddOwn added={own} cancel={() => add(false)} />
         </section>
       )}
+      {results.length > 0 && (
+        <Results results={results} close={() => setResults([])} />
+      )}
+      {found.data && (
+        <Leftovers
+          count={found.data.leftovers}
+          bytes={found.data.leftover_bytes}
+        />
+      )}
       {found.isPending && <p role="status">Reading your data…</p>}
       {found.error && (
         <div role="alert">
@@ -288,6 +321,16 @@ export default function MyData(workspace: Workspace) {
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              aria-pressed={several}
+              onClick={() => {
+                setPicked(new Set());
+                selecting(!several);
+              }}
+            >
+              {several ? "Done" : "Select several"}
+            </button>
           </div>
           <div className="md-filters" role="search" aria-label="Filters">
             <Typed
@@ -351,7 +394,12 @@ export default function MyData(workspace: Workspace) {
               </button>
             )}
           </div>
-          <div className={"md-columns" + (chosen && open ? " md-chosen" : "")}>
+          <div
+            className={
+              "md-columns" +
+              (several ? " md-several" : chosen && open ? " md-chosen" : "")
+            }
+          >
             <div className="md-list">
               <div className="md-legend">
                 <span>
@@ -384,8 +432,11 @@ export default function MyData(workspace: Workspace) {
                         key={row.id}
                         row={row}
                         by={by as Grouping}
-                        on={row.id === chosen?.id}
-                        pick={pick}
+                        on={
+                          several ? picked.has(row.id) : row.id === chosen?.id
+                        }
+                        several={several}
+                        pick={several ? toggle : pick}
                       />
                     ))}
                   </ul>
@@ -401,7 +452,44 @@ export default function MyData(workspace: Workspace) {
               )}
               <Older {...workspace} />
             </div>
-            {chosen && (
+            {several && (
+              <aside
+                className="panel md-panel md-marked"
+                aria-label="Selected data"
+              >
+                <header>
+                  <h2>{marked.length} selected</h2>
+                  <p className="muted">
+                    {marked.length
+                      ? marked
+                          .slice(0, 6)
+                          .map((r) => `${r.market} ${r.kind.toLowerCase()}`)
+                          .join(", ") +
+                        (marked.length > 6
+                          ? ` and ${marked.length - 6} more`
+                          : "")
+                      : "Click the sets you want."}
+                  </p>
+                </header>
+                {marked.length < rows.length && (
+                  <button
+                    type="button"
+                    onClick={() => setPicked(new Set(rows.map((r) => r.id)))}
+                  >
+                    Select all {rows.length} shown
+                  </button>
+                )}
+                {marked.length > 0 && (
+                  <MyDelete
+                    key={marked.map((r) => r.id).join()}
+                    rows={marked}
+                    done={finished}
+                    cancel={() => setPicked(new Set())}
+                  />
+                )}
+              </aside>
+            )}
+            {!several && chosen && (
               <aside className="panel md-panel" aria-label="Chosen data">
                 <button
                   type="button"
@@ -415,10 +503,14 @@ export default function MyData(workspace: Workspace) {
                   row={chosen}
                   free={found.data?.free ?? 0}
                   workspace={workspace}
+                  deleted={(found) => {
+                    setResults(found);
+                    if (every.length) set({ open: "" });
+                  }}
                 />
               </aside>
             )}
-            {open && !chosen && (
+            {!several && open && !chosen && (
               <aside className="panel md-panel" aria-label="Chosen data">
                 <p role="status">
                   <strong>{name.join("/")}</strong> is no longer on the list.

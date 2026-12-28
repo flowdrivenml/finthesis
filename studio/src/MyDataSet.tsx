@@ -14,6 +14,7 @@ import {
   type Days,
   type Row,
 } from "./myData";
+import MyDelete, { type Deleted } from "./MyDelete";
 import { displayName, notebookTitle, projectTitle } from "./names";
 import type { components } from "./schema";
 import { size, utc } from "./time";
@@ -586,7 +587,10 @@ function FilesOf({ about, format }: { about: About; format: Format }) {
             Version {v.version}: {v.files} {v.files === 1 ? "file" : "files"},{" "}
             {v.created_at.slice(0, 10)}
             {v.adapter && `, made by ${v.adapter}`}
-            {v.state === "missing" && ", some files were not found"}
+            {v.deleted && ". Some of its files were deleted"}
+            {!v.deleted &&
+              v.state === "missing" &&
+              ", some files were not found"}
             {v.state === "changed" && ", some files have changed"}
           </li>
         ))}
@@ -751,13 +755,16 @@ export default function MyDataSet({
   row,
   free,
   workspace,
+  deleted,
 }: {
   row: Row;
   free: number;
   workspace: Workspace;
+  deleted: (results: Deleted[]) => void;
 }) {
   const client = useQueryClient();
   const set = useSet(row);
+  const [deleting, remove] = useState(false);
   const [using, use] = useState(false);
   const saved =
     set.act.isSuccess && set.act.variables.path === "find/save"
@@ -795,7 +802,25 @@ export default function MyDataSet({
             >
               Use in a notebook
             </button>
+            <button
+              type="button"
+              className="md-danger"
+              aria-expanded={deleting}
+              onClick={() => remove(!deleting)}
+            >
+              {a.own ? "Take off the list…" : "Delete…"}
+            </button>
           </div>
+          {deleting && (
+            <MyDelete
+              rows={[row]}
+              done={(results) => {
+                remove(false);
+                deleted(results);
+              }}
+              cancel={() => remove(false)}
+            />
+          )}
           {using && <UseInNotebook about={a} workspace={workspace} />}
           <WhatYouHave
             row={row}

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import re
 import shutil
-import sqlite3
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
@@ -113,6 +112,9 @@ class MyRows(BaseModel):
     # Every file once, also when several datasets share it.
     bytes: int
     free: int
+    # Files that a deletion which stopped halfway left behind.
+    leftovers: int
+    leftover_bytes: int
     # Datasets whose dataset.json is gone or cannot be read.
     unreadable: list[str]
 
@@ -147,16 +149,11 @@ class Reader:
 
     def every(self) -> tuple[dict[tuple[str, str], Held], list[str]]:
         """All datasets, and the names of those that cannot be read."""
-        store = self.store()
-        try:
-            names = [(e.kind, e.name) for e in store.entries()]
-        except sqlite3.Error:
-            names = []
-        # The index can always be made again, so without it the folders are read.
-        names = names or store.names()
+        # From the folders, which are the truth: the database can be behind after a
+        # stop, or be gone.
         found: dict[tuple[str, str], Held] = {}
         lost: list[str] = []
-        for kind, name in names:
+        for kind, name in self.store().names():
             try:
                 found[kind, name] = self.held(kind, name)
             except (StoreError, OSError):
@@ -393,11 +390,17 @@ def rows(paths: ProjectPaths, reader: Reader) -> MyRows:
     store = reader.store()
     there, named = users(paths)
     sizes: dict[str, int] = {}
+    try:
+        left = store.leftovers()
+    except (StoreError, OSError):
+        left = {}
     found = [row(store, pair, there, named, sizes) for pair in pairs(every)]
     return MyRows(
         rows=found,
         bytes=sum(sizes.values()),
         free=free_space(paths.data_root),
+        leftovers=len(left),
+        leftover_bytes=sum(left.values()),
         unreadable=lost,
     )
 

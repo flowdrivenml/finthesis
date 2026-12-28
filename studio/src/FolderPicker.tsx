@@ -84,6 +84,8 @@ export default function FolderPicker({
             <button
               type="button"
               className="primary"
+              // Until the next folder is open, this is still the one before.
+              disabled={folder.isPlaceholderData}
               onClick={() => choose(f.path)}
             >
               {label}

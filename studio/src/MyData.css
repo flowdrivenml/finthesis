@@ -345,6 +345,70 @@ button.md-row:focus-visible {
 .md-folder li.muted {
   padding: 8px 14px;
 }
+button.md-danger:not(:disabled) {
+  color: var(--down-text);
+}
+.md-delete {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.md-delete fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.md-delete fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--target);
+}
+.md-delete fieldset input {
+  flex: none;
+  width: 18px;
+  min-height: 18px;
+  accent-color: var(--up);
+}
+.md-delete fieldset small {
+  display: block;
+  color: var(--text-muted);
+}
+.md-range label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-muted);
+}
+.md-effect {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.md-results {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+}
+.md-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--line);
+  border-radius: 4px;
+}
+.md-row[aria-pressed="true"] .md-mark {
+  border-color: var(--up);
+  background: var(--up);
+}
 .md-back {
   display: none;
 }
@@ -367,6 +431,13 @@ button.md-row:focus-visible {
   }
   .md-columns:not(.md-chosen) .md-panel {
     display: none;
+  }
+  .md-columns.md-several .md-marked {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    max-height: 60dvh;
+    border: 1px solid var(--line);
   }
   .md-back {
     display: inline-flex;
