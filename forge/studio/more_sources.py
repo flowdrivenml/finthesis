@@ -13,21 +13,27 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from forge.getdata import engine, more
+from forge.getdata import engine, more, use
 from forge.getdata.jobs import GetJob, GetKind, GetPart, Queue
-from forge.getdata.more import cryptohftdata, hyperliquid
-from forge.getdata.more.base import SourceInfo, SourceMarket, SourcePlan, Web
+from forge.getdata.more import cryptohftdata, delete, hyperliquid, kalshi, massive, rules
+from forge.getdata.more.base import Rules, SourceInfo, SourceMarket, SourcePlan, Web
 from forge.getdata.targets import SourceTarget
+from forge.lab import editors, projects
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 
 _SHOWN = 30
+# A search can find several questions, each with several markets.
+_FOUND = 100
+_SEARCHES = {"massive": massive.search, "kalshi": kalshi.search}
 _KEY = re.compile(r"[A-Za-z0-9._~+/=-]{8,512}")
 _Part = Annotated[str, Query(pattern=r"^[a-z0-9_-]{0,40}$")]
 
 
 class SourceState(BaseModel):
     info: SourceInfo
+    # When the rules as they read now were accepted.
+    accepted: date | None = None
     connected: bool = False
     # False: the key is forgotten when Studio closes.
     kept: bool = True
@@ -43,6 +49,14 @@ class SourceMarkets(BaseModel):
 class SourceList(BaseModel):
     venue: str = Field(default="", pattern=r"^[a-z0-9_]{0,40}$")
     data: str = Field(pattern=r"^[a-z0-9-]{1,40}$")
+
+
+class SourceFind(SourceList):
+    search: str = Field(default="", max_length=60)
+
+
+class RulesYes(BaseModel):
+    version: str = Field(max_length=40)
 
 
 class SourceRequest(SourceList):
@@ -116,20 +130,64 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
                 {
                     "source": id,
                     "venue": body.venue,
-                    **known[symbol].model_dump(exclude={"label"}),
+                    **known[symbol].model_dump(exclude={"label", "group", "note"}),
                 }
             )
             for symbol in dict.fromkeys(body.symbols)
         ]
 
+    @api.get("/project/{project_id}/rules")
+    def project_rules(project_id: str) -> list[Rules]:
+        """The rules of the sources whose data this project uses."""
+        try:
+            project = projects.resolve(context.paths, project_id)
+            text = "\n".join(use.listed(project))
+            for name in editors.notebooks(project):
+                path = project.directory / "notebooks" / name
+                if path.is_file() and not path.is_symlink():
+                    text += "\n" + path.read_bytes()[: 4 * 1024**2].decode("utf-8", "replace")
+        except _ERRORS as error:
+            raise _said(error) from None
+        return [
+            info.rules
+            for info in (found.INFO for found in more.SOURCES.values())
+            if info.rules and re.search(rf"downloads(-testing)?/{info.id}/|(^|\n){info.id}/", text)
+        ]
+
     @api.get("/{id}")
     def state(id: str) -> SourceState:
         info = source(id).INFO
-        if not info.takes_key:
-            return SourceState(info=info)
-        return SourceState(
-            info=info, connected=downloads.keys.get(id) is not None, kept=downloads.keys.kept(id)
-        )
+        found = SourceState(info=info)
+        if info.rules:
+            said = rules.accepted(downloads.data_root / downloads.folder, info.rules)
+            found.accepted = date.fromisoformat(said.date) if said else None
+        if info.takes_key:
+            found.connected = downloads.keys.get(id) is not None
+            found.kept = downloads.keys.kept(id)
+        return found
+
+    def ruled(id: str) -> Rules:
+        found = source(id).INFO.rules
+        if not found:
+            raise HTTPException(404, "This source has no rules to accept.")
+        return found
+
+    @api.post("/{id}/rules")
+    def accept(id: str, body: RulesYes) -> SourceState:
+        try:
+            rules.accept(downloads.data_root / downloads.folder, ruled(id), body.version)
+        except _ERRORS as error:
+            raise _said(error) from None
+        return state(id)
+
+    @api.post("/{id}/rules/withdraw")
+    def withdraw(id: str) -> SourceState:
+        try:
+            rules.withdraw(downloads.data_root / downloads.folder, ruled(id))
+            downloads.stop_source(id)
+        except _ERRORS as error:
+            raise _said(error) from None
+        return state(id)
 
     @api.get("/{id}/markets")
     def markets(id: str, data: _Part, venue: _Part = "", search: str = "") -> SourceMarkets:
@@ -137,9 +195,18 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
         return matching(id, venue, data, search[:60])
 
     @api.post("/{id}/markets")
-    async def fetch(id: str, body: SourceList) -> SourceMarkets:
+    async def fetch(id: str, body: SourceFind) -> SourceMarkets:
         try:
-            found = await source(id).markets(downloads.context(source=id), body.venue, body.data)
+            chosen = source(id)
+            ctx = downloads.context(source=id)
+            matches: list[SourceMarket] = []
+            if chosen.INFO.searches:
+                found = matches = await _SEARCHES[id](ctx, body.data, body.search)
+                # What was found before stays, so that chosen symbols are still known.
+                known = {m.symbol: m for m in read(id, body.venue, body.data)[1]}
+                found = list((known | {m.symbol: m for m in found}).values())
+            else:
+                found = await chosen.markets(ctx, body.venue, body.data)
             if not found:
                 raise FinThesisError("The source sent an empty list.")
             path = listed(id, body.venue, body.data)
@@ -156,7 +223,13 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
             temporary.replace(path)
         except _ERRORS as error:
             raise _said(error) from None
-        return matching(id, body.venue, body.data, "")
+        if not matches:
+            return matching(id, body.venue, body.data, body.search)
+        # The source matched these itself; an exact symbol goes first.
+        matches.sort(key=lambda m: m.symbol.lower() != body.search.strip().lower())
+        return SourceMarkets(
+            read=datetime.now(UTC).date(), total=len(matches), found=matches[:_FOUND]
+        )
 
     async def planned(id: str, body: SourceRequest) -> tuple[list[SourceTarget], SourcePlan]:
         if body.last < body.first:
@@ -198,10 +271,15 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
                 raise FinThesisError("The source does not have this.")
             if info.cost and not (body.yes and body.login):
                 raise FinThesisError("Say yes to the cost first, and choose a login.")
-            kind: GetKind = body.data  # pyright: ignore[reportAssignmentType]
+            if info.rules:
+                rules.require(downloads.context(source=id), info.rules)
+            if info.key_required and downloads.keys.get(id) is None:
+                raise FinThesisError(f"Save your {info.name} key first.")
+            choice = next(c for c in info.data if c.id == body.data)
+            kind: GetKind = choice.kind or body.data  # pyright: ignore[reportAssignmentType]
             job = GetJob(
                 source=id,
-                parts=[GetPart(target=t, kind=kind, data=kind) for t in targets(id, body)],
+                parts=[GetPart(target=t, kind=kind, data=body.data) for t in targets(id, body)],
                 first=body.first,
                 last=body.last,
                 refresh=body.refresh,
@@ -215,26 +293,55 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
         except _ERRORS as error:
             raise _said(error) from None
 
-    @api.post("/cryptohftdata/key")
-    async def save(body: SourceKey) -> SourceState:
+    @api.post("/{id}/key")
+    async def save(id: str, body: SourceKey) -> SourceState:
+        info = source(id).INFO
+        if not info.takes_key:
+            raise HTTPException(404, "This source takes no key.")
         try:
             key = body.key.strip()
             if not _KEY.fullmatch(key):
                 raise FinThesisError("That does not look like a key. Copy it again.")
-            # Kept only once CryptoHFTData has accepted it.
-            async with Web(downloads.context(source="cryptohftdata"), "CryptoHFTData", 1.0) as web:
-                await cryptohftdata.token(web, key)
-            downloads.keys.save("cryptohftdata", key)
+            # Kept only once the source has accepted it.
+            ctx = downloads.context(source=id)
+            if id == "massive":
+                await massive.check_key(ctx, key)
+            else:
+                async with Web(ctx, info.name, 1.0) as web:
+                    await cryptohftdata.token(web, key)
+            downloads.keys.save(id, key)
         except _ERRORS as error:
             raise _said(error) from None
-        return state("cryptohftdata")
+        return state(id)
 
-    @api.post("/cryptohftdata/key/remove")
-    def remove() -> SourceState:
+    @api.post("/{id}/key/remove")
+    def remove(id: str) -> SourceState:
+        if not source(id).INFO.takes_key:
+            raise HTTPException(404, "This source takes no key.")
         try:
-            downloads.keys.remove("cryptohftdata")
+            downloads.keys.remove(id)
+            if source(id).INFO.key_required:
+                downloads.stop_source(id)
         except _ERRORS as error:
             raise _said(error) from None
-        return state("cryptohftdata")
+        return state(id)
+
+    @api.get("/{id}/everything")
+    def everything(id: str) -> delete.Everything:
+        ruled(id)
+        try:
+            return delete.everything(downloads.store(), downloads.data_root, downloads.folder, id)
+        except _ERRORS as error:
+            raise _said(error) from None
+
+    @api.post("/{id}/everything/delete")
+    def delete_everything(id: str) -> delete.Everything:
+        ruled(id)
+        try:
+            # Nothing may start while it goes.
+            with downloads.idle(id):
+                return delete.delete(downloads.store(), downloads.data_root, downloads.folder, id)
+        except _ERRORS as error:
+            raise _said(error) from None
 
     return api

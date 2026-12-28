@@ -12,7 +12,8 @@ import json
 import os
 import threading
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 from typing import Literal
@@ -319,7 +320,7 @@ class Queue:
             await more.SOURCES[part.target.source].run(
                 self.context(job, progress, stopped),
                 part.target,
-                part.kind,
+                part.data or part.kind,
                 job.first,
                 job.last,
             )
@@ -388,6 +389,14 @@ class Queue:
             context.confirmed, context.refresh = job.confirmed, job.refresh
             context.keep, context.login = job.then == "download", job.login
         return context
+
+    @contextmanager
+    def idle(self, source: str) -> Generator[None]:
+        """Hold the queue still; refuse while this source is being downloaded."""
+        with self._lock:
+            if any(source in j.sources and j.state in ("queued", "running") for j in self._load()):
+                raise FinThesisError("Wait for the download to finish, or stop it first.")
+            yield
 
     def stop_source(self, source: str) -> None:
         with self._lock:

@@ -1,11 +1,12 @@
 /** The page of a source that has its own list of markets. Nothing is asked of
  * the source until a button is pressed. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { api, post, type Workspace } from "./api";
 import { Line } from "./downloads";
 import { projectTitle } from "./names";
+import { RulesText } from "./SourceRules";
 import type { components } from "./schema";
 import Typed from "./Typed";
 import "./GetData.css";
@@ -21,11 +22,13 @@ const yesterday = () =>
   new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
 const amount = (bytes: number) =>
-  bytes >= 1e9
-    ? (bytes / 1e9).toFixed(1) + " GB"
-    : bytes >= 1e6
-      ? (bytes / 1e6).toFixed(1) + " MB"
-      : Math.max(1, Math.ceil(bytes / 1e3)) + " KB";
+  !bytes
+    ? "0 KB"
+    : bytes >= 1e9
+      ? (bytes / 1e9).toFixed(1) + " GB"
+      : bytes >= 1e6
+        ? (bytes / 1e6).toFixed(1) + " MB"
+        : Math.max(1, Math.ceil(bytes / 1e3)) + " KB";
 
 const lasting = (seconds: number) =>
   seconds < 90
@@ -111,6 +114,9 @@ function Page({
   const inProject = picked || project || projects[0]?.id || "";
   const [editor, setEditor] = useState<"marimo" | "jupyter">("marimo");
   const [login, setLogin] = useState("");
+  // Nothing is asked of a source with rules until they are accepted.
+  const barred = !!info.rules && !state.accepted;
+  const keyless = !!info.key_required && !state.connected;
 
   function set(changes: Record<string, string>) {
     const next = new URLSearchParams(location.search);
@@ -126,13 +132,16 @@ function Page({
           new URLSearchParams({ venue, data, search }),
         signal,
       ),
+    enabled: !info.searches,
   });
   const read = useMutation({
     mutationFn: () =>
-      post<Markets>(`/get-data/more/${id}/markets`, { venue, data }),
+      post<Markets>(`/get-data/more/${id}/markets`, { venue, data, search }),
     onSuccess: () =>
       client.invalidateQueries({ queryKey: ["source-markets", id] }),
   });
+  // A search shows its own answer; a whole list is read once and then filtered.
+  const list = info.searches ? read.data : listed.data;
   const request = {
     venue,
     data,
@@ -193,6 +202,11 @@ function Page({
     onSettled: refreshQueue,
   });
   const jobs = (queue.data?.jobs ?? []).filter((job) => job.source === id);
+  // A finished download may have made a notebook the project lists don't know yet.
+  const made = jobs.filter((job) => job.notebook).length;
+  useEffect(() => {
+    if (made) void client.invalidateQueries({ queryKey: ["projects"] });
+  }, [made, client]);
   const toggle = (symbol: string) => {
     get.reset();
     setChosen(
@@ -204,6 +218,8 @@ function Page({
   const kind = info.data.find((d) => d.id === data)!;
   const where = venues.find((v) => v.id === venue);
   const ready =
+    !barred &&
+    !keyless &&
     !!chosen.length &&
     (then === "download" || !!inProject) &&
     (!info.cost || (yes && !!login));
@@ -243,7 +259,11 @@ function Page({
         ))}
       </section>
 
-      {info.takes_key && <Key id={id} state={state} />}
+      {info.rules && <Accept id={id} state={state} />}
+      {info.takes_key && <Key id={id} state={state} barred={barred} />}
+      {info.rules && !info.rules.revocable && (
+        <Everything id={id} name={info.name} />
+      )}
 
       <section className="panel gd-what" aria-label="What and when">
         <div className="gd-field">
@@ -254,6 +274,7 @@ function Page({
               value={data}
               onChange={(e) => {
                 setChosen([]);
+                read.reset();
                 set({ data: e.target.value });
               }}
             >
@@ -315,47 +336,89 @@ function Page({
                 ))}
               </ul>
             )}
-            {!!listed.data?.total && (
-              <>
-                <Typed
+            {info.searches && (
+              <form
+                className="row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!barred && !keyless) read.mutate();
+                }}
+              >
+                <input
                   type="search"
                   aria-labelledby="ms-markets"
-                  placeholder="Search, for example BTC"
+                  placeholder={
+                    info.rules?.revocable
+                      ? "Words of the question"
+                      : "A symbol or a name, for example AAPL"
+                  }
                   value={search}
-                  change={setSearch}
+                  onChange={(e) => setSearch(e.target.value)}
                 />
+                <button
+                  disabled={
+                    barred || keyless || !search.trim() || read.isPending
+                  }
+                >
+                  {read.isPending ? "Searching…" : "Search " + info.name}
+                </button>
+                <small className="muted">
+                  {barred
+                    ? "Accept the rules first."
+                    : keyless
+                      ? "Save your key first."
+                      : `This asks ${info.name}.`}
+                </small>
+              </form>
+            )}
+            {!!list?.total && (
+              <>
+                {!info.searches && (
+                  <Typed
+                    type="search"
+                    aria-labelledby="ms-markets"
+                    placeholder="Search, for example BTC"
+                    value={search}
+                    change={setSearch}
+                  />
+                )}
                 <ul className="ms-found" aria-label="Matching markets">
-                  {(listed.data.found ?? [])
+                  {(list.found ?? [])
                     .filter((m) => !chosen.includes(m.symbol))
-                    .map((m) => (
+                    .map((m, i, shown) => (
                       <li key={m.symbol}>
+                        {m.group && m.group !== shown[i - 1]?.group && (
+                          <p className="ms-question">{m.group}</p>
+                        )}
                         <button type="button" onClick={() => toggle(m.symbol)}>
                           <span>{m.label}</span>
-                          <small>{m.type}</small>
+                          <small>{m.note || m.type}</small>
                         </button>
                       </li>
                     ))}
                 </ul>
               </>
             )}
-            <div className="row">
-              <button
-                type="button"
-                disabled={read.isPending}
-                onClick={() => read.mutate()}
-              >
-                {read.isPending
-                  ? "Reading…"
-                  : listed.data?.total
-                    ? "Read the list again"
-                    : "Get the list of markets"}
-              </button>
-              <small className="muted">
-                {listed.data?.total
-                  ? `${listed.data.total.toLocaleString()} markets, read ${listed.data.read}`
-                  : `This asks ${info.name}.`}
-              </small>
-            </div>
+            {!info.searches && (
+              <div className="row">
+                <button
+                  type="button"
+                  disabled={read.isPending || barred}
+                  onClick={() => read.mutate()}
+                >
+                  {read.isPending
+                    ? "Reading…"
+                    : listed.data?.total
+                      ? "Read the list again"
+                      : "Get the list of markets"}
+                </button>
+                <small className="muted">
+                  {listed.data?.total
+                    ? `${listed.data.total.toLocaleString()} markets, read ${listed.data.read}`
+                    : `This asks ${info.name}.`}
+                </small>
+              </div>
+            )}
             {read.error && <p role="alert">{read.error.message}</p>}
           </div>
         </div>
@@ -389,7 +452,7 @@ function Page({
                 }
               />
             </label>
-            <small className="muted">Whole days, UTC</small>
+            <small className="muted">{info.days_note}</small>
           </div>
         </div>
         <div className="gd-field">
@@ -569,8 +632,17 @@ function Page({
   );
 }
 
-/** An optional free key, kept in the system's password store. */
-function Key({ id, state }: { id: string; state: State }) {
+/** The person's own key, kept in the system's password store. */
+function Key({
+  id,
+  state,
+  barred,
+}: {
+  id: string;
+  state: State;
+  barred: boolean;
+}) {
+  const { info } = state;
   const client = useQueryClient();
   const [key, setKey] = useState("");
   const done = (next: State) => client.setQueryData(["source", id], next);
@@ -586,11 +658,18 @@ function Key({ id, state }: { id: string; state: State }) {
   });
   const error = save.error ?? remove.error;
   return (
-    <details className="panel ms-key">
+    <details
+      className="panel ms-key"
+      open={info.key_required && !state.connected ? true : undefined}
+    >
       <summary>
-        {state.connected
-          ? "Your key is saved: no request limit"
-          : "No key needed. A free key removes the request limit"}
+        {info.key_required
+          ? state.connected
+            ? "Your key is saved"
+            : `Your ${info.name} key`
+          : state.connected
+            ? "Your key is saved: no request limit"
+            : "No key needed. A free key removes the request limit"}
       </summary>
       {state.connected ? (
         <div className="row">
@@ -623,16 +702,135 @@ function Key({ id, state }: { id: string; state: State }) {
               required
             />
           </label>
-          <button disabled={save.isPending}>
+          <button disabled={save.isPending || barred}>
             {save.isPending ? "Checking…" : "Save key"}
           </button>
           <small className="muted">
             Kept in your system’s password store, never in a project.
           </small>
+          {info.key_url && (
+            <a href={info.key_url} target="_blank" rel="noreferrer">
+              Get your key at {info.name}
+            </a>
+          )}
+          {barred && <small>Accept the rules first.</small>}
         </form>
       )}
       {error && <p role="alert">{error.message}</p>}
     </details>
+  );
+}
+
+/** The rules, with an empty box until the person has said yes. */
+function Accept({ id, state }: { id: string; state: State }) {
+  const client = useQueryClient();
+  const rules = state.info.rules!;
+  const done = (next: State) => client.setQueryData(["source", id], next);
+  const accept = useMutation({
+    mutationFn: () =>
+      post<State>(`/get-data/more/${id}/rules`, { version: rules.version }),
+    onSuccess: done,
+  });
+  const withdraw = useMutation({
+    mutationFn: () => post<State>(`/get-data/more/${id}/rules/withdraw`),
+    onSuccess: done,
+  });
+  const error = accept.error ?? withdraw.error;
+  return (
+    <section className="panel pad stack ms-rules" aria-label="Rules">
+      <RulesText rules={rules} />
+      {state.accepted ? (
+        <div className="row">
+          <span className="muted">You accepted this on {state.accepted}.</span>
+          {rules.revocable && (
+            <button
+              type="button"
+              disabled={withdraw.isPending}
+              onClick={() => withdraw.mutate()}
+            >
+              Take it back
+            </button>
+          )}
+        </div>
+      ) : (
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={accept.isPending}
+            onChange={() => accept.mutate()}
+          />
+          {rules.agree}
+        </label>
+      )}
+      {error && <p role="alert">{error.message}</p>}
+    </section>
+  );
+}
+
+/** One button for all of a source's data. It shows what goes before it goes. */
+function Everything({ id, name }: { id: string; name: string }) {
+  const client = useQueryClient();
+  const look = useMutation({
+    mutationFn: () =>
+      api<Schema["Everything"]>(`/get-data/more/${id}/everything`),
+  });
+  const remove = useMutation({
+    mutationFn: () =>
+      post<Schema["Everything"]>(`/get-data/more/${id}/everything/delete`),
+    onSuccess: () => {
+      look.reset();
+      return client.invalidateQueries();
+    },
+  });
+  const found = look.data;
+  const error = look.error ?? remove.error;
+  return (
+    <div className={"stack ms-everything" + (found ? " panel pad" : "")}>
+      {!found && (
+        <div className="row">
+          <button type="button" onClick={() => look.mutate()}>
+            Delete everything from {name}…
+          </button>
+        </div>
+      )}
+      {found && (
+        <div role="region" aria-label="What will be deleted" className="stack">
+          <p>
+            <strong>
+              {found.datasets.length}{" "}
+              {found.datasets.length === 1 ? "dataset" : "datasets"},{" "}
+              {found.files.toLocaleString()}{" "}
+              {found.files === 1 ? "file" : "files"}, {amount(found.bytes)}
+            </strong>
+          </p>
+          <ul>
+            {found.datasets.map((dataset) => (
+              <li key={dataset}>{dataset}</li>
+            ))}
+          </ul>
+          <p>
+            Originals and anything made from them go. Notebooks are kept, but
+            outputs saved in them may still hold {name} data: clear those
+            yourself.
+          </p>
+          <div className="row">
+            <button
+              type="button"
+              className="danger"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate()}
+            >
+              {remove.isPending ? "Deleting…" : "Delete it all"}
+            </button>
+            <button type="button" onClick={() => look.reset()}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {remove.data && <p role="status">Deleted. Your notebooks are kept.</p>}
+      {error && <p role="alert">{error.message}</p>}
+    </div>
   );
 }
 

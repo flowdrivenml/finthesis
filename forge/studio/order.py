@@ -657,6 +657,8 @@ class Orders:
             for kind in catalogue.load().kinds:
                 if source := _source(kind, chosen.target):
                     kinds.append(_offered(kind, source, _note(source, chosen.target)))
+                if chosen.target.type == "stock":
+                    kinds += _pages(kind, chosen.target.symbol)
         elif item.exchange in ("stocks", "etfs"):
             return ItemData(label=item.symbol, kinds=[], here=[])
         else:
@@ -693,6 +695,17 @@ class Orders:
                 path = f"/data-sources/{source.id}?{values}"
                 found.append(_offered(kind, source, source.note, path, sure=False))
         return found
+
+
+def _pages(kind: DataKind, symbol: str) -> list[ItemKind]:
+    """Sources of US stocks with a page of their own, where their rules come first."""
+    found: list[ItemKind] = []
+    for source in kind.sources:
+        if source.page and source.stock:
+            query = urlencode({"data": kind.id, "find": symbol})
+            path = f"/data-sources/{source.id}?{query}"
+            found.append(_offered(kind, source, source.note, path, sure=False))
+    return found
 
 
 def _offered(

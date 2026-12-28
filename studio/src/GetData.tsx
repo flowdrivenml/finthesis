@@ -270,113 +270,118 @@ function Page(workspace: Workspace) {
             <>
               <section className="panel gd-what" aria-label="What and when">
                 <p className="muted">{kind.about}</p>
-                <div className="gd-field">
-                  <span id="gd-instruments">Instruments</span>
-                  <div>
-                    {!!picked.length && (
-                      <ul className="gd-chosen" aria-label="Chosen instruments">
-                        {picked.map((item) => (
-                          <li key={item.id}>
-                            {item.label}
-                            <button
-                              type="button"
-                              aria-label={"Remove " + item.label}
-                              onClick={() =>
-                                set({
-                                  i: chosen
-                                    .filter((id) => id !== item.id)
-                                    .join(","),
+                {kind.sources.some(picks) && (
+                  <div className="gd-field">
+                    <span id="gd-instruments">Instruments</span>
+                    <div>
+                      {!!picked.length && (
+                        <ul
+                          className="gd-chosen"
+                          aria-label="Chosen instruments"
+                        >
+                          {picked.map((item) => (
+                            <li key={item.id}>
+                              {item.label}
+                              <button
+                                type="button"
+                                aria-label={"Remove " + item.label}
+                                onClick={() =>
+                                  set({
+                                    i: chosen
+                                      .filter((id) => id !== item.id)
+                                      .join(","),
+                                  })
+                                }
+                              >
+                                <X aria-hidden />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <Typed
+                        type="search"
+                        aria-labelledby="gd-instruments"
+                        placeholder="Search, for example BTC/USDT perpetual"
+                        value={search}
+                        change={setSearch}
+                      />
+                      {!!search.trim() && (
+                        <ul
+                          className="gd-found"
+                          aria-label="Matching instruments"
+                        >
+                          {others.map((item) => (
+                            <li key={item.id}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  set({ i: [...chosen, item.id].join(",") });
+                                  setSearch("");
+                                }}
+                              >
+                                <span>{item.label}</span>
+                                <small>
+                                  {Object.keys(item.targets).length} sources
+                                </small>
+                              </button>
+                            </li>
+                          ))}
+                          {found.isSuccess &&
+                            !found.isPlaceholderData &&
+                            !others.length && (
+                              <li className="muted">
+                                Nothing in your Instruments list matches.
+                              </li>
+                            )}
+                        </ul>
+                      )}
+                      {found.isSuccess && !picked.length && (
+                        <details className="gd-own">
+                          <summary>Not in the list?</summary>
+                          <p className="muted">
+                            <a
+                              href="/instruments"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                navigate("/instruments");
+                              }}
+                            >
+                              Get the list on Instruments
+                            </a>
+                            , or type the exchange&apos;s own symbol.
+                          </p>
+                          <div className="row">
+                            <input
+                              aria-label="The exchange's own symbol"
+                              placeholder="BTCUSDT"
+                              value={own.symbol}
+                              onChange={(e) =>
+                                setOwn({ ...own, symbol: e.target.value })
+                              }
+                            />
+                            <select
+                              aria-label="Type of the typed symbol"
+                              value={own.type}
+                              onChange={(e) =>
+                                setOwn({
+                                  ...own,
+                                  type: e.target.value as Own["type"],
                                 })
                               }
                             >
-                              <X aria-hidden />
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <Typed
-                      type="search"
-                      aria-labelledby="gd-instruments"
-                      placeholder="Search, for example BTC/USDT perpetual"
-                      value={search}
-                      change={setSearch}
-                    />
-                    {!!search.trim() && (
-                      <ul
-                        className="gd-found"
-                        aria-label="Matching instruments"
-                      >
-                        {others.map((item) => (
-                          <li key={item.id}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                set({ i: [...chosen, item.id].join(",") });
-                                setSearch("");
-                              }}
-                            >
-                              <span>{item.label}</span>
-                              <small>
-                                {Object.keys(item.targets).length} sources
-                              </small>
-                            </button>
-                          </li>
-                        ))}
-                        {found.isSuccess &&
-                          !found.isPlaceholderData &&
-                          !others.length && (
-                            <li className="muted">
-                              Nothing in your Instruments list matches.
-                            </li>
-                          )}
-                      </ul>
-                    )}
-                    {found.isSuccess && !picked.length && (
-                      <details className="gd-own">
-                        <summary>Not in the list?</summary>
-                        <p className="muted">
-                          <a
-                            href="/instruments"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              navigate("/instruments");
-                            }}
-                          >
-                            Get the list on Instruments
-                          </a>
-                          , or type the exchange&apos;s own symbol.
-                        </p>
-                        <div className="row">
-                          <input
-                            aria-label="The exchange's own symbol"
-                            placeholder="BTCUSDT"
-                            value={own.symbol}
-                            onChange={(e) =>
-                              setOwn({ ...own, symbol: e.target.value })
-                            }
-                          />
-                          <select
-                            aria-label="Type of the typed symbol"
-                            value={own.type}
-                            onChange={(e) =>
-                              setOwn({
-                                ...own,
-                                type: e.target.value as Own["type"],
-                              })
-                            }
-                          >
-                            <option value="spot">Spot</option>
-                            <option value="perpetual">Perpetual</option>
-                            {kind.id === "bars" && (
-                              <option value="stock">US stock or ETF</option>
-                            )}
-                          </select>
-                        </div>
-                      </details>
-                    )}
+                              <option value="spot">Spot</option>
+                              <option value="perpetual">Perpetual</option>
+                              {kind.id === "bars" && (
+                                <option value="stock">US stock or ETF</option>
+                              )}
+                            </select>
+                          </div>
+                        </details>
+                      )}
+                    </div>
                   </div>
-                </div>
+                )}
                 <div className="gd-field">
                   <span>Days</span>
                   <div className="row">
@@ -574,7 +579,10 @@ function Page(workspace: Workspace) {
                           <div>
                             <strong>{source.name}</strong>
                             <span className="muted">
-                              {source.spot ?? source.perpetual ?? source.option}
+                              {source.spot ??
+                                source.perpetual ??
+                                source.option ??
+                                source.stock}
                               {source.detail && `, ${source.detail}`}
                             </span>
                             <span className="gd-price">{source.price}</span>

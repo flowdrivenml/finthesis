@@ -2330,6 +2330,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/get-data/more/project/{project_id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Rules
+         * @description The rules of the sources whose data this project uses.
+         */
+        get: operations["project_rules_api_v1_get_data_more_project__project_id__rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/get-data/more/{id}": {
         parameters: {
             query?: never;
@@ -2341,6 +2361,40 @@ export interface paths {
         get: operations["state_api_v1_get_data_more__id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/more/{id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept */
+        post: operations["accept_api_v1_get_data_more__id__rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/more/{id}/rules/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw */
+        post: operations["withdraw_api_v1_get_data_more__id__rules_withdraw_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2416,7 +2470,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/get-data/more/cryptohftdata/key": {
+    "/api/v1/get-data/more/{id}/key": {
         parameters: {
             query?: never;
             header?: never;
@@ -2426,14 +2480,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** Save */
-        post: operations["save_api_v1_get_data_more_cryptohftdata_key_post"];
+        post: operations["save_api_v1_get_data_more__id__key_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/get-data/more/cryptohftdata/key/remove": {
+    "/api/v1/get-data/more/{id}/key/remove": {
         parameters: {
             query?: never;
             header?: never;
@@ -2443,7 +2497,41 @@ export interface paths {
         get?: never;
         put?: never;
         /** Remove */
-        post: operations["remove_api_v1_get_data_more_cryptohftdata_key_remove_post"];
+        post: operations["remove_api_v1_get_data_more__id__key_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/more/{id}/everything": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything */
+        get: operations["everything_api_v1_get_data_more__id__everything_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/more/{id}/everything/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Everything */
+        post: operations["delete_everything_api_v1_get_data_more__id__everything_delete_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7639,6 +7727,15 @@ export interface components {
             /** Active */
             active?: string[];
         };
+        /** Everything */
+        Everything: {
+            /** Datasets */
+            datasets: string[];
+            /** Files */
+            files: number;
+            /** Bytes */
+            bytes: number;
+        };
         /** Evidence */
         Evidence: {
             /** Digest */
@@ -9987,7 +10084,7 @@ export interface components {
             hold: boolean;
         };
         /** @enum {string} */
-        MoreId: "cryptohftdata" | "lighter" | "kraken" | "hyperliquid";
+        MoreId: "cryptohftdata" | "lighter" | "kraken" | "hyperliquid" | "massive" | "kalshi";
         /**
          * MyAbout
          * @description What the panel says besides the row and the files.
@@ -12602,6 +12699,33 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** Rules */
+        Rules: {
+            /** Source */
+            source: string;
+            /** Title */
+            title: string;
+            /** Lines */
+            lines?: string[];
+            /** Agree */
+            agree: string;
+            /** Links */
+            links: {
+                [key: string]: string;
+            };
+            /**
+             * Revocable
+             * @default false
+             */
+            revocable: boolean;
+            /** Version */
+            readonly version: string;
+        };
+        /** RulesYes */
+        RulesYes: {
+            /** Version */
+            version: string;
+        };
         /** Run */
         Run: {
             file: components["schemas"]["FileRef"];
@@ -13010,6 +13134,26 @@ export interface components {
              * @default
              */
             note: string;
+            /**
+             * Kind
+             * @default
+             */
+            kind: string;
+        };
+        /** SourceFind */
+        SourceFind: {
+            /**
+             * Venue
+             * @default
+             */
+            venue: string;
+            /** Data */
+            data: string;
+            /**
+             * Search
+             * @default
+             */
+            search: string;
         };
         /** SourceGet */
         SourceGet: {
@@ -13105,21 +13249,34 @@ export interface components {
              * @default false
              */
             takes_login: boolean;
+            /**
+             * Key Required
+             * @default false
+             */
+            key_required: boolean;
+            /**
+             * Key Url
+             * @default
+             */
+            key_url: string;
+            /**
+             * Searches
+             * @default false
+             */
+            searches: boolean;
+            /**
+             * Days Note
+             * @default Whole days, UTC
+             */
+            days_note: string;
+            /** Paid Data */
+            paid_data?: string[];
+            rules?: components["schemas"]["Rules"] | null;
         };
         /** SourceKey */
         SourceKey: {
             /** Key */
             key: string;
-        };
-        /** SourceList */
-        SourceList: {
-            /**
-             * Venue
-             * @default
-             */
-            venue: string;
-            /** Data */
-            data: string;
         };
         /**
          * SourceMarket
@@ -13142,6 +13299,16 @@ export interface components {
             price_step?: string | null;
             /** Size Step */
             size_step?: string | null;
+            /**
+             * Group
+             * @default
+             */
+            group: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
         };
         /** SourceMarkets */
         SourceMarkets: {
@@ -13231,6 +13398,8 @@ export interface components {
         /** SourceState */
         SourceState: {
             info: components["schemas"]["SourceInfo"];
+            /** Accepted */
+            accepted?: string | null;
             /**
              * Connected
              * @default false
@@ -13281,7 +13450,8 @@ export interface components {
              * @default
              */
             venue: string;
-            type: components["schemas"]["GetType"];
+            /** Type */
+            type: components["schemas"]["GetType"] | "event";
             /** Symbol */
             symbol: string;
             /** Base */
@@ -18600,7 +18770,104 @@ export interface operations {
             };
         };
     };
+    project_rules_api_v1_get_data_more_project__project_id__rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rules"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     state_api_v1_get_data_more__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_api_v1_get_data_more__id__rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulesYes"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_api_v1_get_data_more__id__rules_withdraw_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -18677,7 +18944,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SourceList"];
+                "application/json": components["schemas"]["SourceFind"];
             };
         };
         responses: {
@@ -18802,11 +19069,13 @@ export interface operations {
             };
         };
     };
-    save_api_v1_get_data_more_cryptohftdata_key_post: {
+    save_api_v1_get_data_more__id__key_post: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -18835,11 +19104,13 @@ export interface operations {
             };
         };
     };
-    remove_api_v1_get_data_more_cryptohftdata_key_remove_post: {
+    remove_api_v1_get_data_more__id__key_remove_post: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -18851,6 +19122,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    everything_api_v1_get_data_more__id__everything_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Everything"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_everything_api_v1_get_data_more__id__everything_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Everything"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

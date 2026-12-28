@@ -101,6 +101,8 @@ class Known:
 
 def known_target(target: DataTarget) -> Known:
     names = [f"{target.source}:{target.category}:{target.symbol}"]
+    if target.type == "stock":
+        names.append(f"massive:{target.symbol}")
     if venue := recorded(target.source, target.category):
         names.append(f"cryptohftdata:{venue}:{target.symbol}")
     return Known(target.dataset("x").rpartition("/")[0], tuple(names))
@@ -166,6 +168,10 @@ def share_keys(index: Index, market: str, rows: pl.DataFrame) -> set[Key]:
         identity.removeprefix("alpaca:stock:")
         for identity in index.markets
         if identity.startswith("alpaca:stock:")
+    } | {
+        identity.removeprefix("massive:")
+        for identity in index.markets
+        if identity.startswith("massive:")
     }
     if not named or not rows.height:
         return set()

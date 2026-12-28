@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 from forge.datastore.store import Store
 from forge.historical.archives.storage.files import publish
@@ -48,6 +48,9 @@ class SourceMarket(BaseModel):
     number: int | None = None
     price_step: str | None = None
     size_step: str | None = None
+    # The question this market is one answer of, and what to know about it.
+    group: str = ""
+    note: str = ""
 
 
 class SourceChoice(BaseModel):
@@ -59,6 +62,28 @@ class SourceChoice(BaseModel):
     since: str = ""
     until: str = ""
     note: str = ""
+    # For a choice of data whose id is not itself a kind, such as bars-1d.
+    kind: str = ""
+
+
+class Rules(BaseModel):
+    source: str
+    title: str
+    lines: list[str] = Field(default_factory=list[str])
+    # What stands beside the empty box.
+    agree: str
+    links: dict[str, str]
+    # Whether the page offers to take the yes back.
+    revocable: bool = False
+
+    @computed_field
+    @property
+    def version(self) -> str:
+        text = json.dumps([self.title, self.lines, self.agree, self.links], sort_keys=True)
+        return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+    def text(self) -> str:
+        return "\n".join([self.title, *self.lines])
 
 
 class SourceInfo(BaseModel):
@@ -78,6 +103,16 @@ class SourceInfo(BaseModel):
     cost_url: str = ""
     takes_key: bool = False
     takes_login: bool = False
+    # Without the key nothing can be asked; where a person gets one.
+    key_required: bool = False
+    key_url: str = ""
+    # Markets are looked up by words, not read as one list.
+    searches: bool = False
+    days_note: str = "Whole days, UTC"
+    # Data that needs one of the source's paid plans.
+    paid_data: list[str] = Field(default_factory=list[str])
+    # What must be accepted before anything is asked.
+    rules: Rules | None = None
 
 
 class SourcePlan(BaseModel):
@@ -137,6 +172,16 @@ def over(ctx: Context, first: date, last: date) -> tuple[date, date]:
     if last < first:
         raise FinThesisError("Choose days that are already over.")
     return first, last
+
+
+def held(ctx: Context, name: str) -> set[date]:
+    """The days whose every page is here, from keys such as ``first_last_0001``."""
+    found: set[date] = set()
+    for file in engine.held_files(ctx.data, name):
+        parts = str(file.get("key") or "").split("_")
+        if len(parts) == 3:
+            found.update(days(date.fromisoformat(parts[0]), date.fromisoformat(parts[1])))
+    return found
 
 
 def start_of(day: date) -> int:

@@ -6,11 +6,13 @@ the code, and the reading alone.
 
 from __future__ import annotations
 
+import textwrap
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 from ..targets import MORE_NAMES, SourceTarget
+from . import kalshi, massive
 
 _HOURS = '''def recorded_hours(folder, day, time):
     """CryptoHFTData's hour files of one UTC day, with a ``time`` column in UTC added."""
@@ -69,12 +71,110 @@ _HYPERLIQUID = '''def hyperliquid_bytes(folder, day, number=0):
     with pyarrow.input_stream(str(path), compression="lz4") as unpacked:
         return unpacked.read()'''
 
+_MASSIVE = '''def massive_rows(folder, day=None):
+    """Massive's saved answers. day, for trades, picks the answers of one trading day."""
+    folder = Path(folder)
+    dataset = json.loads((folder / "dataset.json").read_text())
+    latest = max(dataset["versions"], key=lambda version: version["version"])
+    rows = []
+    for file in sorted(latest["files"], key=lambda file: file.get("key") or file["path"]):
+        if day is None or (file.get("key") or "").startswith(f"{day}_"):
+            rows += json.loads((folder / file["path"]).read_text()).get("results") or []
+    if not rows:
+        raise ValueError(f"There is nothing from Massive for these days in {folder}.")
+    return pl.from_dicts(rows, infer_schema_length=None)'''
+
+_KALSHI = '''def kalshi_files(folder):
+    """The answers Kalshi sent for one market: its own description, and the rest."""
+    folder = Path(folder)
+    dataset = json.loads((folder / "dataset.json").read_text())
+    latest = max(dataset["versions"], key=lambda version: version["version"])
+    market, answers = {}, []
+    for file in sorted(latest["files"], key=lambda file: file.get("key") or file["path"]):
+        answer = json.loads((folder / file["path"]).read_text())
+        if (file.get("key") or "").endswith("market"):
+            # The one with a result is the newest.
+            if not market.get("result"):
+                market = answer["market"]
+        else:
+            answers.append(answer)
+    return market, answers
+
+
+def kalshi_bars(folder):
+    """Bars with the price and the best bid and ask at their end, exactly as written."""
+    rows = {}
+    for answer in kalshi_files(folder)[1]:
+        for bar in answer.get("candlesticks") or []:
+            # The newer and the older place name the same numbers differently.
+            row = {"end": bar["end_period_ts"]}
+            for column, part in (("price", "price"), ("bid", "yes_bid"), ("ask", "yes_ask")):
+                found = bar.get(part) or {}
+                row[column] = found.get("close_dollars", found.get("close"))
+            row["volume"] = bar.get("volume_fp", bar.get("volume"))
+            rows[row["end"]] = row
+    text = dict.fromkeys(["price", "bid", "ask", "volume"], pl.String)
+    return (
+        pl.DataFrame(list(rows.values()), schema={"end": pl.Int64, **text})
+        .with_columns(pl.col(*text).cast(pl.Decimal(38, 6)))
+        .with_columns(
+            time=pl.from_epoch("end", time_unit="s").dt.replace_time_zone("UTC"),
+            spread=pl.col("ask") - pl.col("bid"),
+        )
+        .sort("end")
+    )
+
+
+def kalshi_trades(folder):
+    """Every trade once, exactly as written."""
+    rows = {}
+    for answer in kalshi_files(folder)[1]:
+        for trade in answer.get("trades") or []:
+            rows[trade["trade_id"]] = {
+                "trade_id": trade["trade_id"],
+                "created_time": trade["created_time"],
+                "price": trade.get("yes_price_dollars"),
+                "count": trade.get("count_fp"),
+                "taker_side": trade.get("taker_side"),
+            }
+    names = ["trade_id", "created_time", "price", "count", "taker_side"]
+    return (
+        pl.DataFrame(list(rows.values()), schema=dict.fromkeys(names, pl.String))
+        .with_columns(
+            pl.col("price", "count").cast(pl.Decimal(38, 6)),
+            time=pl.col("created_time").str.to_datetime(time_zone="UTC"),
+        )
+        .sort("time", "trade_id")
+    )
+
+
+def kalshi_chart(frame, title):
+    """The price over time; with bars also the spread between buying and selling."""
+    import matplotlib.pyplot as plt
+
+    both = "spread" in frame.columns
+    figure, axes = plt.subplots(2 if both else 1, sharex=True, squeeze=False, figsize=(10, 6))
+    top = axes[0][0]
+    time = frame["time"].to_list()
+    for column in ("price", "bid", "ask") if both else ("price",):
+        top.step(time, frame[column].cast(pl.Float64).to_list(), where="post", label=column)
+    top.set_title(title)
+    top.set_ylabel("dollars")
+    top.legend()
+    if both:
+        axes[1][0].step(time, frame["spread"].cast(pl.Float64).to_list(), where="post")
+        axes[1][0].set_ylabel("ask minus bid")
+    figure.autofmt_xdate()
+    return figure'''
+
 # The helpers, and the names each gives the other cells.
 GIVEN = {
     _HOURS: ["recorded_hours"],
     _LIGHTER: ["lighter_day"],
     _KRAKEN: ["kraken_trades"],
     _HYPERLIQUID: ["hyperliquid_bytes"],
+    _MASSIVE: ["massive_rows"],
+    _KALSHI: ["kalshi_files", "kalshi_bars", "kalshi_trades", "kalshi_chart"],
 }
 
 _UNITS = (
@@ -117,6 +217,10 @@ def cell(
 ) -> tuple[str, str, str, str, str, str]:
     day_name = f"day_{number}"
     variable = f"{data.replace('-', '_')}_{number}"
+    if target.source == "kalshi":
+        return _kalshi(target, data, folder, number, variable)
+    if target.source == "massive":
+        return _massive(target, data, folder, first, last, day_name, variable)
     if target.source == "hyperliquid":
         return _hyperliquid(target, data, folder, first, last, day_name, variable)
     if target.source == "kraken":
@@ -137,6 +241,92 @@ def cell(
         f"{variable}.head()",
     ]
     return _HOURS, "recorded_hours", variable, day_name, "\n".join(lines), read
+
+
+def _comment(text: str) -> list[str]:
+    """Lines short enough to read, with every address left whole."""
+    return textwrap.wrap(text, 96, break_long_words=False, break_on_hyphens=False)
+
+
+def _kalshi(
+    target: SourceTarget, data: str, folder: Path, number: int, variable: str
+) -> tuple[str, str, str, str, str, str]:
+    market = f"market_{number}"
+    said = _comment(kalshi.TERMS)
+    read = "kalshi_trades" if data == "trades" else "kalshi_bars"
+    call = f"{read}({str(folder)!r})"
+    lines = [f"# {line}" for line in said]
+    lines += [
+        f"# {target.symbol}: {data}. A price of 0.56 means the market sees a chance of about 56%.",
+        "# Kalshi charges fees on trades. They are not in these prices: count them before",
+        "# you judge a strategy.",
+        "# The spread needs bars; trades alone do not show it."
+        if data == "trades"
+        else "# spread: the best price to buy at less the best to sell at, when the bar ends.",
+        f"{market} = kalshi_files({str(folder)!r})[0]",
+        f"print({market}.get('title'), {market}.get('yes_sub_title'))",
+        f"print('Closes', {market}.get('close_time'), "
+        f"'Result:', {market}.get('result') or 'not over yet')",
+        f"{variable} = {call}",
+        f"figure_{number} = kalshi_chart({variable}, {market}.get('title') or {target.symbol!r})",
+        f"figure_{number}",
+    ]
+    return _KALSHI, read, variable, market, "\n".join(lines), call
+
+
+def _massive(
+    target: SourceTarget,
+    data: str,
+    folder: Path,
+    first: date,
+    last: date,
+    day_name: str,
+    variable: str,
+) -> tuple[str, str, str, str, str, str]:
+    said = _comment(massive.TERMS)
+    lines = [f"# {line}" for line in said]
+    lines += [f"# {target.symbol}: {data}. Times are New York time."]
+    if data == "trades":
+        lines.append("# One trading day at a time: a busy stock has millions of trades.")
+        call = "\n".join(
+            [
+                f"massive_rows({str(folder)!r}, {day_name}).with_columns(",
+                '    time=pl.from_epoch("sip_timestamp", time_unit="ns")',
+                '    .dt.replace_time_zone("UTC")',
+                '    .dt.convert_time_zone("America/New_York")',
+                ")",
+            ]
+        )
+    else:
+        adjusted = "adjusted for splits" if "-split" in data else "as traded"
+        lines += [
+            f"# Bars {adjusted}. t: when the bar starts. o h l c: prices. v: volume.",
+            "# A time without a trade has no bar. A trading day starts at 9 PM the evening",
+            "# before from 7 December 2026, so trading_day is the time three hours later.",
+        ]
+        call = "\n".join(
+            [
+                "(",
+                f"    massive_rows({str(folder)!r})",
+                '    .unique("t", keep="last")',
+                '    .sort("t")',
+                "    .with_columns(",
+                '        time=pl.from_epoch("t", time_unit="ms")',
+                '        .dt.replace_time_zone("UTC")',
+                '        .dt.convert_time_zone("America/New_York")',
+                "    )",
+                '    .with_columns(trading_day=pl.col("time").dt.offset_by("3h").dt.date())',
+                f'    .filter(pl.col("trading_day").is_between({day_name}, '
+                f"date({last.year}, {last.month}, {last.day})))",
+                ")",
+            ]
+        )
+    lines += [
+        f"{day_name} = date({first.year}, {first.month}, {first.day})",
+        f"{variable} = {call}",
+        f"{variable}.head()",
+    ]
+    return _MASSIVE, "massive_rows", variable, day_name, "\n".join(lines), call
 
 
 def _lighter(

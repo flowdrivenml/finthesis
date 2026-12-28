@@ -487,7 +487,9 @@ def loader(source: Source, text: str) -> tuple[str, str, str]:
     ):
         number += 1
     cell = _call(source, number)
-    notes = [line for line in cell.code.splitlines() if line.startswith("#")][:2]
+    notes = [line for line in cell.code.splitlines() if line.startswith("#")]
+    # Some sources ask that their rules go with every notebook, so those stay whole.
+    notes = notes if source.target.source in ("massive", "kalshi") else notes[:2]
     function, first = f"read_{cell.variable}", source.first
     code = "\n".join(
         [
