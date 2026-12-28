@@ -132,6 +132,11 @@ def write(path: Path, rows: list[Row], meta: Mapping[str, object]) -> None:
     table = pl.DataFrame(columns, schema=stored).with_columns(
         pl.col(_TIMES).cast(pl.Datetime("ns", "UTC"))
     )
+    write_table(path, table, meta)
+
+
+def write_table(path: Path, table: pl.DataFrame, meta: Mapping[str, object]) -> None:
+    """``write`` for rows that are already in our columns."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False) as pending:
         temporary = Path(pending.name)
