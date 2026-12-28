@@ -87,9 +87,10 @@ print(f"Expected best of {STRATEGIES} by luck alone:      {luck:.2f}")""",
             "md",
             """## What this means
 
-The winner looks like a real strategy in the first half. It is not: its result
-is about what the best of 200 coin tosses gets by luck. Afterwards it behaves
-like the coin toss it is.
+The winner looks like a real strategy in the first half. It is not: with 200
+tries, a result this high turns up by luck. In the second half it is a coin
+toss again, and what it earns there is chance too. Change the number in
+`default_rng(7)` and compare a few runs.
 
 So a good backtest says little until you know **how many ideas were tried** to
 find it. Count them, including the ones you threw away.""",
