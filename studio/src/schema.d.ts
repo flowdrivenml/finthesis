@@ -6048,6 +6048,8 @@ export interface components {
         };
         /** Card */
         Card: {
+            /** Notes */
+            notes?: components["schemas"]["ProjectNote"][];
             /** Id */
             id: number;
             /** Full Name */
@@ -6188,6 +6190,10 @@ export interface components {
             excluded_topics?: string[];
             /** Excluded Keywords */
             excluded_keywords?: string[];
+            /** Repositories */
+            repositories?: string[];
+            /** Shows Trading */
+            shows_trading?: string[];
             /** Languages */
             languages?: string[];
             /** Licenses */
@@ -6279,6 +6285,10 @@ export interface components {
             excluded_topics?: string[];
             /** Excluded Keywords */
             excluded_keywords?: string[];
+            /** Repositories */
+            repositories?: string[];
+            /** Shows Trading */
+            shows_trading?: string[];
             /** Languages */
             languages?: string[];
             /** Licenses */
@@ -10685,6 +10695,25 @@ export interface components {
             confirm?: string | null;
         };
         ProjectId: string | null;
+        /** ProjectNote */
+        ProjectNote: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "license" | "later-candles";
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+            /** Url */
+            url: string;
+            /**
+             * Checked
+             * Format: date
+             */
+            checked: string;
+        };
         /** ProjectPreview */
         ProjectPreview: {
             /** Digest */

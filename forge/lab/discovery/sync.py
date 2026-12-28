@@ -90,7 +90,9 @@ def queries(category: Category) -> list[tuple[str, int, int, bool]]:
     expressions += [f'"{word}" in:name,description' for word in category.keywords_any]
     if len(category.languages) == 1:
         expressions = [f'{value} language:"{category.languages[0]}"' for value in expressions]
-    return [
+    # A named repository is one exact search, with no star floor.
+    named = [(f"repo:{name} fork:true", 0, 1, False) for name in category.repositories]
+    return named + [
         (value, category.min_stars, category.search_pages, category.include_forks)
         for value in expressions
     ]

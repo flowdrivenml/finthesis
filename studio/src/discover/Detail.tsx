@@ -25,6 +25,7 @@ import { Avatar, Language, Save } from "./Repositories";
 import { OpenHere } from "./OpenHere";
 import { Readme } from "./Readme";
 import { BotWarning } from "./Safety";
+import { licenseOf, Notes } from "./Notes";
 
 type Detail = Schema["RepositoryDetail"];
 type PackageDetail = Schema["PackageDetail"];
@@ -451,7 +452,7 @@ export function RepositoryPage({ id, back }: { id: number; back: () => void }) {
               {precise(card.forks)} forks
             </span>
             <span>Pushed {ago(card.pushed_at)}</span>
-            <span>{card.license ?? "No license listed"}</span>
+            <span>{licenseOf(card)}</span>
             {card.archived && <span className="dc-warn">Archived</span>}
             {card.unavailable && (
               <span className="dc-warn">No longer public on GitHub</span>
@@ -500,6 +501,7 @@ export function RepositoryPage({ id, back }: { id: number; back: () => void }) {
             <RemoveButton item={card} text />
           </div>
           <BotWarning item={card} full />
+          <Notes notes={card.notes} full />
         </div>
       </header>
       <div className="dc-tabs" role="tablist" aria-label="Repository sections">

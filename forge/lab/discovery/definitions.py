@@ -7,6 +7,8 @@ Matching semantics, applied to every repository in the local catalogue:
 * ``topics_all`` additionally requires every listed topic.
 * ``context_topics`` additionally requires at least one of its topics. It narrows
   a broad signal such as ``tutorial`` to a research context.
+* ``repositories`` names exact ``owner/name`` repositories that always belong,
+  whatever the other rules say. The reader's removal and safety checks still apply.
 * ``excluded_topics`` and ``excluded_keywords`` take precedence over any match.
 * Keywords are matched on whole words in the repository name and description,
   ignoring case and treating ``-``, ``_`` and ``/`` as spaces.
@@ -45,11 +47,14 @@ SCHEMA_VERSION = 1
 BUILTIN = Path(__file__).with_name("categories.toml")
 MAX_DOCUMENT = 256 * 1024
 MAX_CATEGORIES = 200
+# The reason stored for a repository a category names.
+NAMED = "named in this category"
 
 Identifier = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,63}$")]
 Topic = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,49}$")]
 Keyword = Annotated[str, Field(min_length=2, max_length=60)]
 Label = Annotated[str, Field(min_length=1, max_length=40)]
+FullName = Annotated[str, Field(pattern=r"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9_.-]{1,100}$")]
 Color = Literal["gold", "emerald", "cyan", "violet", "coral", "blue", "orange", "slate"]
 Icon = Literal[
     "activity",
@@ -106,6 +111,10 @@ class Category(BaseModel):
     keywords_any: list[Keyword] = Field(default_factory=list[str], max_length=40)
     excluded_topics: list[Topic] = Field(default_factory=list[str], max_length=40)
     excluded_keywords: list[Keyword] = Field(default_factory=list[str], max_length=40)
+
+    repositories: list[FullName] = Field(default_factory=list[str], max_length=40)
+    # Topics or keywords that by themselves show a trading project.
+    shows_trading: list[Keyword] = Field(default_factory=list[str], max_length=40)
 
     languages: list[Label] = Field(default_factory=list[str], max_length=20)
     licenses: list[Label] = Field(default_factory=list[str], max_length=20)
@@ -174,10 +183,13 @@ class Rule:
         self.excluded = [normalize_text(word) for word in category.excluded_keywords]
         self.languages = {value.casefold() for value in category.languages}
         self.licenses = {value.casefold() for value in category.licenses}
+        self.named = {value.casefold() for value in category.repositories}
 
     def evaluate(self, subject: Subject) -> list[str] | None:
         """The reasons a repository matched, or ``None`` when it does not."""
         rule, repository = self.category, subject.repository
+        if repository.full_name.casefold() in self.named:
+            return [NAMED]
         if subject.topics.intersection(rule.excluded_topics):
             return None
         if any(word in subject.text for word in self.excluded):

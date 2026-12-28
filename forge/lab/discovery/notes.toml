@@ -1,0 +1,50 @@
+# Read in each project's own files on the date shown. Links point at the exact
+# version that was read. A note that can no longer be confirmed is removed.
+
+[[note]]
+repository = "zeta-zetra/chart_patterns"
+kind = "license"
+label = "No license found"
+text = "We saw no license file. Without one, ask the author before you reuse the code."
+url = "https://github.com/zeta-zetra/chart_patterns/tree/44f8baa3b15dfa6b9d54b51d2307c85a255d3a40"
+checked = 2026-12-28
+
+[[note]]
+repository = "keithorange/PatternPy"
+kind = "license"
+label = "Non-commercial license"
+text = "Its license file is CC BY-NC-SA 4.0: not for commercial use."
+url = "https://github.com/keithorange/PatternPy/blob/2b1f29b17986acafffeb32c83e772417d540c100/LICENSE.md#L4"
+checked = 2026-12-28
+
+[[note]]
+repository = "white07S/TradingPatternScanner"
+kind = "license"
+label = "Non-commercial license"
+text = "Its license file is CC BY-NC-SA 4.0: not for commercial use."
+url = "https://github.com/white07S/TradingPatternScanner/blob/57e5396c4c5446c8222ed01ca8ebeefc679d611e/LICENSE.md#L6"
+checked = 2026-12-28
+
+[[note]]
+repository = "joshyattridge/smart-money-concepts"
+kind = "later-candles"
+label = "Uses later candles"
+text = "Good for drawing. In a backtest, use the signal only after those candles have closed."
+url = "https://github.com/joshyattridge/smart-money-concepts/blob/1b62fd6c41e1f508e7ed76831a039fa4c82d42f6/smartmoneyconcepts/smc.py#L155"
+checked = 2026-12-28
+
+[[note]]
+repository = "keithorange/PatternPy"
+kind = "later-candles"
+label = "Uses later candles"
+text = "Good for drawing. In a backtest, use the signal only after those candles have closed."
+url = "https://github.com/keithorange/PatternPy/blob/2b1f29b17986acafffeb32c83e772417d540c100/tradingpatterns/tradingpatterns.py#L12"
+checked = 2026-12-28
+
+[[note]]
+repository = "white07S/TradingPatternScanner"
+kind = "later-candles"
+label = "Uses later candles"
+text = "Good for drawing. In a backtest, use the signal only after those candles have closed."
+url = "https://github.com/white07S/TradingPatternScanner/blob/57e5396c4c5446c8222ed01ca8ebeefc679d611e/tradingpatterns/tradingpatterns.py#L12"
+checked = 2026-12-28

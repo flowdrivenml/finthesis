@@ -108,10 +108,14 @@ class Relevance:
         *,
         builtin: Collection[str],
         tagged: bool = False,
+        named: bool = False,
+        hint: str = "",
     ) -> Verdict:
         """``categories`` are the matched ones; ids outside ``builtin`` are the reader's own."""
         if tagged:
             return Verdict(label="trading", evidence=["marked as trading by you"])
+        if named:
+            return Verdict(label="trading", evidence=["named in a category"])
         strong = [f"topic {topic}" for topic in sorted(subject.topics & self.strong_topics)]
         clear = [f"topic {topic}" for topic in sorted(subject.topics & self.clear_topics)]
         clear += [f"phrase “{said}”" for said, find in self.strong_phrases if find in subject.text]
@@ -130,8 +134,9 @@ class Relevance:
             label: Label = "trading"
         elif blocked:
             label = "unrelated"
-        elif clear or concepts >= 2:
+        elif clear or concepts >= 2 or hint:
             label = "trading"
+            evidence = evidence or [hint]
         elif any(key in self.general or key not in builtin for key in categories):
             label = "tool"
         else:

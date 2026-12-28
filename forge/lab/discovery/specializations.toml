@@ -492,6 +492,11 @@ role = "core"
 categories = ["technical-indicators"]
 
 [[specializations.sections]]
+name = "Chart patterns"
+role = "supporting"
+categories = ["chart-patterns"]
+
+[[specializations.sections]]
 name = "Bots"
 role = "supporting"
 categories = ["trading-bots"]
