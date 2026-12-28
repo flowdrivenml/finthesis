@@ -389,27 +389,32 @@
    "website": "https://www.cryptohftdata.com",
    "terms": "You can use it for your own research, but you cannot share or resell it.",
    "access": "free",
-   "tag": "Later",
+   "tag": "",
    "data": [
     {
      "type": "trades",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "order_book",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "funding",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "open_interest",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "liquidations",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     }
    ]
   },

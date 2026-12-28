@@ -1,4 +1,4 @@
-/** A notebook that saved what it showed of Alpaca's data: say so before it travels. */
+/** A notebook that saved what it showed of private data: say so before it travels. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post } from "../api";
 import "../GetData.css";
@@ -34,8 +34,8 @@ export function SavedOutputs({
   return (
     <div role="note" className="gd-note">
       <p>
-        This notebook has saved outputs with Alpaca data. Do not share or
-        publish them.
+        This notebook has saved outputs with {saved.data.source} data. Do not
+        share or publish them.
       </p>
       {saved.data.inside ? (
         <>

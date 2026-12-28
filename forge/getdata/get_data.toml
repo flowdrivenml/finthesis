@@ -96,6 +96,14 @@ spot = "Since 2019 or earlier"
 perpetual = "Since 2019 or earlier"
 note = "Whole months only, published after the month ends."
 
+[[market.source]]
+id = "cryptohftdata"
+page = true
+spot = "Since Jun 2025"
+perpetual = "Since Jun 2025"
+detail = "Recorded from nine exchanges"
+note = "A recording by CryptoHFTData, not the exchange's own file."
+
 [[market]]
 id = "option-trades"
 group = "Trades"
@@ -114,7 +122,13 @@ group = "Trades"
 name = "Liquidations"
 tag = ""
 about = "Positions the exchange closed because the trader ran out of money."
-own_files = true
+
+[[market.source]]
+id = "cryptohftdata"
+page = true
+perpetual = "Since Jun 2025"
+detail = "Recorded from nine exchanges"
+note = "A recording by CryptoHFTData, not the exchange's own file."
 
 [[market]]
 id = "quotes"
@@ -161,6 +175,14 @@ spot = "Since mid 2021 or earlier"
 perpetual = "Since mid 2021 or earlier"
 detail = "Every change, one file an hour"
 
+[[market.source]]
+id = "cryptohftdata"
+page = true
+spot = "Since Jun 2025"
+perpetual = "Since Jun 2025"
+detail = "Recorded from nine exchanges"
+note = "A recording by CryptoHFTData, not the exchange's own file."
+
 [[market]]
 id = "funding"
 group = "Futures and options"
@@ -182,6 +204,13 @@ note = "Whole months only."
 id = "bybit"
 adapter = "funding"
 
+[[market.source]]
+id = "cryptohftdata"
+page = true
+perpetual = "Since Jun 2025"
+detail = "Recorded from nine exchanges"
+note = "A recording by CryptoHFTData, not the exchange's own file."
+
 [[market]]
 id = "open-interest"
 group = "Futures and options"
@@ -198,6 +227,13 @@ note = "Futures files appear about two days late."
 [[market.source]]
 id = "bybit"
 adapter = "open_interest"
+
+[[market.source]]
+id = "cryptohftdata"
+page = true
+perpetual = "Since Jun 2025"
+detail = "Recorded from nine exchanges"
+note = "A recording by CryptoHFTData, not the exchange's own file."
 
 # Companies, economy and options, through OpenBB 5. Each call was run once.
 # FRED's two need the user's own free key and could not be run here.

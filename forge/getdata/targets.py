@@ -3,6 +3,7 @@ Instruments list or from the person; it is never guessed."""
 
 from __future__ import annotations
 
+import hashlib
 import re
 from typing import Literal
 
@@ -21,6 +22,12 @@ NAMES = {
     "gateio": "Gate.io",
     "alpaca": "Alpaca",
 }
+# Sources with their own page and their own list of markets, not the Instruments list.
+MORE_NAMES = {
+    "cryptohftdata": "CryptoHFTData",
+}
+ALL_NAMES = {**NAMES, **MORE_NAMES}
+type MoreId = Literal["cryptohftdata"]
 _SYMBOL = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$"
 _INVERSE_SECTIONS = ("coinm", "inverse", "COIN-FUTURES", "futures_btc")
 
@@ -101,6 +108,48 @@ class DataTarget(BaseModel):
             ("size_step", self.size_step),
             ("contract_size", self.contract_size),
         ):
+            if value is not None:
+                document[key] = value
+        return document
+
+
+class SourceTarget(BaseModel):
+    """One market as a source's own list names it."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    source: MoreId
+    # The exchange inside the source, when it has several.
+    venue: str = Field(default="", pattern=r"^[a-z0-9_]{0,40}$")
+    type: GetType
+    # Exactly as the source's list writes it. It only ever reaches an address encoded.
+    symbol: str = Field(pattern=r"^[^\x00-\x20\\]{1,60}$")
+    base: str | None = None
+    quote: str | None = None
+
+    @property
+    def family(self) -> None:
+        return None
+
+    def dataset(self, kind: str) -> str:
+        """``cryptohftdata/binance-futures/btcusdt/liquidations``."""
+        parts = [self.source]
+        if self.venue:
+            parts.append(self.venue.replace("_", "-"))
+        slug = re.sub(r"[^a-z0-9.-]+", "-", self.symbol.lower()).strip("-.")
+        slug = re.sub(r"\.{2,}", ".", slug)
+        # Two symbols must never share a folder: say which one when the slug lost something.
+        if self.symbol != slug.upper():
+            slug = f"{slug or 'market'}-{hashlib.sha256(self.symbol.encode()).hexdigest()[:6]}"
+        return "/".join([*parts, slug, kind])
+
+    def market(self) -> dict[str, object]:
+        document: dict[str, object] = {
+            "id": ":".join(p for p in (self.source, self.venue, self.symbol) if p),
+            "symbol": self.symbol,
+            "instrument": self.type,
+        }
+        for key, value in (("base", self.base), ("quote", self.quote)):
             if value is not None:
                 document[key] = value
         return document

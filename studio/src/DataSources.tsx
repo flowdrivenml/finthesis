@@ -13,6 +13,7 @@ import {
 } from "./sources";
 import "./DataSources.css";
 import Alpaca from "./Alpaca";
+import MoreSource from "./MoreSource";
 
 const SHOWN = 8;
 
@@ -153,7 +154,9 @@ export default function DataSources(workspace: Workspace) {
   if (id === "alpaca") return <Alpaca {...workspace} />;
   const type = location.pathname.split("/")[3];
   if (
-    sources.find((s) => s.id === id)?.data.some((d) => d.type === type && d.via)
+    sources
+      .find((s) => s.id === id)
+      ?.data.some((d) => d.type === type && d.via === "adapter")
   )
     return (
       <AdapterDownload
@@ -163,6 +166,10 @@ export default function DataSources(workspace: Workspace) {
       />
     );
   const source = sources.find((s) => s.id === id);
+  if (source?.data.some((d) => d.via === "get-data"))
+    return (
+      <MoreSource {...workspace} id={source.id} website={source.website} />
+    );
   if (source) return <SourcePage source={source} workspace={workspace} />;
   return (
     <div className="stack ds-page">

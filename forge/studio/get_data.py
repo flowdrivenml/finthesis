@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from forge.datastore.store import Store
 from forge.getdata import catalogue, notebook, openbb, use
 from forge.getdata.jobs import GetJob, GetKind, GetPart, Queue
-from forge.getdata.targets import NAMES, DataTarget, category
+from forge.getdata.targets import MORE_NAMES, NAMES, DataTarget, category
 from forge.instruments import alpaca, markets, places
 from forge.instruments.alpaca import Key
 from forge.instruments.browse import Saved, Snapshot
@@ -29,6 +29,7 @@ from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
 from forge.startup.context import ApplicationContext
+from forge.studio import more_sources
 
 _SOURCES = tuple(NAMES)
 _FOUND = 20
@@ -299,8 +300,11 @@ def _ignore_saved(paths: ProjectPaths, project: projects.Project) -> None:
                 file.write(("" if not text or text.endswith("\n") else "\n") + _SAVED + "\n")
 
 
-# What a notebook that reads Alpaca data names: its folder, or the dataset.
-_ALPACA_NAMED = "alpaca/stock/"
+# What a notebook that reads private data names: its folder, or the dataset.
+_PRIVATE = {"Alpaca": re.compile(r"alpaca/stock/")} | {
+    name: re.compile(rf"downloads(-testing)?/{source}/|\b{source}/[a-z0-9-]+/")
+    for source, name in MORE_NAMES.items()
+}
 
 
 class SavedOutputs(BaseModel):
@@ -310,6 +314,8 @@ class SavedOutputs(BaseModel):
     inside: bool
     # marimo's own saved copies, in the folder beside the notebooks.
     beside: bool
+    # Whose data it is.
+    source: str = "Alpaca"
 
 
 class NotebookName(BaseModel):
@@ -344,12 +350,14 @@ def _cells(text: str) -> tuple[dict[str, object], list[dict[str, object]]]:
 def saved_outputs(paths: ProjectPaths, project: projects.Project, file: str) -> SavedOutputs:
     text = _read_notebook(paths, project, file)
     nothing = SavedOutputs(inside=False, beside=False)
-    if _ALPACA_NAMED not in text:
+    named = [source for source, found in _PRIVATE.items() if found.search(text)]
+    if not named:
         return nothing
     name = file.removeprefix("notebooks/")
     beside = project.directory / "notebooks" / "__marimo__"
     stem = name.rsplit(".", 1)[0]
     return SavedOutputs(
+        source=" and ".join(named),
         inside=name.endswith(".ipynb") and any(c.get("outputs") for c in _cells(text)[1]),
         beside=name.endswith(".py")
         and any(
@@ -453,15 +461,18 @@ def make_notebook(
                 part.target, data.folder("raw", part.dataset), job.first, job.last, part.data
             )
             for part in job.parts
-            if part.state == "done"
+            # A source may have had nothing for these days, so there is no dataset.
+            if part.state == "done" and (data.folder("raw", part.dataset) / "dataset.json").is_file()
         ]
+        if not sources:
+            return ""
         if job.one_day and job.source != "alpaca":
             sources = [
                 notebook.Source(s.target, s.folder, latest, latest, s.data)
                 for s, latest in zip(sources, _latest(data, job), strict=True)
             ]
         content = notebook.content(job.editor, sources)
-        if job.source == "alpaca":
+        if job.source == "alpaca" or job.source in MORE_NAMES:
             _ignore_saved(paths, project)
         symbol = re.sub(r"[^a-z0-9]+", "-", job.parts[0].target.symbol.lower()).strip("-")
         base = f"{job.parts[0].data}-{job.source}-{symbol}"
@@ -589,6 +600,7 @@ class ProjectData:
 
 def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
     api = APIRouter(prefix="/get-data")
+    api.include_router(more_sources.router(context, downloads))
     saved = Saved(context.paths.data_root)
     listed = markets.Saved(context.paths.data_root)
 
