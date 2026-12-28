@@ -284,19 +284,18 @@ def _massive(
     variable: str,
 ) -> tuple[str, str, str, str, str, str]:
     said = _comment(massive.TERMS)
+    where = repr(str(folder))
     lines = [f"# {line}" for line in said]
     lines += [f"# {target.symbol}: {data}. Times are New York time."]
     if data == "trades":
-        lines.append("# One trading day at a time: a busy stock has millions of trades.")
-        call = "\n".join(
-            [
-                f"massive_rows({str(folder)!r}, {day_name}).with_columns(",
-                '    time=pl.from_epoch("sip_timestamp", time_unit="ns")',
-                '    .dt.replace_time_zone("UTC")',
-                '    .dt.convert_time_zone("America/New_York")',
-                ")",
-            ]
-        )
+        read = [
+            f"massive_rows({where}, {day_name}).with_columns(",
+            '    time=pl.from_epoch("sip_timestamp", time_unit="ns")',
+            '    .dt.replace_time_zone("UTC")',
+            '    .dt.convert_time_zone("America/New_York")',
+            ")",
+        ]
+        lines += ["# One trading day at a time: a busy stock has millions of trades."]
     else:
         adjusted = "adjusted for splits" if "-split" in data else "as traded"
         lines += [
@@ -304,28 +303,25 @@ def _massive(
             "# A time without a trade has no bar. A trading day starts at 9 PM the evening",
             "# before from 7 December 2026, so trading_day is the time three hours later.",
         ]
-        call = "\n".join(
-            [
-                "(",
-                f"    massive_rows({str(folder)!r})",
-                '    .unique("t", keep="last")',
-                '    .sort("t")',
-                "    .with_columns(",
-                '        time=pl.from_epoch("t", time_unit="ms")',
-                '        .dt.replace_time_zone("UTC")',
-                '        .dt.convert_time_zone("America/New_York")',
-                "    )",
-                '    .with_columns(trading_day=pl.col("time").dt.offset_by("3h").dt.date())',
-                f'    .filter(pl.col("trading_day").is_between({day_name}, '
-                f"date({last.year}, {last.month}, {last.day})))",
-                ")",
-            ]
-        )
-    lines += [
-        f"{day_name} = date({first.year}, {first.month}, {first.day})",
-        f"{variable} = {call}",
-        f"{variable}.head()",
-    ]
+        read = [
+            "(",
+            f"    massive_rows({where})",
+            '    .unique("t", keep="last")',
+            '    .sort("t")',
+            "    .with_columns(",
+            '        time=pl.from_epoch("t", time_unit="ms")',
+            '        .dt.replace_time_zone("UTC")',
+            '        .dt.convert_time_zone("America/New_York")',
+            "    )",
+            '    .with_columns(trading_day=pl.col("time").dt.offset_by("3h").dt.date())',
+            f'    .filter(pl.col("trading_day").is_between({day_name}, '
+            f"date({last.year}, {last.month}, {last.day})))",
+            ")",
+        ]
+    call = "\n".join(read)
+    lines += [f"{day_name} = date({first.year}, {first.month}, {first.day})"]
+    lines += [f"{variable} = {call}"]
+    lines.append(f"{variable}.head()")
     return _MASSIVE, "massive_rows", variable, day_name, "\n".join(lines), call
 
 

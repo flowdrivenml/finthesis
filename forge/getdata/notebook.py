@@ -488,21 +488,30 @@ def loader(source: Source, text: str) -> tuple[str, str, str]:
         number += 1
     cell = _call(source, number)
     notes = [line for line in cell.code.splitlines() if line.startswith("#")]
-    # Some sources ask that their rules go with every notebook, so those stay whole.
-    notes = notes if source.target.source in ("massive", "kalshi") else notes[:2]
+    # A source with rules says them whole, wherever its data is loaded.
+    if source.target.source not in ("massive", "kalshi"):
+        notes = notes[:2]
     function, first = f"read_{cell.variable}", source.first
+    # A Kalshi market is read whole: there is no day to choose.
+    by_day = source.target.source != "kalshi"
+    day = f"_date({first.year}, {first.month}, {first.day})" if by_day else ""
+    said = (
+        f"# Downloaded {source.first} to {source.last}. Change the day to load another."
+        if by_day
+        else f"# Downloaded {source.first} to {source.last}."
+    )
     code = "\n".join(
         [
             "from datetime import date as _date",
             "",
             "",
             *notes,
-            f"def {function}({cell.day}):",
+            f"def {function}({cell.day if by_day else ''}):",
             _indented(_HEAD + "\n\n" + cell.helper + f"\n\nreturn {cell.call}").rstrip("\n"),
             "",
             "",
-            f"# Downloaded {source.first} to {source.last}. Change the day to load another.",
-            f"{cell.variable} = {function}(_date({first.year}, {first.month}, {first.day}))",
+            said,
+            f"{cell.variable} = {function}({day})",
             cell.variable,
         ]
     )
