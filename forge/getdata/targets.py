@@ -54,10 +54,10 @@ class Target(BaseModel):
             symbol = symbol.removesuffix("_CM")
         return ArchiveScope(kind="instrument", identifier=symbol)
 
-    def request(self) -> ArchiveRequest:
+    def request(self, data_type: Literal["trades", "order_book_l2"] = "trades") -> ArchiveRequest:
         return ArchiveRequest(
             exchange=self.source,
-            data_type="trades",
+            data_type=data_type,
             scope=self.scope,
             instrument_type=self.type,
             market_category=self.category,

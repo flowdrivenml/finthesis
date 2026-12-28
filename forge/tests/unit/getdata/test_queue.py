@@ -119,6 +119,6 @@ def test_each_source_gets_its_own_symbol_from_the_list(tmp_path: Path) -> None:
 def test_every_offered_source_is_one_we_can_fetch() -> None:
     for kind in catalogue.load().kinds:
         for source in kind.sources:
-            assert source.name and any(
-                (source.spot, source.perpetual, source.future, source.option)
-            )
+            fetched = any((source.spot, source.perpetual, source.future, source.option))
+            # Fetched here, or a page of the adapters program; never both.
+            assert source.name and fetched != bool(source.adapter)

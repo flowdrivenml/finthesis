@@ -1,7 +1,52 @@
 # What Get data offers. Only what was fetched for real is listed.
+# "adapter" rows open that page, and show only when finthesis-adapters is installed.
 
-# The first day each source had BTC/USDT when this was checked.
+# The first day each source had BTC when this was checked.
 checked = "28 Dec 2026"
+
+[[market]]
+id = "bars"
+group = "Prices"
+name = "Bars"
+tag = "OHLCV"
+about = "Open, high, low, close and volume for each minute, hour or day."
+
+[[market.source]]
+id = "binance"
+spot = "Since Aug 2017"
+perpetual = "Since Dec 2019"
+future = "Since listing"
+note = "Futures files appear about two days late."
+intervals = ["1m", "5m", "15m", "1h", "4h", "1d"]
+
+[[market.source]]
+id = "okx"
+spot = "Since Jan 2020"
+perpetual = "Since late 2021"
+note = "Its days start at 16:00 UTC, so one day needs two files."
+intervals = ["1m"]
+
+[[market.source]]
+id = "bybit"
+adapter = "bars"
+
+[[market]]
+id = "mark-index"
+group = "Prices"
+name = "Mark and index prices"
+tag = ""
+about = "The fair price an exchange uses to work out profit and to close positions."
+
+[[market.source]]
+id = "binance"
+perpetual = "Since Dec 2019"
+future = "Since listing"
+note = "Futures files appear about two days late."
+intervals = ["1m", "5m", "15m", "1h", "4h", "1d"]
+
+[[market.source]]
+id = "bybit"
+adapter = "mark_index"
 
 [[market]]
 id = "trades"
@@ -9,22 +54,26 @@ group = "Trades"
 name = "Every trade"
 tag = "Ticks"
 about = "Each buy and sell, with its price, size and exact time."
+try_day = true
 
 [[market.source]]
 id = "binance"
 spot = "Since Aug 2017"
 perpetual = "Since Sep 2019"
+future = "Since listing"
 note = "Futures files appear about two days late."
 
 [[market.source]]
 id = "bybit"
 spot = "Since Nov 2022"
 perpetual = "Since Mar 2020"
+future = "Since listing"
 
 [[market.source]]
 id = "okx"
 spot = "Since late 2021"
 perpetual = "Since late 2021"
+future = "Since listing"
 note = "Its days start at 16:00 UTC, so one day needs two files."
 
 [[market.source]]
@@ -45,7 +94,99 @@ group = "Trades"
 name = "Option trades"
 tag = ""
 about = "Every trade in options."
+try_day = true
 
 [[market.source]]
 id = "okx"
 option = "Since late 2021 or earlier"
+
+[[market]]
+id = "liquidations"
+group = "Trades"
+name = "Liquidations"
+tag = ""
+about = "Positions the exchange closed because the trader ran out of money."
+own_files = true
+
+[[market]]
+id = "quotes"
+group = "Order book"
+name = "Best price"
+tag = "L1"
+about = "The best buy and sell price at every moment."
+
+[[market.source]]
+id = "binance"
+perpetual = "May 2023 to Mar 2024 only"
+note = "Binance stopped publishing these files. Coin-margined ones run to Oct 2024."
+
+[[market]]
+id = "order-book"
+group = "Order book"
+name = "Price levels"
+tag = "L2"
+about = "How much people want to buy and sell at each price, and every change."
+try_day = true
+
+[[market.source]]
+id = "bybit"
+spot = "Since mid 2025 or earlier"
+perpetual = "Since early 2023 or earlier"
+detail = "200 levels now, 500 in older files"
+
+[[market.source]]
+id = "okx"
+spot = "Since late 2025"
+perpetual = "Since late 2025"
+detail = "5000 levels"
+
+[[market.source]]
+id = "bitget"
+spot = "Since late 2025 or earlier"
+perpetual = "Since late 2025 or earlier"
+detail = "Snapshots, as spreadsheets"
+note = "Its days start at 16:00 UTC, so one day needs two files."
+
+[[market.source]]
+id = "gateio"
+spot = "Since mid 2021 or earlier"
+perpetual = "Since mid 2021 or earlier"
+detail = "Every change, one file an hour"
+
+[[market]]
+id = "funding"
+group = "Futures and options"
+name = "Funding rates"
+tag = ""
+about = "What long and short traders pay each other to hold a perpetual."
+
+[[market.source]]
+id = "binance"
+perpetual = "Since Jan 2020"
+note = "Whole months only."
+
+[[market.source]]
+id = "okx"
+perpetual = "Since early 2022 or earlier"
+note = "Whole months only."
+
+[[market.source]]
+id = "bybit"
+adapter = "funding"
+
+[[market]]
+id = "open-interest"
+group = "Futures and options"
+name = "Open interest"
+tag = "OI"
+about = "How many contracts are open in total."
+
+[[market.source]]
+id = "binance"
+perpetual = "Since Sep 2020"
+detail = "Every 5 minutes, with long and short ratios"
+note = "Futures files appear about two days late."
+
+[[market.source]]
+id = "bybit"
+adapter = "open_interest"

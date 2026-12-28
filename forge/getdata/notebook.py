@@ -8,6 +8,7 @@ source's documentation, never to the file.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -20,34 +21,52 @@ from .targets import NAMES, Target
 # https://github.com/binance/binance-public-data
 _BINANCE_FUTURES = ["trade_id", "price", "qty", "quote_qty", "time", "is_buyer_maker"]
 _BINANCE_SPOT = [*_BINANCE_FUTURES, "is_best_match"]
+_BINANCE_BARS = [
+    *["open_time", "open", "high", "low", "close", "volume", "close_time", "quote_volume"],
+    *["count", "taker_buy_volume", "taker_buy_quote_volume", "ignore"],
+]
 # https://www.gate.com/announcements/article/21688
 _GATE_SPOT = ["timestamp", "dealid", "price", "amount", "side"]
 _GATE_FUTURES = ["timestamp", "dealid", "price", "size"]
+_GATE_SPOT_BOOK = ["timestamp", "side", "action", "price", "amount", "begin_id", "merged"]
+_GATE_FUTURES_BOOK = ["timestamp", "action", "price", "size", "begin_id", "merged"]
 
-_HELPERS = '''# Trades exactly as each source gave them. Column names are the source's own.
-import gzip
-import io
+_HEAD = """# Data exactly as each source gave it. Column names are the source's own.
 import json
-import zipfile
-from datetime import UTC, date, datetime
+import re
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import polars as pl
 
 
-def one_day(folder, day, time, columns=None, instrument=None):
-    """The rows of one UTC day from the original files of a dataset."""
+def files_of(folder, day):
+    \"\"\"The original files of a dataset that hold one UTC day, oldest first.\"\"\"
     folder = Path(folder)
     dataset = json.loads((folder / "dataset.json").read_text())
     latest = max(dataset["versions"], key=lambda version: version["version"])
-    start = int(datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp())
-    end = start + 86_400
+    start = int(datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp()) * 10**9
+    end = start + 86_400 * 10**9
+    found = [
+        file
+        for file in latest["files"]
+        if file.get("start_time") is None or (file["start_time"] < end and file["end_time"] >= start)
+    ]
+    if not found:
+        raise ValueError(f"There is no file for {day} in {folder}.")
+    found.sort(key=lambda file: (file.get("start_time") or 0, file["path"]))
+    return [folder / file["path"] for file in found]"""
+
+_TABLES = '''import gzip
+import io
+import zipfile
+
+
+def one_day(folder, day, time, columns=None, instrument=None):
+    """The rows of one UTC day."""
+    start = datetime(day.year, day.month, day.day, tzinfo=UTC)
     frames = []
-    for file in latest["files"]:
-        first, last = file.get("start_time"), file.get("end_time")
-        if first is not None and (first >= end * 10**9 or last < start * 10**9):
-            continue
-        path = folder / file["path"]
+    for path in files_of(folder, day):
         if path.suffix == ".zip":
             with zipfile.ZipFile(path) as archive:
                 raw = archive.read(archive.namelist()[0])
@@ -61,16 +80,115 @@ def one_day(folder, day, time, columns=None, instrument=None):
             infer_schema_length=None,
         )
         if frame.height:
-            # Sources count in seconds, milliseconds or microseconds.
-            now = frame[time].max()
-            unit = 1 if now < 1e11 else 1e3 if now < 1e14 else 1e6
-            frame = frame.filter((pl.col(time) >= start * unit) & (pl.col(time) < end * unit))
+            if frame[time].dtype == pl.String:
+                moments = pl.col(time).str.to_datetime(time_zone="UTC")
+                frame = frame.filter(moments.is_between(start, start + timedelta(days=1), "left"))
+            else:
+                # Sources count in seconds, milliseconds or microseconds.
+                now = frame[time].max()
+                unit = 1 if now < 1e11 else 1e3 if now < 1e14 else 1e6
+                first = start.timestamp() * unit
+                frame = frame.filter(
+                    (pl.col(time) >= first) & (pl.col(time) < first + 86_400 * unit)
+                )
         if instrument:
             frame = frame.filter(pl.col("instrument_name") == instrument)
         frames.append(frame)
-    if not frames:
-        raise ValueError(f"There is no file for {day} in {folder}.")
     return pl.concat(frames, how="diagonal_relaxed")'''
+
+_JSON_BOOK = '''import io
+import tarfile
+import zipfile
+
+
+def messages(folder, day):
+    """Every order book message of one day, as the source wrote it, one at a time."""
+    start = int(datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp()) * 1000
+    for path in files_of(folder, day):
+        if path.name.endswith(".tar.gz"):
+            with tarfile.open(path, "r|gz") as archive:
+                for member in archive:
+                    for line in archive.extractfile(member):
+                        message = json.loads(line)
+                        if start <= int(message["ts"]) < start + 86_400_000:
+                            yield message
+        else:
+            with zipfile.ZipFile(path) as archive, archive.open(archive.namelist()[0]) as lines:
+                for line in io.TextIOWrapper(lines, "utf-8"):
+                    message = json.loads(line)
+                    if start <= int(message["ts"]) < start + 86_400_000:
+                        yield message
+
+
+def first_book(folder, day):
+    """The first whole book of the day. Later messages only change it."""
+    for message in messages(folder, day):
+        if "snapshot" in (message.get("type"), message.get("action")):
+            book = message.get("data", message)
+            return pl.DataFrame(
+                [
+                    {"side": side, "price": float(level[0]), "size": float(level[1])}
+                    for side, key in (("ask", "a"), ("bid", "b"))
+                    for level in book.get(key, book.get(side_name(key), []))
+                ]
+            )
+    raise ValueError("No whole book was found on this day.")
+
+
+def side_name(key):
+    return {"a": "asks", "b": "bids"}[key]'''
+
+_SHEET_BOOK = '''import io
+import zipfile
+from xml.etree import ElementTree
+
+
+def rows(folder, day):
+    """Bitget's order books are spreadsheets: one book a row, read one at a time."""
+    start = int(datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp())
+    space = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    for path in files_of(folder, day):
+        with zipfile.ZipFile(path) as archive:
+            inside = io.BytesIO(archive.read(archive.namelist()[0]))
+        with zipfile.ZipFile(inside) as book, book.open("xl/worksheets/sheet1.xml") as sheet:
+            names = None
+            for _, row in ElementTree.iterparse(sheet):
+                if row.tag != space + "row":
+                    continue
+                values = ["".join(cell.itertext()) for cell in row.findall(space + "c")]
+                row.clear()
+                if names is None:
+                    names = values
+                    continue
+                found = dict(zip(names, values))
+                if start <= float(found["timestamp"]) < start + 86_400:
+                    yield found
+
+
+def first_sheet_book(folder, day):
+    """The first book of the day."""
+    for row in rows(folder, day):
+        return pl.DataFrame(
+            [
+                {"side": side, "price": float(price), "size": float(size)}
+                for side, key in (("ask", "asks"), ("bid", "bids"))
+                for price, size in json.loads(row[key])
+            ]
+        )
+    raise ValueError("No book was found on this day.")'''
+
+_HOUR_BOOK = '''import gzip
+
+
+def first_hour_book(folder, day, names):
+    """The whole book at the start of the day: the rows marked set in its first hour file."""
+    frame = pl.read_csv(
+        gzip.decompress(files_of(folder, day)[0].read_bytes()),
+        has_header=False,
+        new_columns=names,
+        infer_schema_length=None,
+    )
+    return frame.filter(pl.col("action") == "set")'''
 
 
 @dataclass(frozen=True)
@@ -81,54 +199,99 @@ class Source:
     folder: Path
     first: date
     last: date
+    data: str = "trades"
 
 
-def _cell(source: Source, number: int) -> tuple[str, str]:
-    target = source.target
-    variable = f"trades_{number}"
-    time = {"binance": "time", "okx": "created_time"}.get(target.source, "timestamp")
-    columns: list[str] | None = None
-    if target.source == "binance":
-        columns = _BINANCE_SPOT if target.category == "spot" else _BINANCE_FUTURES
-    elif target.source == "gateio":
-        columns = _GATE_SPOT if target.category == "spot" else _GATE_FUTURES
-    arguments = [repr(str(source.folder)), f"day_{number}", repr(time)]
-    if columns:
-        arguments.append(f"columns={json.dumps(columns)}")
-    notes = [f"# {NAMES[target.source]} {target.symbol}, {target.type}."]
+@dataclass(frozen=True)
+class _Cell:
+    helper: str
+    function: str
+    variable: str
+    day: str
+    code: str
+
+
+def _call(source: Source, number: int) -> _Cell:
+    target, data = source.target, source.data
+    family = data.partition("-")[0]
+    variable = f"{re.sub(r'[^a-z0-9]', '_', data)}_{number}"
+    day_name = f"day_{number}"
+    where = [repr(str(source.folder)), day_name]
+    notes = [f"# {NAMES[target.source]} {target.symbol}, {target.type}: {data}."]
+    helper, function = _TABLES, "one_day"
+    if data == "order-book" and target.source in ("bybit", "okx"):
+        helper, function = _JSON_BOOK, "first_book"
+        notes.append("# messages(folder, day) gives every change, one at a time.")
+    elif data == "order-book" and target.source == "bitget":
+        helper, function = _SHEET_BOOK, "first_sheet_book"
+        notes.append("# rows(folder, day) gives every book, one at a time.")
+    elif data == "order-book" and target.source == "gateio":
+        helper, function = _HOUR_BOOK, "first_hour_book"
+        spot = target.category == "spot"
+        where.append(json.dumps(_GATE_SPOT_BOOK if spot else _GATE_FUTURES_BOOK))
+        notes.append("# One file an hour. action set is the whole book; take and make change it.")
+        if spot:
+            notes.append("# side: 1 is an ask, 2 a bid.")
+    else:
+        time, columns = _table(target, data, notes)
+        where.append(repr(time))
+        if columns:
+            where.append(f"columns={json.dumps(columns)}")
     if target.family:
         notes.append(f"# {target.family}")
-        if target.source == "okx":
-            arguments.append(f"instrument={target.symbol!r}")
-    if target.source == "gateio":
-        notes.append("# Gate.io gives whole months. side: 1 is a sell, 2 a buy.")
-        if target.category != "spot":
-            notes[-1] = "# Gate.io gives whole months. It does not say what a negative size means."
+        if target.source == "okx" and target.symbol.count("-") > 1 and function == "one_day":
+            where.append(f"instrument={target.symbol!r}")
     day = source.first
-    code = "\n".join(
-        [
-            *notes,
-            f"# Downloaded {source.first} to {source.last}. Change the day to load another.",
-            f"day_{number} = date({day.year}, {day.month}, {day.day})",
-            f"{variable} = one_day({', '.join(arguments)})",
-            f"{variable}.head()",
-        ]
-    )
-    return code, f"day_{number}, {variable}"
+    call = f"{function}({', '.join(where)})"
+    lines = [
+        *notes,
+        f"# Downloaded {source.first} to {source.last}. Change the day to load another.",
+        f"{day_name} = date({day.year}, {day.month}, {day.day})",
+        f"{variable} = {call}",
+    ]
+    if function == "one_day" and family != "funding":
+        week = call.replace(day_name, f"{day_name} + timedelta(days=n)")
+        lines.append("# Several days, if they fit in memory:")
+        lines.append(f"# {variable} = pl.concat([{week} for n in range(7)])")
+    lines.append(variable if family == "order" else f"{variable}.head()")
+    return _Cell(helper, function, variable, day_name, "\n".join(lines))
+
+
+def _table(target: Target, data: str, notes: list[str]) -> tuple[str, list[str] | None]:
+    """The time column of a table, and the names to add when it has no heading row."""
+    family = data.partition("-")[0]
+    spot = target.category == "spot"
+    if target.source == "binance":
+        if family in ("bars", "mark", "index"):
+            return "open_time", _BINANCE_BARS
+        if family == "funding":
+            return "calc_time", None
+        if family == "open":
+            return "create_time", None
+        if family == "quotes":
+            return "transaction_time", None
+        return "time", _BINANCE_SPOT if spot else _BINANCE_FUTURES
+    if target.source == "okx":
+        if family == "funding":
+            return "funding_time", None
+        return ("open_time" if family == "bars" else "created_time"), None
+    if target.source == "gateio":
+        notes.append("# Gate.io gives whole months.")
+        if spot:
+            notes.append("# side: 1 is a sell, 2 a buy.")
+            return "timestamp", _GATE_SPOT
+        notes.append("# Gate.io does not say here what a negative size means.")
+        return "timestamp", _GATE_FUTURES
+    return "timestamp", None
 
 
 def content(editor: editors.Editor, sources: Sequence[Source]) -> str:
-    cells = [_cell(source, number) for number, source in enumerate(sources, 1)]
+    cells = [_call(source, number) for number, source in enumerate(sources, 1)]
+    # Each way of reading is written once, in a cell of its own.
+    helpers = dict.fromkeys(cell.helper for cell in cells)
     if editor == "marimo":
-        shared = "Path, UTC, date, datetime, gzip, io, json, one_day, pl, zipfile"
-        parts = ["import marimo\n\napp = marimo.App()\n"]
-        body = "".join(f"    {line}\n" if line else "\n" for line in _HELPERS.splitlines())
-        parts.append(f"\n@app.cell\ndef _():\n{body}    return ({shared})\n")
-        for code, names in cells:
-            *lines, shown = code.splitlines()
-            body = "".join(f"    {line}\n" for line in [*lines, shown])
-            parts.append(f"\n@app.cell\ndef _(date, one_day):\n{body}    return ({names})\n")
-        return "\n".join(parts) + '\n\nif __name__ == "__main__":\n    app.run()\n'
+        return _marimo(list(helpers), cells)
+    texts = [_HEAD, *helpers, *(cell.code for cell in cells)]
     notebook: dict[str, object] = {
         "nbformat": 4,
         "nbformat_minor": 5,
@@ -138,11 +301,47 @@ def content(editor: editors.Editor, sources: Sequence[Source]) -> str:
                 "id": f"cell-{index}",
                 "cell_type": "code",
                 "metadata": {},
-                "source": code,
+                "source": text,
                 "execution_count": None,
                 "outputs": [],
             }
-            for index, code in enumerate([_HELPERS, *(code for code, _ in cells)])
+            for index, text in enumerate(texts)
         ],
     }
     return json.dumps(notebook, indent=2) + "\n"
+
+
+def _indented(text: str) -> str:
+    return "".join(f"    {line}\n" if line else "\n" for line in text.splitlines())
+
+
+# What the helper cells give the others.
+_GIVEN = {
+    _TABLES: ["one_day"],
+    _JSON_BOOK: ["first_book", "messages"],
+    _SHEET_BOOK: ["first_sheet_book", "rows"],
+    _HOUR_BOOK: ["first_hour_book"],
+}
+
+
+def _marimo(helpers: list[str], cells: list[_Cell]) -> str:
+    """Marimo allows a name in one cell only, so what a helper imports stays private."""
+    parts = ["import marimo\n\napp = marimo.App()\n"]
+    shared = ["UTC", "Path", "date", "datetime", "files_of", "json", "pl", "timedelta"]
+    parts.append(f"\n@app.cell\ndef _():\n{_indented(_HEAD)}    return ({', '.join(shared)})\n")
+    for helper in helpers:
+        text = re.sub(r"\b(gzip|io|zipfile|tarfile|ElementTree|side_name)\b", r"_\1", helper)
+        text = re.sub(r"^import _(\w+)$", r"import \1 as _\1", text, flags=re.M)
+        text = text.replace(
+            "from xml.etree import _ElementTree",
+            "from xml.etree import ElementTree as _ElementTree",
+        )
+        given = ", ".join(_GIVEN[helper])
+        wanted = "UTC, datetime, files_of, json, pl, timedelta"
+        parts.append(f"\n@app.cell\ndef _({wanted}):\n{_indented(text)}    return ({given},)\n")
+    for cell in cells:
+        parts.append(
+            f"\n@app.cell\ndef _(date, {cell.function}, pl, timedelta):\n{_indented(cell.code)}"
+            f"    return ({cell.day}, {cell.variable})\n"
+        )
+    return "\n".join(parts) + '\n\nif __name__ == "__main__":\n    app.run()\n'

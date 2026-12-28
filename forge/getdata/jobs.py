@@ -27,7 +27,16 @@ from . import engine
 from .targets import NAMES, Target
 
 type GetState = Literal["queued", "running", "done", "failed", "stopped", "confirm"]
-type GetKind = Literal["trades", "option-trades"]
+type GetKind = Literal[
+    "bars",
+    "mark-index",
+    "trades",
+    "option-trades",
+    "quotes",
+    "order-book",
+    "funding",
+    "open-interest",
+]
 _KEPT = 30
 
 
@@ -36,6 +45,8 @@ class GetPart(BaseModel):
 
     target: Target
     kind: GetKind
+    # The set of files, such as ``bars-1h``; the kind itself when left empty.
+    data: str = ""
     state: GetState = "queued"
     message: str = ""
     dataset: str = ""
@@ -232,7 +243,7 @@ class Queue:
                 asyncio.run(
                     engine.run(
                         part.target,
-                        part.kind,
+                        part.data or part.kind,
                         job.first,
                         job.last,
                         self.store(),

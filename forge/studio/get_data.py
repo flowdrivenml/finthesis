@@ -45,6 +45,7 @@ class GetRequest(BaseModel):
     then: Literal["notebook", "download"] = "download"
     project: str | None = None
     editor: Literal["marimo", "jupyter"] = "marimo"
+    interval: Literal["1m", "5m", "15m", "1h", "4h", "1d"] = "1m"
 
 
 class GetQueue(BaseModel):
@@ -149,6 +150,14 @@ def instruments(snapshot: Snapshot, search: str, chosen: list[str]) -> list[GetI
     return [found[key] for key in keys if key in found]
 
 
+def _sets(kind: GetKind, interval: str) -> list[str]:
+    if kind == "bars":
+        return [f"bars-{interval}"]
+    if kind == "mark-index":
+        return [f"mark-{interval}", f"index-{interval}"]
+    return [kind]
+
+
 def _options(chosen: Target) -> Target:
     """OKX gives option trades for a whole coin, priced in USD."""
     return Target(
@@ -171,18 +180,20 @@ def make_notebook(
         project = projects.resolve(paths, job.project)
         data = store()
         sources = [
-            notebook.Source(part.target, data.folder("raw", part.dataset), job.first, job.last)
+            notebook.Source(
+                part.target, data.folder("raw", part.dataset), job.first, job.last, part.data
+            )
             for part in job.parts
             if part.state == "done"
         ]
         if job.one_day:
             sources = [
-                notebook.Source(s.target, s.folder, latest, latest)
+                notebook.Source(s.target, s.folder, latest, latest, s.data)
                 for s, latest in zip(sources, _latest(data, job), strict=True)
             ]
         content = notebook.content(job.editor, sources)
         symbol = re.sub(r"[^a-z0-9]+", "-", job.parts[0].target.symbol.lower()).strip("-")
-        base = f"{job.parts[0].kind}-{job.source}-{symbol}"
+        base = f"{job.parts[0].data}-{job.source}-{symbol}"
         suffix = ".py" if job.editor == "marimo" else ".ipynb"
         with WorkspaceOwnership(paths), ExitStack() as stack:
             folder = projects.checked_directory(stack, project)
@@ -269,21 +280,26 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
             raise refuse(FinThesisError("The last day is before the first."))
         if body.then == "notebook" and not body.project:
             raise refuse(FinThesisError("Choose a project for the notebook."))
-        offered = {
-            (kind.id, source.id, type)
+        sources = {
+            kind.id: source
             for kind in catalogue.load().kinds
             for source in kind.sources
-            for type in ("spot", "perpetual", "future", "option")
-            if getattr(source, type) or (type == "future" and source.perpetual)
+            if source.id == body.source
         }
         parts: list[GetPart] = []
         for kind in body.kinds:
+            source = sources.get(kind)
+            if source is None or (source.intervals and body.interval not in source.intervals):
+                continue
             for target in body.targets:
                 if kind == "option-trades" and target.base:
                     target = _options(target)
-                part = GetPart(target=target, kind=kind)
-                if (kind, body.source, target.type) in offered and part not in parts:
-                    parts.append(part)
+                if getattr(source, target.type) is None:
+                    continue
+                for data in _sets(kind, body.interval):
+                    part = GetPart(target=target, kind=kind, data=data)
+                    if part not in parts:
+                        parts.append(part)
         if not parts:
             raise refuse(FinThesisError(f"{NAMES[body.source]} does not have this."))
         job = GetJob(

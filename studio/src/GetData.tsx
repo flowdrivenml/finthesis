@@ -102,6 +102,12 @@ function Page({ navigate, projects, project }: Workspace) {
     queryFn: ({ signal }) => api<Catalogue>("/get-data", signal),
     staleTime: Infinity,
   });
+  const adapters = useQuery({
+    queryKey: ["adapters-program"],
+    queryFn: ({ signal }) =>
+      api<{ ready: boolean }>("/adapters/program", signal),
+  });
+  const interval = params.get("every") ?? "1m";
   const found = useQuery({
     queryKey: ["get-data-instruments", search, chosen.join(",")],
     queryFn: ({ signal }) =>
@@ -186,6 +192,7 @@ function Page({ navigate, projects, project }: Workspace) {
       ],
       first: from,
       last: to,
+      interval,
       one_day: oneDay,
       then: then.then,
       project: then.then === "notebook" ? inProject : null,
@@ -390,6 +397,22 @@ function Page({ navigate, projects, project }: Workspace) {
                 <small className="muted">Whole days, UTC</small>
               </div>
             </div>
+            {["bars", "mark-index"].includes(kind.id) && (
+              <div className="gd-field">
+                <span id="gd-every">Every</span>
+                <div className="row">
+                  <select
+                    aria-labelledby="gd-every"
+                    value={interval}
+                    onChange={(e) => set({ every: e.target.value })}
+                  >
+                    {["1m", "5m", "15m", "1h", "4h", "1d"].map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
             {!!extra.length && (
               <div className="gd-field">
                 <span>Also get</span>
@@ -470,10 +493,11 @@ function Page({ navigate, projects, project }: Workspace) {
           </section>
 
           <section className="panel" aria-label="Sources">
-            {nobody && (
+            {nobody && !kind.own_files && (
               <p className="muted">Choose an instrument to get its data.</p>
             )}
             {!nobody &&
+              !kind.own_files &&
               kind.sources.every((s) => !at(s.id, kind).targets.length) && (
                 <p>
                   No source here has {kind.name.toLowerCase()} for{" "}
@@ -483,6 +507,42 @@ function Page({ navigate, projects, project }: Workspace) {
               )}
             <ul className="gd-sources">
               {kind.sources.map((source) => {
+                if (source.adapter)
+                  return adapters.data?.ready ? (
+                    <li key={source.id} aria-label={source.name}>
+                      <div>
+                        <strong>{source.name}</strong>
+                        <span className="muted">
+                          Through finthesis-adapters
+                        </span>
+                        <span className="gd-price">Free</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          navigate(
+                            `/data-sources/${source.id}/${source.adapter}`,
+                          )
+                        }
+                      >
+                        Open
+                      </button>
+                    </li>
+                  ) : null;
+                if (
+                  source.intervals?.length &&
+                  !source.intervals.includes(interval)
+                )
+                  return (
+                    <li key={source.id} aria-label={source.name}>
+                      <div>
+                        <strong>{source.name}</strong>
+                        <span className="muted">
+                          Only {source.intervals.join(", ")} bars.
+                        </span>
+                      </div>
+                    </li>
+                  );
                 const { targets, missing } = at(source.id, kind);
                 const types = [
                   ...new Set(targets.map((t) => t.type as Type)),
@@ -501,7 +561,10 @@ function Page({ navigate, projects, project }: Workspace) {
                   <li key={source.id} aria-label={source.name}>
                     <div>
                       <strong>{source.name}</strong>
-                      <span className="muted">{since}</span>
+                      <span className="muted">
+                        {since}
+                        {source.detail && `, ${source.detail}`}
+                      </span>
                       <span className="gd-price">Free</span>
                       {source.note && <small>{source.note}</small>}
                       {families && (
@@ -531,13 +594,15 @@ function Page({ navigate, projects, project }: Workspace) {
                       )}
                     </div>
                     <div className="row">
-                      <button
-                        type="button"
-                        disabled={!targets.length}
-                        onClick={() => get(source.id, targets, true)}
-                      >
-                        Try one day
-                      </button>
+                      {kind.try_day && (
+                        <button
+                          type="button"
+                          disabled={!targets.length}
+                          onClick={() => get(source.id, targets, true)}
+                        >
+                          Try one day
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="primary"
@@ -555,6 +620,21 @@ function Page({ navigate, projects, project }: Workspace) {
                 );
               })}
             </ul>
+            {kind.own_files && (
+              <p>
+                No exchange here publishes these files.{" "}
+                <a
+                  href="/add-data"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate("/add-data");
+                  }}
+                >
+                  Add your own files
+                </a>
+                .
+              </p>
+            )}
             <p className="muted">
               <small>Dates checked {offered.data?.checked}.</small>
             </p>

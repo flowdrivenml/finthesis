@@ -29,6 +29,7 @@ from forge.shared.errors import FinThesisError
 from forge.shared.http.client import HttpClient
 from forge.shared.http.configured import open_configured_http_client
 
+from .files import find
 from .targets import NAMES, Target
 
 FOLDER = "downloads"
@@ -171,7 +172,7 @@ async def run(
         source = ExchangeSource(target.source, http)
         found: list[DiscoveredArchive] = []
         progress.message = "Looking for files"
-        async for item in source.discover(target.request(), interval):
+        async for item in find(source, target, kind, interval):
             check()
             found.append(item)
         spans = [_span(item) for item in found]
@@ -222,7 +223,9 @@ async def run(
             progress.message = " ".join(["You already have this.", *notes])
             return
         if not confirmed:
-            await _size_check(http, needed, data_root)
+            # An order book without a stated size can be very large.
+            long = kind == "order-book" and len(wanted) > 7
+            await _size_check(http, needed, data_root, ask_when_unknown=long)
 
         into = data_root / folder / name
         into.mkdir(parents=True, exist_ok=True)
@@ -264,7 +267,13 @@ def why(error: Exception) -> str:
     return str(error)
 
 
-async def _size_check(http: HttpClient, needed: list[DiscoveredArchive], data_root: Path) -> None:
+async def _size_check(
+    http: HttpClient,
+    needed: list[DiscoveredArchive],
+    data_root: Path,
+    *,
+    ask_when_unknown: bool,
+) -> None:
     """Judge the size from a few files; a source may not say."""
     sizes: list[int] = []
     for item in needed[:: max(1, len(needed) // 5)][:5]:
@@ -275,12 +284,12 @@ async def _size_check(http: HttpClient, needed: list[DiscoveredArchive], data_ro
         length = response.headers.get("content-length", "")
         if length.isdigit():
             sizes.append(int(length))
-    if not sizes:
+    if not sizes and not ask_when_unknown:
         return
-    size = sum(sizes) // len(sizes) * len(needed)
+    size = sum(sizes) // len(sizes) * len(needed) if sizes else 0
     data_root.mkdir(parents=True, exist_ok=True)  # noqa: ASYNC240 - a thread of its own
     free = shutil.disk_usage(data_root).free
-    if size > BIG or free - size < KEEP_FREE:
+    if not sizes or size > BIG or free - size < KEEP_FREE:
         raise TooBig(size, free)
 
 

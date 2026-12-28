@@ -6353,7 +6353,20 @@ export interface components {
             tag: string;
             /** About */
             about: string;
-            /** Sources */
+            /**
+             * Try Day
+             * @default false
+             */
+            try_day: boolean;
+            /**
+             * Own Files
+             * @default false
+             */
+            own_files: boolean;
+            /**
+             * Sources
+             * @default []
+             */
             sources: components["schemas"]["KindSource"][];
         };
         /** DatabaseHealth */
@@ -7250,7 +7263,7 @@ export interface components {
             notebook: string;
         };
         /** @enum {string} */
-        GetKind: "trades" | "option-trades";
+        GetKind: "bars" | "mark-index" | "trades" | "option-trades" | "quotes" | "order-book" | "funding" | "open-interest";
         /**
          * GetPart
          * @description One instrument's one kind of data.
@@ -7258,6 +7271,11 @@ export interface components {
         GetPart: {
             target: components["schemas"]["Target-Output"];
             kind: components["schemas"]["GetKind"];
+            /**
+             * Data
+             * @default
+             */
+            data: string;
             /** @default queued */
             state: components["schemas"]["GetState"];
             /**
@@ -7318,6 +7336,12 @@ export interface components {
              * @enum {string}
              */
             editor: "marimo" | "jupyter";
+            /**
+             * Interval
+             * @default 1m
+             * @enum {string}
+             */
+            interval: "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
         };
         /** @enum {string} */
         GetState: "queued" | "running" | "done" | "failed" | "stopped" | "confirm";
@@ -8386,10 +8410,25 @@ export interface components {
             /** Option */
             option?: string | null;
             /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
              * Note
              * @default
              */
             note: string;
+            /**
+             * Intervals
+             * @default []
+             */
+            intervals: string[];
+            /**
+             * Adapter
+             * @default
+             */
+            adapter: string;
         };
         /** Known */
         Known: {

@@ -19,7 +19,13 @@ class KindSource(BaseModel):
     perpetual: str | None = None
     future: str | None = None
     option: str | None = None
+    # Levels, or what else sets this source's files apart.
+    detail: str = ""
     note: str = ""
+    # For bars and prices: the sizes the source has files for.
+    intervals: list[str] = []
+    # Only through finthesis-adapters: the page of the source that offers it.
+    adapter: str = ""
 
 
 class DataKind(BaseModel):
@@ -28,7 +34,11 @@ class DataKind(BaseModel):
     name: str
     tag: str
     about: str
-    sources: list[KindSource] = Field(validation_alias="source")
+    # One day is offered as a try.
+    try_day: bool = False
+    # No source publishes it; people add their own files.
+    own_files: bool = False
+    sources: list[KindSource] = Field(default=[], validation_alias="source")
 
 
 class GetCatalogue(BaseModel):

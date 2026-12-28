@@ -200,6 +200,16 @@ class ExchangeSource:
             + request.scope.identifier
             + "/"
         )
+        async for item in self.bucket(request, prefix, lambda name: (daily(name), None)):
+            yield item
+
+    async def bucket(
+        self,
+        request: ArchiveRequest,
+        prefix: str,
+        covers: Callable[[str], tuple[datetime, datetime | None]],
+    ) -> AsyncIterator[DiscoveredArchive]:
+        """Every ZIP under one folder of Binance's public bucket."""
         marker: str | None = None
         namespace = "{http://s3.amazonaws.com/doc/2006-03-01/}"
         while True:
@@ -225,11 +235,13 @@ class ExchangeSource:
                     raise DiscoveryError("S3 returned an object outside the requested prefix.")
                 if key.endswith(".zip"):
                     filename = key.rsplit("/", 1)[-1]
+                    start, end = covers(filename)
                     observed = archive(
                         request,
                         filename,
                         "https://data.binance.vision/" + quote(key, safe="/"),
-                        daily(filename),
+                        start,
+                        end=end,
                         key=key,
                     )
                     etag = entry.findtext(namespace + "ETag")
@@ -622,6 +634,62 @@ class ExchangeSource:
                         seen_files[filename] = start
                         yield observed
             current = end
+
+    async def okx_history(
+        self,
+        request: ArchiveRequest,
+        interval: AcquisitionInterval,
+        *,
+        module: str,
+        marker: str,
+        monthly: bool,
+    ) -> AsyncIterator[DiscoveredArchive]:
+        """OKX's bar (module 2) and funding (module 3) files of one instrument."""
+        spot = request.instrument_type == "spot"
+        name = request.scope.identifier + ("" if spot else "-SWAP")
+        offset = timedelta(hours=8)
+
+        def next_day(day: datetime) -> datetime:
+            if not monthly:
+                return day + timedelta(days=1)
+            return (day.replace(day=28) + timedelta(days=4)).replace(day=1)
+
+        day = (interval.start + offset).replace(hour=0, minute=0, second=0, microsecond=0)
+        if monthly:
+            day = day.replace(day=1)
+        while day - offset < interval.end:
+            after = next_day(day)
+            response = await self._get(
+                "https://www.okx.com/api/v5/public/market-data-history",
+                params={
+                    "module": module,
+                    "instType": "SPOT" if spot else "SWAP",
+                    "dateAggrType": "monthly" if monthly else "daily",
+                    "begin": str(int((day - offset).timestamp() * 1000)),
+                    "end": str(int((day - offset).timestamp() * 1000) + 86_399_999),
+                    ("instIdList" if spot else "instFamilyList"): request.scope.identifier,
+                },
+            )
+            body = mapping(response.json())
+            check_code(body, "code", "0")
+            stamp = day.strftime("%Y-%m" if monthly else "%Y-%m-%d")
+            for value in sequence(body.get("data")):
+                for detail in sequence(mapping(value).get("details")):
+                    for file_value in sequence(mapping(detail).get("groupDetails")):
+                        item = mapping(file_value)
+                        filename = text(item.get("filename"))
+                        # A day's answer can name its neighbours too.
+                        if filename != f"{name}-{marker}-{stamp}.zip":
+                            continue
+                        yield archive(
+                            request,
+                            filename,
+                            text(item.get("url")),
+                            day - offset,
+                            end=after - offset,
+                            key=f"history/{marker}/{filename}",
+                        )
+            day = after
 
     @staticmethod
     def _validate_okx_id(request: ArchiveRequest, instrument: str) -> None:
