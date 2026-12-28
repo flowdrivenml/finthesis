@@ -421,7 +421,7 @@ function Opened({
         <p className="muted">
           {d.format} · {dates(d.item)} · {size(d.item.bytes)} · {d.item.kind} ·{" "}
           {d.item.state}
-          {d.terms && (
+          {d.terms && /^https?:/.test(d.terms) && (
             <>
               {" · "}
               <a href={d.terms} target="_blank" rel="noreferrer">
@@ -430,6 +430,9 @@ function Opened({
             </>
           )}
         </p>
+        {d.terms && !/^https?:/.test(d.terms) && (
+          <p className="muted">{d.terms}</p>
+        )}
       </div>
       {d.item.state !== "ready" && (
         <p role="alert">

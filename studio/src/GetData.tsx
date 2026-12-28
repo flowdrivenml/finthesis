@@ -619,7 +619,10 @@ function Page(workspace: Workspace) {
                           <div>
                             <strong>{source.name}</strong>
                             <span className="muted">
-                              {source.spot ?? source.perpetual ?? source.option}
+                              {source.spot ??
+                                source.perpetual ??
+                                source.option ??
+                                source.stock}
                               {source.detail && `, ${source.detail}`}
                             </span>
                             <span className="gd-price">{source.price}</span>

@@ -38,6 +38,13 @@ price = "Free key"
 note = "Your own account and key. Only finished days, so the last 15 minutes are never asked for."
 intervals = ["1m", "5m", "15m", "1h", "4h", "1d"]
 
+[[market.source]]
+id = "massive"
+page = true
+stock = "About 2 years on the free plan"
+detail = "US stocks"
+note = "Your own Massive account. Personal use only, no model training."
+
 [[market]]
 id = "mark-index"
 group = "Prices"
@@ -126,6 +133,14 @@ perpetual = "Dates vary by file"
 detail = "Their own files"
 price = "You pay Amazon"
 note = "Costs money. CryptoHFTData has Hyperliquid free since Sep 2025."
+
+[[market.source]]
+id = "massive"
+page = true
+stock = "What your plan holds"
+detail = "US stocks"
+price = "Paid plan"
+note = "Your own Massive account. Personal use only, no model training."
 
 [[market]]
 id = "option-trades"

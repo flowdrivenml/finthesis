@@ -86,6 +86,8 @@ async def test_a_key_is_saved_only_once_accepted(tmp_path: Path) -> None:
 
 
 def test_a_source_that_costs_money_is_never_called_free() -> None:
-    offers = [s for kind in catalogue.load().kinds for s in kind.sources if s.page]
-    for offer in offers:
-        assert (offer.price != "Free") == bool(more.SOURCES[offer.id].INFO.cost), offer.id
+    offers = [(kind.id, s) for kind in catalogue.load().kinds for s in kind.sources if s.page]
+    for kind, offer in offers:
+        info = more.SOURCES[offer.id].INFO
+        paid = bool(info.cost) or kind in info.paid_data
+        assert (offer.price != "Free") == paid, offer.id

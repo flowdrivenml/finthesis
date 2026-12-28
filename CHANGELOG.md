@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Get data** takes US stock bars and trades from Massive (formerly Polygon.io) with your own key, for personal use under rules you accept first. One button deletes everything from Massive.
 - **Study** in Studio lists a few people and books worth studying, each with a reason you can check, four small notebooks and the study behind it.
 - Discover has a **Chart patterns** category. A category can name exact repositories, and a few projects carry dated notes on their license and on signals that use later candles.
 - **Apps** replaces **All tools** and **Toolbox** in Studio. It finds installed tools with their icons, recommends tools by goal and for the open project, installs a reviewed command without `sudo`, adds Python tools to any managed environment, and searches Flathub. Sidebar layouts and page pins are under **Edit sidebar**.

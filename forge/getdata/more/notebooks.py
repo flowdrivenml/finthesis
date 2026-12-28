@@ -5,11 +5,13 @@ Each gives: the helper it needs, the helper's name, the variable and the code.
 
 from __future__ import annotations
 
+import textwrap
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 from ..targets import MORE_NAMES, SourceTarget
+from . import massive
 
 _HOURS = '''def recorded_hours(folder, day, time):
     """CryptoHFTData's hour files of one UTC day, with a ``time`` column in UTC added."""
@@ -68,12 +70,26 @@ _HYPERLIQUID = '''def hyperliquid_bytes(folder, day, number=0):
     with pyarrow.input_stream(str(path), compression="lz4") as unpacked:
         return unpacked.read()'''
 
+_MASSIVE = '''def massive_rows(folder, day=None):
+    """Massive's saved answers. day, for trades, picks the answers of one trading day."""
+    folder = Path(folder)
+    dataset = json.loads((folder / "dataset.json").read_text())
+    latest = max(dataset["versions"], key=lambda version: version["version"])
+    rows = []
+    for file in sorted(latest["files"], key=lambda file: file.get("key") or file["path"]):
+        if day is None or (file.get("key") or "").startswith(f"{day}_"):
+            rows += json.loads((folder / file["path"]).read_text()).get("results") or []
+    if not rows:
+        raise ValueError(f"There is nothing from Massive for these days in {folder}.")
+    return pl.from_dicts(rows, infer_schema_length=None)'''
+
 # The helpers, and the names each gives the other cells.
 GIVEN = {
     _HOURS: ["recorded_hours"],
     _LIGHTER: ["lighter_day"],
     _KRAKEN: ["kraken_trades"],
     _HYPERLIQUID: ["hyperliquid_bytes"],
+    _MASSIVE: ["massive_rows"],
 }
 
 _UNITS = (
@@ -116,6 +132,8 @@ def cell(
 ) -> tuple[str, str, str, str, str]:
     day_name = f"day_{number}"
     variable = f"{data.replace('-', '_')}_{number}"
+    if target.source == "massive":
+        return _massive(target, data, folder, first, last, day_name, variable)
     if target.source == "hyperliquid":
         return _hyperliquid(target, data, folder, first, last, day_name, variable)
     if target.source == "kraken":
@@ -135,6 +153,53 @@ def cell(
         f"{variable}.head()",
     ]
     return _HOURS, "recorded_hours", variable, day_name, "\n".join(lines)
+
+
+def _massive(
+    target: SourceTarget,
+    data: str,
+    folder: Path,
+    first: date,
+    last: date,
+    day_name: str,
+    variable: str,
+) -> tuple[str, str, str, str, str]:
+    said = textwrap.wrap(massive.TERMS.replace(" https://", "\nhttps://"), 96)
+    lines = [f"# {line}" for line in said]
+    lines += [f"# {target.symbol}: {data}. Times are New York time."]
+    if data == "trades":
+        lines += [
+            "# One trading day at a time: a busy stock has millions of trades.",
+            f"{day_name} = date({first.year}, {first.month}, {first.day})",
+            f"{variable} = massive_rows({str(folder)!r}, {day_name}).with_columns(",
+            '    time=pl.from_epoch("sip_timestamp", time_unit="ns")',
+            '    .dt.replace_time_zone("UTC")',
+            '    .dt.convert_time_zone("America/New_York")',
+            ")",
+        ]
+    else:
+        adjusted = "adjusted for splits" if data.endswith("-split") else "as traded"
+        lines += [
+            f"# Bars {adjusted}. t: when the bar starts. o h l c: prices. v: volume.",
+            "# A time without a trade has no bar. A trading day starts at 9 PM the evening",
+            "# before from 7 December 2026, so trading_day is the time three hours later.",
+            f"{day_name} = date({first.year}, {first.month}, {first.day})",
+            f"{variable} = (",
+            f"    massive_rows({str(folder)!r})",
+            '    .unique("t", keep="last")',
+            '    .sort("t")',
+            "    .with_columns(",
+            '        time=pl.from_epoch("t", time_unit="ms")',
+            '        .dt.replace_time_zone("UTC")',
+            '        .dt.convert_time_zone("America/New_York")',
+            "    )",
+            '    .with_columns(trading_day=pl.col("time").dt.offset_by("3h").dt.date())',
+            f'    .filter(pl.col("trading_day").is_between({day_name}, '
+            f"date({last.year}, {last.month}, {last.day})))",
+            ")",
+        ]
+    lines.append(f"{variable}.head()")
+    return _MASSIVE, "massive_rows", variable, day_name, "\n".join(lines)
 
 
 def _lighter(

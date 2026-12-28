@@ -58,7 +58,9 @@ def job(target: SourceTarget, data: str, first: date, last: date, **more_: objec
     return GetJob.model_validate(
         {
             "source": target.source,
-            "parts": [GetPart(target=target, kind=data, data=data)],  # pyright: ignore[reportArgumentType]
+            "parts": [
+                GetPart(target=target, kind="bars" if data.startswith("bars") else data, data=data)
+            ],  # pyright: ignore[reportArgumentType]
             "first": first,
             "last": last,
             **more_,

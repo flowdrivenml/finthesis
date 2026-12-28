@@ -32,3 +32,15 @@
 .ms-key[open] > summary {
   margin-bottom: 12px;
 }
+
+.ms-rules h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.ms-rules ol {
+  margin: 0;
+  padding-left: 1.25rem;
+  list-style: decimal;
+}
+

@@ -12,6 +12,7 @@ import { NotebookActions } from "../NotebookActions";
 import { editorFor, label, notebookList } from "../notebooks";
 import { ProjectSettings } from "../ProjectCreator";
 import { ImportTemplate } from "../ResearchTools";
+import { ProjectRules } from "../SourceRules";
 import { Imported } from "./Imported";
 import { Sessions, useMarimoSessions } from "./Sessions";
 
@@ -157,6 +158,7 @@ export function ProjectDashboard({
           </div>
         </div>
       </div>
+      <ProjectRules project={project.id} />
       <nav className="pj-tabs" aria-label="Project sections">
         {Object.entries(tabs)
           .filter(([id]) => id !== "files" || project.source)
