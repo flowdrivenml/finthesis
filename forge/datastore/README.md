@@ -35,3 +35,9 @@ files. Trades still use the historical downloader.
 Bybit's bars, mark and index prices, funding, open interest, long/short ratio
 and option volatility come the same way, from its public API. Its bars open at
 the previous close, so they are not the same as bars made from trades.
+
+## Alpaca (only on the alpaca branch)
+
+Do not merge or release this before Alpaca has had the 30 days of written notice
+its terms ask for. It adds `shares` to the `volume_unit` of the agreed `bars`
+format.

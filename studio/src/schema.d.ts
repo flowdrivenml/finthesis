@@ -1864,6 +1864,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/alpaca": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State */
+        get: operations["state_api_v1_alpaca_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alpaca/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save */
+        post: operations["save_api_v1_alpaca_key_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alpaca/key/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove */
+        post: operations["remove_api_v1_alpaca_key_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alpaca/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download */
+        post: operations["download_api_v1_alpaca_download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alpaca/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_api_v1_alpaca_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -5304,6 +5389,8 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** @enum {string} */
+        Adjustment: "raw" | "split";
         /** AdminApproval */
         AdminApproval: {
             /** Id */
@@ -5342,6 +5429,66 @@ export interface components {
              * @default
              */
             plan: string;
+        };
+        /** AlpacaBars */
+        AlpacaBars: {
+            /** Symbol */
+            symbol: string;
+            /** @default 1d */
+            interval: components["schemas"]["Interval"];
+            /** @default raw */
+            adjustment: components["schemas"]["Adjustment"];
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+        };
+        /** AlpacaJob */
+        AlpacaJob: {
+            /**
+             * State
+             * @default idle
+             * @enum {string}
+             */
+            state: "idle" | "running" | "done" | "failed" | "stopped";
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Bars
+             * @default 0
+             */
+            bars: number;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** AlpacaKey */
+        AlpacaKey: {
+            /** Key */
+            key: string;
+            /** Secret */
+            secret: string;
+        };
+        /** AlpacaState */
+        AlpacaState: {
+            /** Connected */
+            connected: boolean;
+            /** Kept */
+            kept: boolean;
+            /** Symbols */
+            symbols: number;
+            job: components["schemas"]["AlpacaJob"];
         };
         AppId: string;
         /** AppItem */
@@ -7957,6 +8104,8 @@ export interface components {
              */
             ccxt: boolean;
         };
+        /** @enum {string} */
+        Interval: "1m" | "1h" | "1d";
         /** InventoryConfirmation */
         InventoryConfirmation: {
             /** Token */
@@ -8316,6 +8465,8 @@ export interface components {
             symbol: string;
             /** Notes */
             notes: string[];
+            /** Alpaca */
+            alpaca?: string | null;
         };
         /** MarketGetRequest */
         MarketGetRequest: {
@@ -14914,6 +15065,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdapterJob"];
+                };
+            };
+        };
+    };
+    state_api_v1_alpaca_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlpacaState"];
+                };
+            };
+        };
+    };
+    save_api_v1_alpaca_key_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlpacaKey"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlpacaState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_v1_alpaca_key_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlpacaState"];
+                };
+            };
+        };
+    };
+    download_api_v1_alpaca_download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlpacaBars"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlpacaJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_v1_alpaca_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlpacaJob"];
                 };
             };
         };

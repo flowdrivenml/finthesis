@@ -55,6 +55,19 @@ export default function MarketDetailsPanel(props: Props) {
         <>
           <p className="mono in-symbol">{data.symbol}</p>
           <CanGet text={data.get.text}>
+            {data.get.alpaca && (
+              <button
+                className="primary"
+                onClick={() =>
+                  props.navigate(
+                    "/data-sources/alpaca?" +
+                      new URLSearchParams({ symbol: data.get.alpaca! }),
+                  )
+                }
+              >
+                Get from Alpaca
+              </button>
+            )}
             {data.get.notes.map((note) => (
               <p key={note} className="muted">
                 {note}
@@ -72,7 +85,7 @@ export default function MarketDetailsPanel(props: Props) {
               </>
             ) : (
               <button
-                className="primary"
+                className={data.get.alpaca ? undefined : "primary"}
                 onClick={() =>
                   localStorage.getItem(SEEN) ? open() : setAsking(true)
                 }

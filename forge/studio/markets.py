@@ -7,8 +7,8 @@ import polars as pl
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from forge.instruments import alpaca, finance_database, markets, places
 from forge.instruments import details as words
-from forge.instruments import finance_database, markets, places
 from forge.instruments.browse import Saved as CryptoSaved
 from forge.instruments.browse import Wanted as CryptoWanted
 from forge.startup.context import ApplicationContext
@@ -37,6 +37,7 @@ _CAN = {
     "forex": "Daily bars, through OpenBB. Forex has no central exchange, so there is no real "
     "volume.",
 }
+_ALPACA = "1-minute to daily bars with volume, from 2016, through Alpaca."
 _STATUS = {"trading": "Listed", "delisted": "Delisted", "removed": "No longer in the list"}
 _SHORT = {"United States": "US", "United Kingdom": "UK"}
 # Prices that are often given in hundredths of the currency named.
@@ -110,6 +111,8 @@ class MarketGet(BaseModel):
     # The symbol OpenBB is asked for.
     symbol: str
     notes: list[str]
+    # Alpaca's symbol, when its list has this US stock or ETF. OpenBB is then second.
+    alpaca: str | None = None
 
 
 class MarketDetails(BaseModel):
@@ -297,10 +300,20 @@ def router(context: ApplicationContext, crypto: CryptoSaved) -> APIRouter:
         if nothing:
             notes.append(f"No data was found on {nothing}.")
         updated = snapshot.meta.get("updated")
+        theirs = None
+        if market in ("stocks", "etfs") and row["listed_in_country"] == "United States":
+            symbol_there = alpaca.symbol_of(row["symbol"])
+            theirs = symbol_there if symbol_there in alpaca.assets(root) else None
         return MarketDetails(
             name=row["name"],
             symbol=row["symbol"],
-            get=MarketGet(text=_CAN[market], call=_CALLS[market], symbol=openbb, notes=notes),
+            get=MarketGet(
+                text=_ALPACA if theirs else _CAN[market],
+                call=_CALLS[market],
+                symbol=openbb,
+                notes=notes,
+                alpaca=theirs,
+            ),
             details=[
                 MarketDetail(name=label(market, key)[0], value=_shown(row, key))
                 for key in markets.COLUMNS[market]

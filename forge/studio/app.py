@@ -27,6 +27,7 @@ from forge.startup.context import ApplicationContext
 from forge.studio import (
     adapters,
     add_data,
+    alpaca,
     data_sources,
     datasets,
     discovery,
@@ -115,6 +116,7 @@ def create_app(
     catalogue = Discovery(context.paths)
     apps = Apps(context)
     downloads = adapters.Downloads(context)
+    brokerage = alpaca.Alpaca(context)
     # "For you" follows the specializations chosen in Discover.
     papers = Papers(
         catalogue.store.following,
@@ -142,6 +144,7 @@ def create_app(
             await asyncio.to_thread(papers.shutdown)
             await asyncio.to_thread(apps.shutdown)
             await asyncio.to_thread(downloads.shutdown)
+            await asyncio.to_thread(brokerage.shutdown)
             try:
                 await operations.shutdown(context)
             finally:
@@ -309,6 +312,7 @@ def create_app(
         running = (
             (controller.active(), "An operation in Runs"),
             (downloads.job.state == "running", "A data download"),
+            (brokerage.job.state == "running", "A data download from Alpaca"),
             (refreshes.job.running, "An instrument refresh"),
             (importing.running(), "A project import"),
             (any(j.status == "running" for j in adding.values()), "A file being added"),
@@ -324,6 +328,7 @@ def create_app(
     app.include_router(instruments.router(context, refreshes), prefix=API)
     app.include_router(my_data.router(context), prefix=API)
     app.include_router(adapters.router(downloads), prefix=API)
+    app.include_router(alpaca.router(brokerage), prefix=API)
     app.include_router(research.router(context), prefix=API)
     app.include_router(project_import.router(context, importing), prefix=API)
     app.include_router(discovery.router(catalogue), prefix=API)

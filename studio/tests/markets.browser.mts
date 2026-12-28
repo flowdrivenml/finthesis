@@ -129,6 +129,13 @@ test("stocks and other markets", { timeout: 180_000 }, async () => {
       .getByText("cannot read these files yet")
       .waitFor();
     await shot("dukascopy");
+    // Alpaca: two hidden key fields, and nothing goes out on opening the page.
+    await page.goto(new URL("/data-sources", page.url()).href);
+    await page.getByRole("link", { name: "Alpaca", exact: true }).click();
+    const keys = page.getByRole("form", { name: "Your Alpaca key" });
+    await keys.waitFor();
+    assert.equal(await keys.locator("input[type=password]").count(), 2);
+    await shot("alpaca");
     assert.equal(outside, 0);
     assert.deepEqual(failures, []);
   } finally {

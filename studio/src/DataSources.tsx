@@ -12,6 +12,7 @@ import {
   type Source,
 } from "./sources";
 import "./DataSources.css";
+import Alpaca from "./Alpaca";
 
 const SHOWN = 8;
 
@@ -149,6 +150,7 @@ export default function DataSources(workspace: Workspace) {
   const library = libraries.find((l) => l.id === id);
   if (library) return <Library {...workspace} library={library.id} />;
   if (id === "mine") return <MyData {...workspace} />;
+  if (id === "alpaca") return <Alpaca {...workspace} />;
   const type = location.pathname.split("/")[3];
   if (
     sources.find((s) => s.id === id)?.data.some((d) => d.type === type && d.via)
@@ -167,23 +169,30 @@ export default function DataSources(workspace: Workspace) {
       <h1>Data sources</h1>
       {id && <p role="alert">There is no source at this address.</p>}
       <ul className="ds-index panel">
-        {[...sources, ...libraries.map((l) => ({ ...l, about: "" }))].map(
-          (s) => (
-            <li key={s.id}>
-              <a
-                href={"/data-sources/" + s.id}
-                onClick={(e) => {
-                  e.preventDefault();
-                  workspace.navigate("/data-sources/" + s.id);
-                }}
-              >
-                {s.name}
-              </a>
-              <span className="muted">{s.about}</span>
-              <small className="muted">{s.tag}</small>
-            </li>
-          ),
-        )}
+        {[
+          ...sources,
+          ...libraries.map((l) => ({ ...l, about: "" })),
+          {
+            id: "alpaca",
+            name: "Alpaca",
+            about: "US stock and ETF bars, with your own key",
+            tag: "Free account",
+          },
+        ].map((s) => (
+          <li key={s.id}>
+            <a
+              href={"/data-sources/" + s.id}
+              onClick={(e) => {
+                e.preventDefault();
+                workspace.navigate("/data-sources/" + s.id);
+              }}
+            >
+              {s.name}
+            </a>
+            <span className="muted">{s.about}</span>
+            <small className="muted">{s.tag}</small>
+          </li>
+        ))}
       </ul>
     </div>
   );

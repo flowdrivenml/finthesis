@@ -71,7 +71,8 @@ volume = "decimal"
 volume_unit = "text"
 trade_count = "int?"
 [bars.values]
-volume_unit = ["base", "quote", "contracts"]
+# "shares" is for stocks and ETFs.
+volume_unit = ["base", "quote", "contracts", "shares"]
 
 [funding]
 version = 1
