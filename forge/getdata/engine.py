@@ -17,6 +17,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
+from forge.datastore import coverage
 from forge.datastore.store import MANIFEST, Store
 from forge.historical.archives.config import AcquisitionInterval
 from forge.historical.archives.models import DiscoveredArchive
@@ -115,6 +116,27 @@ def held_files(data: Store, name: str) -> list[dict[str, object]]:
     return held
 
 
+def remember_nothing(
+    data: Store, name: str, days: list[date], today: date, *, late: int = 7
+) -> None:
+    """Note the days the source has nothing for, with the day it was asked.
+
+    A file can still appear some days after its day, so the newest ones, within
+    ``late`` days, are not noted.
+    """
+    settled = [day.toordinal() for day in days if day <= today - timedelta(days=late)]
+    if not settled or not (data.folder("raw", name) / MANIFEST).is_file():
+        return
+
+    def change(extra: dict[str, object]) -> None:
+        dataset = data.load(name, "raw")
+        extra["nothing"] = coverage.note(
+            coverage.noted(dataset, "nothing"), [(day, day) for day in settled], asked=str(today)
+        )
+
+    data.note(name, "raw", change)
+
+
 def _span(item: DiscoveredArchive) -> tuple[int, int]:
     return nanoseconds(item.interval.start), nanoseconds(item.interval.end) - 1
 
@@ -152,7 +174,8 @@ async def run(
     progress.dataset = name
     label = NAMES[target.source]
     # A day is offered only once it is over.
-    last = min(last, (today or datetime.now(UTC).date()) - timedelta(days=1))
+    today = today or datetime.now(UTC).date()
+    last = min(last, today - timedelta(days=1))
     if last < first:
         raise FinThesisError("Choose days that are already over.")
     if one_day:
@@ -199,7 +222,10 @@ async def run(
         progress.days, progress.days_wanted = len(have), len(wanted)
         missing = [day for day in wanted if day not in have]
         needed = [item for item in found if not _current(item, held)]
+        # Whole months are published after the month ends.
+        late = 45 if target.source == "gateio" or kind == "funding" else 7
         if not found:
+            remember_nothing(data, name, missing, today, late=late)
             raise FinThesisError(f"{label} has no files for these days.")
         progress.files = len(needed)
         partly = [
@@ -221,6 +247,7 @@ async def run(
                 f"{said(partly)} {is_are} only partly there: {label} has not published the rest."
             )
         if not needed:
+            remember_nothing(data, name, absent, today, late=late)
             progress.message = " ".join(["You already have this.", *notes])
             return
         if not confirmed:
@@ -244,6 +271,7 @@ async def run(
             # What arrived complete is kept, also after Stop.
             if added:
                 add_raw(data, data_root / folder, target, kind, name, added, keep)
+        remember_nothing(data, name, absent, today, late=late)
         if progress.failed:
             raise FinThesisError(
                 f"{len(progress.failed)} of {len(needed)} files did not arrive. "

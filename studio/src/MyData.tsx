@@ -1,423 +1,130 @@
-/** My data: the datasets on this computer. */
-import { useState } from "react";
+/** My data: what is on this computer, for which days, and what can be done with it. */
+import { memo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api, type Workspace } from "./api";
+import MyDataSet from "./MyDataSet";
 import {
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
-import { api, post, type Workspace } from "./api";
-import { displayName, notebookTitle } from "./names";
+  amount,
+  choices,
+  covers,
+  described,
+  ends,
+  filterNames,
+  grouped,
+  groupings,
+  joined,
+  matches,
+  parts,
+  readFilters,
+  sorts,
+  upTo,
+  type Days,
+  type Grouping,
+  type Row,
+} from "./myData";
 import type { components } from "./schema";
-import { day, size, utc } from "./time";
-import { myDataPath } from "./tools";
-import "./DataSources.css";
+import Typed from "./Typed";
+import { useMedia } from "./useMedia";
+import "./MyData.css";
 
-type Schema = components["schemas"];
-export type Item = Schema["MyItem"];
-type Detail = Schema["MyDetail"];
+type Rows = components["schemas"]["MyRows"];
+const SHOWN = 200;
 
-export function useMyData(filters: Record<string, string>) {
-  return useInfiniteQuery({
-    queryKey: ["my-data", filters],
-    initialPageParam: 0,
-    queryFn: ({ signal, pageParam }) =>
-      api<Schema["MyPage"]>(
-        "/my-data?" +
-          new URLSearchParams({ ...filters, cursor: String(pageParam) }),
-        signal,
-      ),
-    getNextPageParam: (page) => page.cursor,
-  });
-}
+const kinds = [
+  ["kind", "Any kind"],
+  ["source", "Any source"],
+  ["type", "Any market type"],
+  ["project", "Any project"],
+  ["format", "Any format"],
+  ["state", "Any state"],
+] as const;
 
-const address = (item: Item) =>
-  myDataPath({ open: item.kind + "/" + item.name });
-
-const dates = (item: Item) => {
-  const from = day(item.start);
-  const to = day(item.end);
-  return !from ? "dates unknown" : from === to ? from : `${from} to ${to}`;
-};
-
-function useAppend() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (body: Schema["MyAppend"]) =>
-      post<Schema["MyAppended"]>("/my-data/notebook", body),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["projects"] }),
-  });
-}
-
-function Result({ state }: { state: ReturnType<typeof useAppend> }) {
-  if (state.error) return <p role="alert">{state.error.message}</p>;
-  if (!state.data) return null;
+function Line({
+  row,
+  name,
+  runs,
+}: {
+  row: Row;
+  name: "original" | "standard";
+  runs: Days[];
+}) {
+  if (!row.first || !row.last) return <span className="md-line" />;
+  const piece = (list: Days[], kind: string) =>
+    parts(joined(list), row.first!, row.last!).map(({ left, width }) => (
+      <i
+        key={kind + left}
+        className={"md-" + kind}
+        style={{ left: left + "%", width: width + "%" }}
+      />
+    ));
   return (
-    <p role="status">
-      {state.data.added
-        ? `Added as ${state.data.variable} to ${state.data.notebook}.`
-        : `${state.data.notebook} already loads this dataset.`}
-    </p>
+    <span className="md-line">
+      {piece(runs, name)}
+      {name === "original" && piece(row.missing, "gap")}
+    </span>
   );
 }
 
-function AddLine({ item, workspace }: { item: Item; workspace: Workspace }) {
-  const notebooks = useQuery({
-    queryKey: ["my-data", "notebooks"],
-    queryFn: ({ signal }) =>
-      api<Schema["MyNotebook"][]>("/my-data/notebooks", signal),
-  });
-  const [chosen, choose] = useState("");
-  const append = useAppend();
-  if (item.kind !== "canonical" || !notebooks.data) return null;
-  const target =
-    notebooks.data.find((n) => n.project + "/" + n.file === chosen) ??
-    notebooks.data[0];
-  if (!target)
-    return (
-      <button type="button" onClick={() => workspace.navigate("/notebooks")}>
-        Create a notebook first
-      </button>
-    );
+const RowButton = memo(function RowButton({
+  row,
+  by,
+  on,
+  pick,
+}: {
+  row: Row;
+  by: Grouping;
+  on: boolean;
+  pick: (id: string) => void;
+}) {
+  // What the heading already says is left out.
+  const second = [
+    by === "source" || by === "project" ? row.kind : "",
+    row.step,
+    by === "source" ? "" : row.source_name,
+  ];
+  const line = ends(row);
   return (
-    <div className="ds-add">
-      <select
-        aria-label={"Notebook for " + item.name}
-        value={target.project + "/" + target.file}
-        onChange={(e) => choose(e.target.value)}
-      >
-        {notebooks.data.map((n) => (
-          <option key={n.project + n.file} value={n.project + "/" + n.file}>
-            {displayName(n.project_name)} · {notebookTitle(n.file)}
-          </option>
-        ))}
-      </select>
+    <li>
       <button
         type="button"
-        disabled={target.open || append.isPending}
-        onClick={() =>
-          append.mutate({
-            kind: "canonical",
-            name: item.name,
-            project: target.project,
-            notebook: target.file,
-          })
-        }
+        className="md-row"
+        aria-pressed={on}
+        aria-label={described(row)}
+        onClick={() => pick(row.id)}
       >
-        Add to notebook
+        <span className="md-name">
+          <strong>{by === "market" ? row.kind : row.market}</strong>
+          <small>{second.filter(Boolean).join(", ")}</small>
+        </span>
+        <span className="md-lines">
+          {row.original && (
+            <Line row={row} name="original" runs={row.original} />
+          )}
+          {row.standard && (
+            <Line row={row} name="standard" runs={row.standard} />
+          )}
+          {line && (
+            <span className="md-ends">
+              <span>{line[0]}</span>
+              <span>{line[1]}</span>
+            </span>
+          )}
+        </span>
+        <span className="md-covers">
+          <strong className={row.missing.length ? "md-warn" : undefined}>
+            {covers(row)}
+          </strong>
+          <small>{amount(row.bytes)}</small>
+          {row.state !== "ready" && (
+            <small className="md-warn">
+              {row.state === "missing" ? "Files not found" : "Changed"}
+            </small>
+          )}
+        </span>
       </button>
-      {target.open && <p className="muted">Close that notebook first.</p>}
-      <Result state={append} />
-    </div>
-  );
-}
-
-/** Who uses it, keeping it, and deleting downloaded files. */
-function Use({ item }: { item: Item }) {
-  const client = useQueryClient();
-  const act = useMutation({
-    mutationFn: (what: "keep" | "delete-files") =>
-      post("/my-data/" + what, { kind: item.kind, name: item.name }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["my-data"] }),
-  });
-  const orphaned = !!item.gone?.length && !item.used_by?.length;
-  function remove() {
-    const users = item.used_by?.length
-      ? `${item.used_by.join(", ")} uses it. `
-      : "";
-    if (
-      confirm(
-        `Delete the files of ${item.name} (${size(item.bytes)})? ${users}This cannot be undone.`,
-      )
-    )
-      act.mutate("delete-files");
-  }
-  return (
-    <div className="ds-use">
-      {!!item.used_by?.length && <small>For {item.used_by.join(", ")}</small>}
-      {orphaned && (
-        <small>Project no longer exists: {item.gone!.join(", ")}</small>
-      )}
-      {item.keep === false && (
-        <button type="button" onClick={() => act.mutate("keep")}>
-          Keep
-        </button>
-      )}
-      {item.downloaded && (
-        <button type="button" onClick={remove}>
-          {orphaned ? "Delete" : "Delete files"}
-        </button>
-      )}
-      {act.error && <p role="alert">{act.error.message}</p>}
-    </div>
-  );
-}
-
-export function DatasetCard({
-  item,
-  workspace,
-}: {
-  item: Item;
-  workspace: Workspace;
-}) {
-  const gone = item.state === "missing" || item.state === "changed";
-  return (
-    <li className="ds-card" aria-label={item.name}>
-      <a
-        href={address(item)}
-        onClick={(e) => {
-          e.preventDefault();
-          workspace.navigate(address(item));
-        }}
-      >
-        <code>{item.name}</code>
-      </a>
-      <small className="muted">
-        {dates(item)} · {size(item.bytes)} ·{" "}
-        {item.kind === "raw" ? "Original" : "Standard format"} · {item.state}
-      </small>
-      <Use item={item} />
-      {gone && (
-        <p role="alert">
-          {item.state === "missing"
-            ? "A file of this dataset is not where it was."
-            : "A file of this dataset has changed."}
-        </p>
-      )}
-      <AddLine item={item} workspace={workspace} />
     </li>
   );
-}
-
-function List({ workspace }: { workspace: Workspace }) {
-  const [filters, set] = useState({
-    search: "",
-    source: new URLSearchParams(location.search).get("source") ?? "",
-    type: "",
-    state: "",
-  });
-  const data = useMyData(filters);
-  const first = data.data?.pages[0];
-  const items = data.data?.pages.flatMap((p) => p.items) ?? [];
-  const select = (key: "source" | "type" | "state", options: string[]) => (
-    <select
-      aria-label={"Filter by " + key}
-      value={filters[key]}
-      onChange={(e) => set({ ...filters, [key]: e.target.value })}
-    >
-      <option value="">Any {key}</option>
-      {options.map((o) => (
-        <option key={o}>{o}</option>
-      ))}
-    </select>
-  );
-  return (
-    <div className="stack ds-page">
-      <h1>My data</h1>
-      <div className="row">
-        <input
-          type="search"
-          aria-label="Search my data"
-          placeholder="Search by name"
-          value={filters.search}
-          onChange={(e) => set({ ...filters, search: e.target.value })}
-        />
-        {select("source", first?.sources ?? [])}
-        {select("type", first?.types ?? [])}
-        {select("state", ["ready", "missing", "changed"])}
-      </div>
-      <div className="ds-columns">
-        <section className="panel" aria-label="Datasets">
-          {data.isPending && <p role="status">Reading your datasets…</p>}
-          {data.error && (
-            <>
-              <p role="alert">{data.error.message}</p>
-              <button type="button" onClick={() => void data.refetch()}>
-                Retry
-              </button>
-            </>
-          )}
-          {data.isSuccess && !items.length && (
-            <p className="muted">
-              {Object.values(filters).some(Boolean)
-                ? "Nothing matches these filters."
-                : "Nothing here yet. Get data from a source to start."}
-            </p>
-          )}
-          <ul>
-            {items.map((item) => (
-              <DatasetCard
-                key={item.kind + item.name}
-                item={item}
-                workspace={workspace}
-              />
-            ))}
-          </ul>
-          {data.hasNextPage && (
-            <button
-              type="button"
-              disabled={data.isFetchingNextPage}
-              onClick={() => void data.fetchNextPage()}
-            >
-              Show more
-            </button>
-          )}
-        </section>
-      </div>
-      <Older {...workspace} />
-    </div>
-  );
-}
-
-function Opened({
-  kind,
-  name,
-  workspace,
-}: {
-  kind: "raw" | "canonical";
-  name: string;
-  workspace: Workspace;
-}) {
-  const client = useQueryClient();
-  const key = ["my-data", "dataset", kind, name];
-  const [removing, confirm] = useState(false);
-  const detail = useQuery({
-    queryKey: key,
-    queryFn: ({ signal }) =>
-      api<Detail>(
-        "/my-data/dataset?" + new URLSearchParams({ kind, name }),
-        signal,
-      ),
-  });
-  const check = useMutation({
-    mutationFn: () => post<Detail>("/my-data/check", { kind, name }),
-    onSuccess: (value) => client.setQueryData(key, value),
-  });
-  const remove = useMutation({
-    mutationFn: () => post("/my-data/remove", { kind, name }),
-    onSuccess: () => {
-      client.removeQueries({ queryKey: ["my-data"] });
-      workspace.navigate("/my-data");
-    },
-  });
-  if (detail.isPending) return <p role="status">Opening the dataset…</p>;
-  if (detail.error) return <p role="alert">{detail.error.message}</p>;
-  const d = detail.data;
-  return (
-    <div className="stack ds-page">
-      <div>
-        <h1>{d.item.name}</h1>
-        <p className="muted">
-          {d.format} · {dates(d.item)} · {size(d.item.bytes)} ·{" "}
-          {d.item.kind === "raw" ? "Original" : "Standard format"} ·{" "}
-          {d.item.state}
-          {d.terms && (
-            <>
-              {" · "}
-              <a href={d.terms} target="_blank" rel="noreferrer">
-                Terms
-              </a>
-            </>
-          )}
-        </p>
-      </div>
-      {d.item.state !== "ready" && (
-        <p role="alert">
-          {d.item.state === "missing"
-            ? "A file of this dataset is not where it was. Put it back, then check again."
-            : "A file of this dataset has changed. Add it again to make a new version, or check again."}
-        </p>
-      )}
-      <div className="row">
-        <button
-          type="button"
-          disabled={check.isPending}
-          onClick={() => check.mutate()}
-        >
-          Check again
-        </button>
-        {removing ? (
-          <>
-            <span>
-              Remove it from the list? Your files stay on your computer.
-            </span>
-            <button type="button" onClick={() => remove.mutate()}>
-              Remove
-            </button>
-            <button type="button" onClick={() => confirm(false)}>
-              Keep
-            </button>
-          </>
-        ) : (
-          <button type="button" onClick={() => confirm(true)}>
-            Remove…
-          </button>
-        )}
-      </div>
-      {(check.error || remove.error) && (
-        <p role="alert">{(check.error ?? remove.error)!.message}</p>
-      )}
-      <AddLine item={d.item} workspace={workspace} />
-      <section className="panel pad" aria-label="First rows">
-        <h2>First rows</h2>
-        {!d.columns.length ? (
-          <p className="muted">These files cannot be previewed here.</p>
-        ) : (
-          <div className="ds-table">
-            <table>
-              <thead>
-                <tr>
-                  {d.columns.map((c) => (
-                    <th key={c.name} scope="col">
-                      {c.name}
-                      <small className="muted">{c.type}</small>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {d.rows.map((row, i) => (
-                  <tr key={i}>
-                    {row.map((value, j) => (
-                      <td key={j}>
-                        {d.columns[j].type.startsWith("timestamp")
-                          ? utc(value || null, true)
-                          : value}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-      <section className="panel pad stack" aria-label="Versions">
-        <h2>Versions</h2>
-        {d.versions.map((v) => (
-          <p key={v.version}>
-            Version {v.version} · {v.files} files · {v.state} · added{" "}
-            {v.created_at.slice(0, 10)}
-            {v.adapter && ` · made by ${v.adapter}`}
-            {v.made_from.length > 0 && ` from ${v.made_from.join(", ")}`}
-          </p>
-        ))}
-      </section>
-      <section className="panel pad stack" aria-label="Files">
-        <h2>Files</h2>
-        {d.files.map((f) => (
-          <p key={f.path} className="ds-file">
-            <code>{f.path}</code>
-            <small className="muted">
-              {size(f.bytes)}
-              {f.rows && ` · ${f.rows} rows`}
-            </small>
-          </p>
-        ))}
-      </section>
-    </div>
-  );
-}
+});
 
 /** One quiet line for what is still kept the old way. */
 function Older({ navigate }: Workspace) {
@@ -444,11 +151,261 @@ function Older({ navigate }: Workspace) {
   );
 }
 
-/** `/my-data`, and `/my-data?open=<kind>/<name>` with one dataset chosen. */
+/** `/my-data`. The grouping, filters and chosen dataset are in the address. */
 export default function MyData(workspace: Workspace) {
-  const open = new URLSearchParams(location.search).get("open") ?? "";
+  const { navigate } = workspace;
+  const params = new URLSearchParams(location.search);
+  const by =
+    (params.get("by") ?? "") in groupings ? params.get("by")! : "market";
+  const sort =
+    (params.get("sort") ?? "") in sorts ? params.get("sort")! : "name";
+  const filters = readFilters(location.search);
+  const open = params.get("open") ?? "";
+  const wide = useMedia("(min-width: 1101px)");
+  const [limit, setLimit] = useState(SHOWN);
+  const found = useQuery({
+    queryKey: ["my-data", "rows"],
+    queryFn: ({ signal }) => api<Rows>("/my-data/rows", signal),
+  });
+
+  function set(changes: Record<string, string>) {
+    const next = new URLSearchParams(location.search);
+    for (const [name, value] of Object.entries(changes))
+      if (value) next.set(name, value);
+      else next.delete(name);
+    const query = next.toString().replaceAll("%2F", "/");
+    navigate("/my-data" + (query && "?" + query));
+  }
+  // One function for every row, so that choosing one does not draw them all.
+  const [pick] = useState(() => (id: string) => set({ open: id }));
+
+  const every = found.data?.rows ?? [];
+  const offered = choices(every);
+  const active = filterNames.some((name) => filters[name]);
+  const rows = every.filter((row) => matches(row, filters));
+  const groups = grouped(rows, by as Grouping, sort as keyof typeof sorts);
+  const shown = upTo(groups, limit);
+  const drawn = shown.reduce((n, group) => n + group.rows.length, 0);
+  const all = groups.reduce((n, group) => n + group.rows.length, 0);
+  // An address may name the standard format; it is in the row of its original.
   const [kind, ...name] = open.split("/");
-  if ((kind === "raw" || kind === "canonical") && name.length)
-    return <Opened kind={kind} name={name.join("/")} workspace={workspace} />;
-  return <List workspace={workspace} />;
+  const chosen =
+    every.find((row) => row.id === open) ??
+    (open
+      ? every.find((r) => kind === "canonical" && r.name === name.join("/"))
+      : wide
+        ? groups[0]?.rows[0]
+        : undefined);
+  const gaps = every.filter((row) => row.missing.length).length;
+  const link = (path: string, label: string, className: string) => (
+    <a
+      className={className}
+      href={path}
+      onClick={(e) => {
+        e.preventDefault();
+        navigate(path);
+      }}
+    >
+      {label}
+    </a>
+  );
+
+  return (
+    <div className="md">
+      <header className="between md-head">
+        <div>
+          <h1>My data</h1>
+          {found.data && every.length > 0 && (
+            <p className="muted">
+              {gaps > 0 &&
+                `${gaps} ${gaps === 1 ? "set has" : "sets have"} missing days. `}
+              {amount(found.data.bytes)} used, {amount(found.data.free)} free.
+            </p>
+          )}
+        </div>
+        <div className="row">
+          {link("/get-data", "Get data", "button primary")}
+        </div>
+      </header>
+      {found.isPending && <p role="status">Reading your data…</p>}
+      {found.error && (
+        <div role="alert">
+          <p>{found.error.message}</p>
+          <button type="button" onClick={() => void found.refetch()}>
+            Retry
+          </button>
+        </div>
+      )}
+      {!!found.data?.unreadable.length && (
+        <p role="alert">
+          FinThesis cannot read its notes about{" "}
+          {found.data.unreadable.slice(0, 5).join(", ")}
+          {found.data.unreadable.length > 5 && " and others"}. Nothing was
+          deleted.
+        </p>
+      )}
+      {found.isSuccess && !every.length && (
+        <section className="panel md-empty stack" aria-label="Nothing here yet">
+          <p>
+            Nothing here yet. What you download appears here, with the days you
+            have.
+          </p>
+        </section>
+      )}
+      {every.length > 0 && (
+        <>
+          <div className="between">
+            <div className="md-by" role="group" aria-label="Group by">
+              {Object.entries(groupings).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={by === id}
+                  onClick={() => set({ by: id === "market" ? "" : id })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="md-filters" role="search" aria-label="Filters">
+            <Typed
+              type="search"
+              aria-label="Search my data"
+              placeholder="Search"
+              value={filters.q}
+              change={(q) => set({ q })}
+            />
+            {kinds.map(([id, label]) => {
+              const options = [...offered[id]];
+              // An address can hold a value that is no longer there.
+              if (filters[id] && !options.some(([v]) => v === filters[id]))
+                options.push([filters[id], filters[id]]);
+              if (!options.length) return null;
+              return (
+                <select
+                  key={id}
+                  aria-label={label}
+                  value={filters[id]}
+                  onChange={(e) => set({ [id]: e.target.value })}
+                >
+                  <option value="">{label}</option>
+                  {options.map(([value, text]) => (
+                    <option key={value} value={value}>
+                      {text}
+                    </option>
+                  ))}
+                </select>
+              );
+            })}
+            <label>
+              Has data on
+              <input
+                type="date"
+                value={filters.day}
+                onChange={(e) => set({ day: e.target.value })}
+              />
+            </label>
+            <select
+              aria-label="Sort"
+              value={sort}
+              onChange={(e) =>
+                set({ sort: e.target.value === "name" ? "" : e.target.value })
+              }
+            >
+              {Object.entries(sorts).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            {active && (
+              <button
+                type="button"
+                onClick={() =>
+                  set(Object.fromEntries(filterNames.map((n) => [n, ""])))
+                }
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+          <div className={"md-columns" + (chosen && open ? " md-chosen" : "")}>
+            <div className="md-list">
+              <div className="md-legend">
+                <span>
+                  <span>
+                    <i className="md-original" />
+                    Original
+                  </span>
+                  <span>
+                    <i className="md-standard" />
+                    Standard format
+                  </span>
+                  <span>
+                    <i className="md-gap" />
+                    Missing
+                  </span>
+                </span>
+                <span>Each line runs from your first day to your last</span>
+              </div>
+              <p className="sr-only" role="status">
+                {rows.length} of {every.length} shown
+              </p>
+              {shown.map((group) => (
+                <section key={group.name} aria-label={group.name}>
+                  <h2>{group.name}</h2>
+                  <ul className="md-rows">
+                    {group.rows.map((row) => (
+                      <RowButton
+                        key={row.id}
+                        row={row}
+                        by={by as Grouping}
+                        on={row.id === chosen?.id}
+                        pick={pick}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ))}
+              {!rows.length && (
+                <p className="panel md-empty">Nothing matches these filters.</p>
+              )}
+              {drawn < all && (
+                <button type="button" onClick={() => setLimit(limit + SHOWN)}>
+                  Show {Math.min(SHOWN, all - drawn)} more of {all - drawn}
+                </button>
+              )}
+              <Older {...workspace} />
+            </div>
+            {chosen && (
+              <aside className="panel md-panel" aria-label="Chosen data">
+                <button
+                  type="button"
+                  className="md-back"
+                  onClick={() => set({ open: "" })}
+                >
+                  Back to the list
+                </button>
+                <MyDataSet
+                  key={chosen.id}
+                  kind={chosen.id.split("/")[0] as "raw" | "canonical"}
+                  name={chosen.name}
+                  workspace={workspace}
+                />
+              </aside>
+            )}
+            {open && !chosen && (
+              <aside className="panel md-panel" aria-label="Chosen data">
+                <p role="status">
+                  <strong>{name.join("/")}</strong> is no longer on the list.
+                </p>
+              </aside>
+            )}
+          </div>
+        </>
+      )}
+      {found.isSuccess && !every.length && <Older {...workspace} />}
+    </div>
+  );
 }

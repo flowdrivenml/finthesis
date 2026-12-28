@@ -13,7 +13,7 @@ import re
 import shutil
 import sqlite3
 import time
-from collections.abc import Generator, Iterable
+from collections.abc import Callable, Generator, Iterable
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -264,6 +264,13 @@ class Store:
                 "ORDER BY name, kind"
             ).fetchall()
         return [Entry(*row) for row in rows]
+
+    def names(self) -> list[tuple[str, str]]:
+        """Every dataset there is, from the folders and without the database."""
+        return [
+            (kind, str(manifest.parent.relative_to(self.root / kind)))
+            for kind, manifest in self._manifests()
+        ]
 
     # Writing
 
@@ -623,16 +630,24 @@ class Store:
         project: dict[str, str] | None = None,
     ) -> None:
         """Note in dataset.json that the user keeps it, or that a project uses it."""
-        with self.writing():
-            dataset = self.load(name, kind)
-            extra = dataset.model_extra
-            assert extra is not None
-            before = dict(extra)
+
+        def said(extra: dict[str, Any]) -> None:
             if keep is not None:
                 extra["keep"] = keep
             if project:
                 others = [p for p in extra.get("projects", []) if p.get("id") != project["id"]]
                 extra["projects"] = [*others, project]
+
+        self.note(name, kind, said)
+
+    def note(self, name: str, kind: str, change: Callable[[dict[str, Any]], None]) -> None:
+        """Change what dataset.json says besides its files."""
+        with self.writing():
+            dataset = self.load(name, kind)
+            extra = dataset.model_extra
+            assert extra is not None
+            before = dict(extra)
+            change(extra)
             if extra != before:
                 _write(self.folder(kind, name) / MANIFEST, dataset.model_dump_json(indent=2))
 

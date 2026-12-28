@@ -260,6 +260,9 @@ async def run(
             bars = [bar for _, found in pages for bar in found]
             progress.done += 1
             if not bars:
+                if not split:
+                    days = [start + timedelta(days=n) for n in range((end - start).days + 1)]
+                    engine.remember_nothing(data, name, days, moment.date())
                 continue
             # Where each page begins, so that together they cover the whole chunk.
             begins = [open_ns]

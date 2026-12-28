@@ -1711,6 +1711,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-data/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every Row */
+        get: operations["every_row_api_v1_my_data_rows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/my-data/older": {
         parameters: {
             query?: never;
@@ -9300,6 +9317,22 @@ export interface components {
             /** Type */
             type: string;
         };
+        /**
+         * MyDays
+         * @description A run of days, both ends included.
+         */
+        MyDays: {
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+        };
         /** MyDetail */
         MyDetail: {
             item: components["schemas"]["MyItem"];
@@ -9391,6 +9424,24 @@ export interface components {
             /** Open */
             open: boolean;
         };
+        /** MyNothing */
+        MyNothing: {
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * Asked
+             * Format: date
+             */
+            asked: string;
+        };
         /** MyPage */
         MyPage: {
             /** Items */
@@ -9401,6 +9452,77 @@ export interface components {
             sources: string[];
             /** Types */
             types: string[];
+        };
+        /** MyRow */
+        MyRow: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Market */
+            market: string;
+            /** Kind */
+            kind: string;
+            /** Step */
+            step: string;
+            /** Source */
+            source: string;
+            /** Source Name */
+            source_name: string;
+            /** Instrument */
+            instrument: string;
+            /** First */
+            first: string | null;
+            /** Last */
+            last: string | null;
+            /** Original */
+            original: components["schemas"]["MyDays"][] | null;
+            /** Standard */
+            standard: components["schemas"]["MyDays"][] | null;
+            /** Known */
+            known: boolean;
+            /** Days */
+            days: number | null;
+            /** Of */
+            of: number | null;
+            /** Missing */
+            missing: components["schemas"]["MyDays"][];
+            /** Nothing */
+            nothing: components["schemas"]["MyNothing"][];
+            /** Deleted */
+            deleted: components["schemas"]["MyDays"][];
+            /** Bytes */
+            bytes: number;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "original" | "partly" | "converted" | "none";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "missing" | "changed";
+            /** Projects */
+            projects: components["schemas"]["MyUser"][];
+        };
+        /** MyRows */
+        MyRows: {
+            /** Rows */
+            rows: components["schemas"]["MyRow"][];
+            /** Bytes */
+            bytes: number;
+            /** Free */
+            free: number;
+            /** Unreadable */
+            unreadable: string[];
+        };
+        /** MyUser */
+        MyUser: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** MyVersion */
         MyVersion: {
@@ -15789,6 +15911,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    every_row_api_v1_my_data_rows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyRows"];
                 };
             };
         };

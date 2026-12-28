@@ -29,6 +29,7 @@ from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.startup.context import ApplicationContext
 from forge.studio.get_data import ProjectData
+from forge.studio.my_rows import MyRows, Reader, rows
 
 PAGE = 50
 PREVIEW = 20
@@ -421,6 +422,7 @@ def append(context: ApplicationContext, body: MyAppend) -> MyAppended:
 
 def router(context: ApplicationContext, data: ProjectData | None = None) -> APIRouter:
     api = APIRouter(prefix="/my-data")
+    reader = Reader(lambda: Store(context.paths))
 
     def refuse(error: Exception) -> HTTPException:
         return HTTPException(409, str(error))
@@ -444,6 +446,10 @@ def router(context: ApplicationContext, data: ProjectData | None = None) -> APIR
             )
         except (FinThesisError, sqlite3.Error) as error:
             raise refuse(error) from None
+
+    @api.get("/rows")
+    def every_row() -> MyRows:
+        return rows(context.paths, reader)
 
     @api.get("/older")
     async def has_older() -> bool:

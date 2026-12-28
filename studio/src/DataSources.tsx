@@ -2,7 +2,7 @@
 import AdapterDownload from "./AdapterDownload";
 import type { Workspace } from "./api";
 import Library from "./Library";
-import { useMyData } from "./MyData";
+import { useMyData } from "./useMyData";
 import {
   acquire,
   held,
