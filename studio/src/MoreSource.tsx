@@ -1,6 +1,6 @@
 /** The page of a source that has its own list of markets. Nothing is asked of
  * the source until a button is pressed. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { api, post, type Workspace } from "./api";
@@ -202,6 +202,11 @@ function Page({
     onSettled: refreshQueue,
   });
   const jobs = (queue.data?.jobs ?? []).filter((job) => job.source === id);
+  // A finished download may have made a notebook the project lists don't know yet.
+  const made = jobs.filter((job) => job.notebook).length;
+  useEffect(() => {
+    if (made) void client.invalidateQueries({ queryKey: ["projects"] });
+  }, [made, client]);
   const toggle = (symbol: string) => {
     get.reset();
     setChosen(
@@ -342,7 +347,11 @@ function Page({
                 <input
                   type="search"
                   aria-labelledby="ms-markets"
-                  placeholder="A symbol or a name, for example AAPL"
+                  placeholder={
+                    info.rules?.revocable
+                      ? "Words of the question"
+                      : "A symbol or a name, for example AAPL"
+                  }
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -376,11 +385,14 @@ function Page({
                 <ul className="ms-found" aria-label="Matching markets">
                   {(list.found ?? [])
                     .filter((m) => !chosen.includes(m.symbol))
-                    .map((m) => (
+                    .map((m, i, shown) => (
                       <li key={m.symbol}>
+                        {m.group && m.group !== shown[i - 1]?.group && (
+                          <p className="ms-question">{m.group}</p>
+                        )}
                         <button type="button" onClick={() => toggle(m.symbol)}>
                           <span>{m.label}</span>
-                          <small>{m.type}</small>
+                          <small>{m.note || m.type}</small>
                         </button>
                       </li>
                     ))}

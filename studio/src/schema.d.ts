@@ -9467,7 +9467,7 @@ export interface components {
             hold: boolean;
         };
         /** @enum {string} */
-        MoreId: "cryptohftdata" | "lighter" | "kraken" | "hyperliquid" | "massive";
+        MoreId: "cryptohftdata" | "lighter" | "kraken" | "hyperliquid" | "massive" | "kalshi";
         /** MyAppend */
         MyAppend: {
             /**
@@ -12002,6 +12002,16 @@ export interface components {
             price_step?: string | null;
             /** Size Step */
             size_step?: string | null;
+            /**
+             * Group
+             * @default
+             */
+            group: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
         };
         /** SourceMarkets */
         SourceMarkets: {
@@ -12143,7 +12153,8 @@ export interface components {
              * @default
              */
             venue: string;
-            type: components["schemas"]["GetType"];
+            /** Type */
+            type: components["schemas"]["GetType"] | "event";
             /** Symbol */
             symbol: string;
             /** Base */

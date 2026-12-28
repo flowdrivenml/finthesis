@@ -10,7 +10,7 @@ import pytest
 
 from forge.getdata import engine
 from forge.getdata.more import delete, massive, rules
-from forge.getdata.more.base import Context
+from forge.getdata.more.base import Context, held
 from forge.getdata.targets import SourceTarget
 from forge.shared.errors import FinThesisError
 
@@ -157,7 +157,7 @@ def test_a_next_page_elsewhere_never_gets_the_key(tmp_path: Path) -> None:
         run(ctx, STOCK, "bars-1d", MARCH_2, MARCH_2)
     assert len(server.requests) == 1
     # Half an answer is not kept as days that are here.
-    assert not massive.held(ctx, STOCK.dataset("bars-1d"))
+    assert not held(ctx, STOCK.dataset("bars-1d"))
 
 
 @pytest.mark.parametrize(
@@ -190,10 +190,10 @@ def test_a_day_that_is_not_ready_is_asked_again(tmp_path: Path) -> None:
     server.empty = True
     ctx = ready(tmp_path, server)
     run(ctx, STOCK, "bars-1d", date(2026, 3, 9), date(2026, 3, 9))
-    assert not massive.held(ctx, STOCK.dataset("bars-1d"))
+    assert not held(ctx, STOCK.dataset("bars-1d"))
     # An old day without a trade is complete.
     run(ctx, STOCK, "bars-1d", MARCH_2, MARCH_2)
-    assert massive.held(ctx, STOCK.dataset("bars-1d")) == {MARCH_2}
+    assert held(ctx, STOCK.dataset("bars-1d")) == {MARCH_2}
 
 
 def test_the_plan_asks_nothing_and_says_how_long_the_free_plan_takes(tmp_path: Path) -> None:

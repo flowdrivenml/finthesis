@@ -48,6 +48,9 @@ class SourceMarket(BaseModel):
     number: int | None = None
     price_step: str | None = None
     size_step: str | None = None
+    # The question this market is one answer of, and what to know about it.
+    group: str = ""
+    note: str = ""
 
 
 class SourceChoice(BaseModel):
@@ -169,6 +172,16 @@ def over(ctx: Context, first: date, last: date) -> tuple[date, date]:
     if last < first:
         raise FinThesisError("Choose days that are already over.")
     return first, last
+
+
+def held(ctx: Context, name: str) -> set[date]:
+    """The days whose every page is here, from keys such as ``first_last_0001``."""
+    found: set[date] = set()
+    for file in engine.held_files(ctx.data, name):
+        parts = str(file.get("key") or "").split("_")
+        if len(parts) == 3:
+            found.update(days(date.fromisoformat(parts[0]), date.fromisoformat(parts[1])))
+    return found
 
 
 def start_of(day: date) -> int:

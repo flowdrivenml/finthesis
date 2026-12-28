@@ -393,6 +393,27 @@
    ]
   },
   {
+   "id": "kalshi",
+   "name": "Kalshi",
+   "about": "One market's prices and trades, for your own trading on Kalshi.",
+   "website": "https://kalshi.com",
+   "terms": "Only for your own trading on Kalshi. General research isn't allowed, even on your own computer.",
+   "access": "free",
+   "tag": "",
+   "data": [
+    {
+     "type": "trades",
+     "status": "works",
+     "via": "get-data"
+    },
+    {
+     "type": "bars",
+     "status": "works",
+     "via": "get-data"
+    }
+   ]
+  },
+  {
    "id": "dukascopy",
    "name": "Dukascopy",
    "about": "Forex and other markets, tick by tick.",

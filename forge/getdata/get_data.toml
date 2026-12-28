@@ -304,6 +304,20 @@ detail = "Their own files"
 price = "You pay Amazon"
 note = "Costs money. CryptoHFTData has Hyperliquid free since Sep 2025."
 
+[[market]]
+id = "kalshi"
+group = "Kalshi"
+name = "Kalshi markets"
+tag = ""
+about = "Kalshi data is only for your own trading on Kalshi."
+
+[[market.source]]
+id = "kalshi"
+page = true
+option = "Open and ended markets"
+detail = "One market's prices and trades"
+note = "Only for your own trading on Kalshi."
+
 # Companies, economy and options, through OpenBB 5. Each call was run once.
 # FRED's two need the user's own free key and could not be run here.
 

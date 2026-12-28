@@ -215,16 +215,6 @@ def dataset(target: SourceTarget, data: str, first: date, last: date) -> str:
     return target.dataset(f"{data}-{first}-{last}" if data.endswith("-split") else data)
 
 
-def held(ctx: Context, name: str) -> set[date]:
-    """The days whose every page is here."""
-    found: set[date] = set()
-    for file in engine.held_files(ctx.data, name):
-        parts = str(file.get("key") or "").split("_")
-        if len(parts) == 3:
-            found.update(base.days(date.fromisoformat(parts[0]), date.fromisoformat(parts[1])))
-    return found
-
-
 def chunks(ctx: Context, data: str, missing: list[date]) -> Iterator[tuple[date, date]]:
     """Runs of missing days, each one request or a few. The newest days go alone,
     so that a day that isn't ready yet is asked again later."""
@@ -262,7 +252,7 @@ def _missing(
     ctx: Context, target: SourceTarget, data: str, first: date, last: date
 ) -> tuple[list[date], list[date]]:
     wanted = base.days(first, last)
-    have = held(ctx, dataset(target, data, first, last))
+    have = base.held(ctx, dataset(target, data, first, last))
     return wanted, [d for d in wanted if ctx.refresh or d not in have]
 
 

@@ -29,9 +29,10 @@ MORE_NAMES = {
     "kraken": "Kraken",
     "hyperliquid": "Hyperliquid",
     "massive": "Massive",
+    "kalshi": "Kalshi",
 }
 ALL_NAMES = {**NAMES, **MORE_NAMES}
-type MoreId = Literal["cryptohftdata", "lighter", "kraken", "hyperliquid", "massive"]
+type MoreId = Literal["cryptohftdata", "lighter", "kraken", "hyperliquid", "massive", "kalshi"]
 _SYMBOL = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$"
 _INVERSE_SECTIONS = ("coinm", "inverse", "COIN-FUTURES", "futures_btc")
 
@@ -125,7 +126,8 @@ class SourceTarget(BaseModel):
     source: MoreId
     # The exchange inside the source, when it has several.
     venue: str = Field(default="", pattern=r"^[a-z0-9_]{0,40}$")
-    type: GetType
+    # "event": one contract of a question, such as Kalshi's.
+    type: GetType | Literal["event"]
     # Exactly as the source's list writes it. It only ever reaches an address encoded.
     symbol: str = Field(pattern=r"^[^\x00-\x20\\]{1,60}$")
     base: str | None = None

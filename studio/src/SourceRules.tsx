@@ -11,9 +11,10 @@ export function RulesText({ rules }: { rules: Rules }) {
   return (
     <>
       <h2 className="ms-rules-title">{rules.title}</h2>
-      {!!rules.lines?.length && (
+      {rules.lines?.length === 1 && <p>{rules.lines[0]}</p>}
+      {(rules.lines?.length ?? 0) > 1 && (
         <ol>
-          {rules.lines.map((line) => (
+          {rules.lines!.map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ol>

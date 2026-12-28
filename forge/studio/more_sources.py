@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from forge.getdata import engine, more, use
 from forge.getdata.jobs import GetJob, GetKind, GetPart, Queue
-from forge.getdata.more import cryptohftdata, delete, hyperliquid, massive, rules
+from forge.getdata.more import cryptohftdata, delete, hyperliquid, kalshi, massive, rules
 from forge.getdata.more.base import Rules, SourceInfo, SourceMarket, SourcePlan, Web
 from forge.getdata.targets import SourceTarget
 from forge.lab import editors, projects
@@ -23,6 +23,9 @@ from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 
 _SHOWN = 30
+# A search can find several questions, each with several markets.
+_FOUND = 100
+_SEARCHES = {"massive": massive.search, "kalshi": kalshi.search}
 _KEY = re.compile(r"[A-Za-z0-9._~+/=-]{8,512}")
 _Part = Annotated[str, Query(pattern=r"^[a-z0-9_-]{0,40}$")]
 
@@ -127,7 +130,7 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
                 {
                     "source": id,
                     "venue": body.venue,
-                    **known[symbol].model_dump(exclude={"label"}),
+                    **known[symbol].model_dump(exclude={"label", "group", "note"}),
                 }
             )
             for symbol in dict.fromkeys(body.symbols)
@@ -198,7 +201,7 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
             ctx = downloads.context(source=id)
             matches: list[SourceMarket] = []
             if chosen.INFO.searches:
-                found = matches = await massive.search(ctx, body.data, body.search)
+                found = matches = await _SEARCHES[id](ctx, body.data, body.search)
                 # What was found before stays, so that chosen symbols are still known.
                 known = {m.symbol: m for m in read(id, body.venue, body.data)[1]}
                 found = list((known | {m.symbol: m for m in found}).values())
@@ -225,7 +228,7 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
         # The source matched these itself; an exact symbol goes first.
         matches.sort(key=lambda m: m.symbol.lower() != body.search.strip().lower())
         return SourceMarkets(
-            read=datetime.now(UTC).date(), total=len(matches), found=matches[:_SHOWN]
+            read=datetime.now(UTC).date(), total=len(matches), found=matches[:_FOUND]
         )
 
     async def planned(id: str, body: SourceRequest) -> tuple[list[SourceTarget], SourcePlan]:

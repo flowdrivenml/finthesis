@@ -44,3 +44,7 @@
   list-style: decimal;
 }
 
+.ms-question {
+  margin: 0.75rem 0 0.25rem;
+  font-weight: 600;
+}
