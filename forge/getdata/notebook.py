@@ -43,6 +43,14 @@ import polars as pl
 def files_of(folder, day):
     \"\"\"The original files of a dataset that hold one UTC day, oldest first.\"\"\"
     folder = Path(folder)
+    try:
+        # FinThesis notes which files were read, so a later run can say what changed.
+        from forge.datastore.reads import day_files
+    except ImportError:
+        pass
+    else:
+        if (same := day_files(folder, day)) is not None:
+            return same
     dataset = json.loads((folder / "dataset.json").read_text())
     latest = max(dataset["versions"], key=lambda version: version["version"])
     start = int(datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp()) * 10**9

@@ -223,7 +223,7 @@ def _key(file: File) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _marked(file: File) -> bool:
+def is_deleted(file: File) -> bool:
     """Whether the user deleted this file; a version that still names it does not use it."""
     return bool((file.model_extra or {}).get("deleted"))
 
@@ -304,7 +304,7 @@ class Store:
     def deleted(self, dataset: Dataset, version: Version) -> bool:
         """Whether some files of this version were deleted by the user."""
         return any(
-            _marked(file) and not self.location(dataset, file).exists() for file in version.files
+            is_deleted(file) and not self.location(dataset, file).exists() for file in version.files
         )
 
     def entries(self) -> list[Entry]:
@@ -757,7 +757,7 @@ class Store:
                     path = self.location(dataset, file)
                     if cut and (cut.files is None or file.path in cut.files):
                         chosen.append((dataset, version, file, path))
-                    elif not _marked(file):
+                    elif not is_deleted(file):
                         used.add(path.resolve())
         for dataset, version, file, path in chosen:
             real = path.resolve()
@@ -960,7 +960,7 @@ class Store:
             for _, dataset in self._everything()
             for version in dataset.versions
             for file in version.files
-            if not _marked(file)
+            if not is_deleted(file)
         }
         found: dict[Path, tuple[int, int]] = {}
         for path, was in noted.items():

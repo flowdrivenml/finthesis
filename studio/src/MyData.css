@@ -471,3 +471,12 @@ button.md-danger:not(:disabled) {
     padding: 0;
   }
 }
+
+.md-reader {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.md-reader p {
+  margin: 0;
+}

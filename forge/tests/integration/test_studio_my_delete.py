@@ -412,11 +412,11 @@ def test_hundreds_at_once(context: ApplicationContext) -> None:
     for name in names:
         put(store, name, WEEK[0], WEEK[1])
     store.rebuild()
-    began = time.perf_counter()
+    began = time.process_time()
     results = click(Deleting(one(context)), *(f"raw/{name}" for name in names))
     assert all(r.done for r in results) and store.names() == []
-    # Generous for a busy computer; it must not grow with the square of the list.
-    assert time.perf_counter() - began < 10
+    # Its own work only, however busy the computer is; it must not grow with the square of the list.
+    assert time.process_time() - began < 10
 
 
 def test_several_with_one_in_use_and_a_shared_file(

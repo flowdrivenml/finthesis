@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { BookOpen, RefreshCw, Scale } from "lucide-react";
-import { api, type Workspace } from "./api";
+import { api, post, type Workspace } from "./api";
 import type { components } from "./schema";
 
 type Page = components["schemas"]["HistoryPage"];
@@ -45,6 +45,29 @@ function Observations({ rows }: { rows: Observation[] }) {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** The notebook reads exactly the files of this result again. */
+function SameFiles({ path }: { path: string }) {
+  const use = useMutation({
+    mutationFn: () =>
+      post<components["schemas"]["SameFiles"]>(path + "/same-files", {}),
+  });
+  return (
+    <div className="mt-2">
+      {use.data ? (
+        <p role="status">
+          {use.data.notebook.replace("notebooks/", "")} reads the files of this
+          result again. Run it, or choose the new files in My data.
+        </p>
+      ) : (
+        <button disabled={use.isPending} onClick={() => use.mutate()}>
+          Use the same files again
+        </button>
+      )}
+      {use.error && <p role="alert">{use.error.message}</p>}
     </div>
   );
 }
@@ -124,6 +147,9 @@ function Details({
                             <li key={change}>{change}</li>
                           ))}
                         </ul>
+                      )}
+                      {item.same_files && !data.second && (
+                        <SameFiles path={path.split("?")[0]!} />
                       )}
                     </div>
                     <Observations rows={item.rows} />

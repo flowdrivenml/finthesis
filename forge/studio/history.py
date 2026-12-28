@@ -8,13 +8,17 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from forge.datastore import reads
+from forge.datastore.store import Store
 from forge.lab import Research, tracking
 from forge.lab.optimization import baselines
 from forge.lab.tracking import registry
 from forge.shared.database.connection import database_connection, database_dsn
+from forge.shared.errors import FinThesisError
 from forge.shared.presentation.redaction import sensitive_field
 from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
+from forge.studio import my_reads
 
 LIMIT = 25
 type Offset = Annotated[int, Query(ge=0, le=10_000_000)]
@@ -40,6 +44,12 @@ class Evidence(BaseModel):
     rows: list[Observation]
     changes: list[str]
     truncated: bool
+    # The notebook can be told to read this result's files again.
+    same_files: bool = False
+
+
+class SameFiles(BaseModel):
+    notebook: str
 
 
 class Results(BaseModel):
@@ -91,6 +101,26 @@ def _evidence(record: dict[str, Any], digest: str, changes: tuple[str, ...] = ()
         changes=[text(item) for item in changes[:limit]],
         truncated=truncated or len(changes) > limit,
     )
+
+
+def _with_data(found: Evidence, store: Store, payload: dict[str, Any]) -> Evidence:
+    """What the result read from My data, and what a new run would read instead."""
+    for read in my_reads.of_result(payload):
+        count = read.omitted or len(read.files)
+        found.rows.append(
+            Observation(
+                section="data",
+                label=text(read.name),
+                value=", ".join(
+                    filter(None, (f"{count:,} file{'' if count == 1 else 's'}", reads.span(read)))
+                ),
+            )
+        )
+        found.changes += [
+            f"{text(read.name)}: {part}" for part in my_reads.said(store, read) if part
+        ]
+        found.same_files = my_reads.notebook_of(payload) is not None
+    return found
 
 
 def _comparison(record: dict[str, Any]) -> list[Observation]:
@@ -220,7 +250,38 @@ def router(context: ApplicationContext) -> APIRouter:
             ) from exc
         if saved.manifest["sha256"] != digest:
             raise HTTPException(409, "The snapshot changed. Refresh the list.")
-        return Results(first=_evidence(saved.manifest["result"], digest, saved.changes))
+        payload = saved.manifest["result"]
+        return Results(
+            first=_with_data(_evidence(payload, digest, saved.changes), Store(paths), payload)
+        )
+
+    @api.post("/snapshots/{run}/same-files")
+    def same_files(project: UUID, run: UUID) -> SameFiles:
+        try:
+            saved = tracking.inspect(resolve(project), run)
+            return SameFiles(
+                notebook=my_reads.use_result(context, project, saved.manifest["result"])
+            )
+        except (FinThesisError, ValueError, OSError) as error:
+            raise HTTPException(409, str(error)) from None
+
+    @api.post("/results/{result}/same-files")
+    async def registered_files(project: UUID, result: UUID) -> SameFiles:
+        async with database_connection(database_dsn(paths.root)) as connection:
+            try:
+                record = await registry.detail(connection, result)
+            except (ValueError, KeyError) as error:
+                raise HTTPException(409, "Refresh the list.") from error
+        if record["project_id"] != str(project):
+            raise HTTPException(409, "Select results belonging to this project.")
+        try:
+            return SameFiles(
+                notebook=await asyncio.to_thread(
+                    my_reads.use_result, context, project, record["payload"]
+                )
+            )
+        except (FinThesisError, OSError) as error:
+            raise HTTPException(409, str(error)) from None
 
     @api.get("/results")
     async def results(project: UUID, offset: Offset = 0) -> HistoryPage:
@@ -247,7 +308,8 @@ def router(context: ApplicationContext) -> APIRouter:
         def evidence(record: dict[str, Any]) -> Evidence:
             if record["project_id"] != str(project):
                 raise HTTPException(409, "Select results belonging to this project.")
-            return _evidence(record["payload"], record["digest"])
+            payload = record["payload"]
+            return _with_data(_evidence(payload, record["digest"]), Store(paths), payload)
 
         async with database_connection(database_dsn(paths.root)) as connection:
             try:

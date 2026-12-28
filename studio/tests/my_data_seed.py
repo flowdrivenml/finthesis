@@ -10,10 +10,14 @@ import sys
 import zipfile
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from uuid import uuid4
 
+from forge.datastore import reads
 from forge.datastore.store import Store
 from forge.getdata import use
-from forge.lab import projects
+from forge.lab import Research, projects
+from forge.lab.tracking import Metric, prepare, publish
+from forge.shared.paths import ProjectPaths
 from forge.startup.context import build_context
 
 DAY = 86_400 * 10**9
@@ -173,6 +177,16 @@ def seed(store: Store, own: Path) -> None:
     store.rebuild()
 
 
+def result(paths: ProjectPaths, store: Store, project: str) -> None:
+    """A saved result from before the last 30 days were downloaded."""
+    trades = store.load("bybit/linear/ethusdt/trades", "raw")
+    asked = reads.Read(kind="raw", name=trades.name)
+    reads.noted(trades, asked, reads.current(trades, asked)[:-30])
+    research = Research.open(project, root=paths.root, notebook="first.ipynb")
+    metrics = {"sharpe": Metric(value=1.4, meaning="Sharpe ratio", unit="ratio")}
+    publish(research, prepare(research, uuid4(), metrics=metrics))
+
+
 def main() -> None:
     if not Path.home().name.startswith("finthesis-studio-"):
         raise RuntimeError("Only for a temporary test home.")
@@ -208,6 +222,8 @@ def main() -> None:
         projects.notebook(context.paths, made.id, "first")
         for name in names:
             use.record(store, made, name)
+        if project == "night_momentum":
+            result(context.paths, store, made.id)
         print(made.id)
 
 

@@ -428,3 +428,52 @@ test("delete: some days, everything, several", { timeout: 110_000 }, () =>
     assert.equal(outside(), 0);
   }),
 );
+
+test(
+  "a saved result: the same files or the new ones",
+  { timeout: 110_000 },
+  () =>
+    studio(async ({ page, seed, shot, themes, fits, go, outside }) => {
+      await seed();
+      await go("/my-data?open=raw/bybit/linear/ethusdt/trades");
+      const part = page.getByRole("region", {
+        name: "Notebooks that read other files now",
+      });
+      await part
+        .getByText("This now reads 30 more days than the saved result.")
+        .waitFor();
+      await part.scrollIntoViewIfNeeded();
+      await themes("same-files");
+      const same = part.getByRole("button", { name: "Same files as before" });
+      await same.focus();
+      await page.keyboard.press("Enter");
+      await part
+        .getByText("Reads the same files as the saved result.")
+        .waitFor();
+      await part.getByRole("button", { name: "Use the new files" }).click();
+      // Nothing is different any more, so nothing is said.
+      await part.waitFor({ state: "detached" });
+
+      // The result itself still knows its files.
+      await go("/results");
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: /night.momentum/i }).click();
+      await page.getByRole("button", { name: "Local snapshots" }).click();
+      await page.getByRole("button", { name: "Verify files" }).click();
+      await page.getByText(/This now reads 30 more days than/).waitFor();
+      await page
+        .getByRole("button", { name: "Use the same files again" })
+        .click();
+      await page
+        .getByText(/first.ipynb reads the files of this result again/)
+        .waitFor();
+      await shot("result-files");
+      await page.setViewportSize({ width: 390, height: 844 });
+      await go("/my-data?open=raw/bybit/linear/ethusdt/trades");
+      await part
+        .getByText("Reads the same files as the saved result.")
+        .waitFor();
+      await fits();
+      assert.equal(outside(), 0);
+    }),
+);

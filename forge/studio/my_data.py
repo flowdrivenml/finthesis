@@ -48,6 +48,7 @@ from forge.studio.my_dataset import (
     target_of,
 )
 from forge.studio.my_delete import Deleting, MyDelete, MyDeleteAsk, MyDeleted, MyDeletePlan
+from forge.studio.my_reads import MyChoice, MyRead, choose, readers
 from forge.studio.my_rows import MyRows, rows
 
 PAGE = 50
@@ -466,9 +467,21 @@ def _call(dataset: Dataset) -> tuple[str, str]:
     return f'data("{dataset.name}", kind="raw")', variable + "_files"
 
 
+def _follows(text: str, folder: str) -> bool:
+    """Whether the notebook opens the folder with a reader that notes what it read.
+
+    Notebooks made before that was noted get a new cell when the user asks for one.
+    """
+    cells = re.split(r'(?m)^@app\.cell|"cell_type"', text.replace('\\"', '"'))
+    noting = [cell for cell in cells if "forge.datastore.reads" in cell]
+    # Get data's own notebooks have the reader in a cell that the others share.
+    shared = any("def read_" not in cell for cell in noting)
+    return any(folder in cell and (shared or cell in noting) for cell in cells)
+
+
 def with_dataset(store: Store, text: str, python: bool, dataset: Dataset) -> tuple[str, str, bool]:
     if dataset.kind == "raw" and (source := _source(store, dataset)):
-        if repr(str(source.folder)) in text:
+        if _follows(text, repr(str(source.folder))):
             return text, "", False
         code, variable, function = notebook.loader(source, text)
         return _with_cell(text, python, code, [variable, function]), variable, True
@@ -679,6 +692,22 @@ def router(
             return chosen.get(body)
         except (FinThesisError, OSError) as error:
             raise refuse(error) from None
+
+    @api.get("/readers")
+    def who_reads(id: str) -> list[MyRead]:
+        try:
+            both = chosen.pair(id).both
+            return readers(context, [(held.dataset.kind, held.dataset.name) for held in both])
+        except (FinThesisError, OSError) as error:
+            raise refuse(error) from None
+
+    @api.post("/readers")
+    def choose_files(body: MyChoice) -> MyChoice:
+        try:
+            choose(context, body)
+        except (FinThesisError, OSError) as error:
+            raise refuse(error) from None
+        return body
 
     @api.post("/work/{action}")
     def begin(action: Literal["look", "convert", "check"], body: MyOne) -> MyWork:

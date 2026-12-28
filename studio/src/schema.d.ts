@@ -1935,6 +1935,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-data/readers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who Reads */
+        get: operations["who_reads_api_v1_my_data_readers_get"];
+        put?: never;
+        /** Choose Files */
+        post: operations["choose_files_api_v1_my_data_readers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/my-data/work/{action}": {
         parameters: {
             query?: never;
@@ -5308,6 +5326,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/history/{project}/snapshots/{run}/same-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Same Files */
+        post: operations["same_files_api_v1_history__project__snapshots__run__same_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/history/{project}/results/{result}/same-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registered Files */
+        post: operations["registered_files_api_v1_history__project__results__result__same_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/history/{project}/results": {
         parameters: {
             query?: never;
@@ -7323,6 +7375,11 @@ export interface components {
             changes: string[];
             /** Truncated */
             truncated: boolean;
+            /**
+             * Same Files
+             * @default false
+             */
+            same_files: boolean;
         };
         /** Exchanges */
         Exchanges: {
@@ -9564,6 +9621,23 @@ export interface components {
             /** Added */
             added: boolean;
         };
+        /** MyChoice */
+        MyChoice: {
+            /** Id */
+            id: string;
+            /**
+             * Project
+             * Format: uuid
+             */
+            project: string;
+            /** Notebook */
+            notebook: string;
+            /**
+             * Use
+             * @enum {string}
+             */
+            use: "same" | "new";
+        };
         /** MyColumn */
         MyColumn: {
             /** Name */
@@ -9830,6 +9904,35 @@ export interface components {
             sources: string[];
             /** Types */
             types: string[];
+        };
+        /** MyRead */
+        MyRead: {
+            /** Id */
+            id: string;
+            /** Project */
+            project: string;
+            /** Project Name */
+            project_name: string;
+            /** Notebook */
+            notebook: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "original" | "standard";
+            /** Files */
+            files: number;
+            /** Result */
+            result: string | null;
+            /**
+             * Use
+             * @enum {string}
+             */
+            use: "same" | "new";
+            /** Different */
+            different: string;
+            /** Lost */
+            lost: string;
         };
         /** MyRow */
         MyRow: {
@@ -11812,6 +11915,11 @@ export interface components {
         Safety: {
             /** Packages */
             packages: components["schemas"]["forge__lab__discovery__osv__Wanted"][];
+        };
+        /** SameFiles */
+        SameFiles: {
+            /** Notebook */
+            notebook: string;
         };
         /** Sample */
         Sample: {
@@ -16745,6 +16853,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GetJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    who_reads_api_v1_my_data_readers_get: {
+        parameters: {
+            query: {
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_files_api_v1_my_data_readers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyChoice"];
                 };
             };
             /** @description Validation Error */
@@ -23130,6 +23302,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Results"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    same_files_api_v1_history__project__snapshots__run__same_files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SameFiles"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    registered_files_api_v1_history__project__results__result__same_files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                result: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SameFiles"];
                 };
             };
             /** @description Validation Error */

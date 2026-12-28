@@ -82,6 +82,85 @@ function Problem({ set, path }: { set: Set; path: string }) {
   ) : null;
 }
 
+/** Notebooks that read this data, when a new run would read other files. */
+function Readers({ row }: { row: Row }) {
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: ["my-data", "readers", row.id],
+    queryFn: ({ signal }) =>
+      api<Schema["MyRead"][]>(
+        "/my-data/readers?" + new URLSearchParams({ id: row.id }).toString(),
+        signal,
+      ),
+  });
+  const choose = useMutation({
+    mutationFn: (body: Schema["MyChoice"]) => post("/my-data/readers", body),
+    onSettled: () =>
+      client.invalidateQueries({ queryKey: ["my-data", "readers"] }),
+  });
+  if (query.error) return <p role="alert">{query.error.message}</p>;
+  const shown = query.data?.filter(
+    (read) => read.different || read.use === "same",
+  );
+  if (!shown?.length) return null;
+  return (
+    <section aria-label="Notebooks that read other files now">
+      <h3>Same files or new ones</h3>
+      {shown.map((read) => {
+        const key = read.project + read.notebook + read.id;
+        const say = (use: "same" | "new") => () =>
+          choose.mutate({
+            id: read.id,
+            project: read.project,
+            notebook: read.notebook,
+            use,
+          });
+        return (
+          <div key={key} className="md-reader">
+            <p>
+              <strong>{notebookTitle(read.notebook)}</strong>
+              <span className="muted">
+                {" "}
+                in {displayName(read.project_name)}
+              </span>
+            </p>
+            <p>
+              {read.use === "same"
+                ? `Reads the same files as ${read.result ? "the saved result" : "before"}.`
+                : read.different}
+            </p>
+            {read.lost && <p className="muted">{read.lost}</p>}
+            <div className="row">
+              {read.use === "new" && (
+                <button
+                  type="button"
+                  disabled={!!read.lost || choose.isPending}
+                  onClick={say("same")}
+                >
+                  Same files as before
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={choose.isPending}
+                onClick={say("new")}
+              >
+                Use the new files
+              </button>
+            </div>
+            {choose.error &&
+              choose.variables.id === read.id &&
+              choose.variables.notebook === read.notebook && (
+                <p role="alert">{choose.error.message}</p>
+              )}
+          </div>
+        );
+      })}
+      <p className="muted">Run the notebook again after you choose.</p>
+    </section>
+  );
+}
+
 function UseInNotebook({
   about,
   workspace,
@@ -853,6 +932,7 @@ export default function MyDataSet({
             </p>
             {!a.keep && <Keep about={a} />}
           </section>
+          <Readers row={row} />
           {a.terms && (
             <p className="muted md-terms">
               {/^https?:/.test(a.terms) ? (
