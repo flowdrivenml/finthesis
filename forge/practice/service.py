@@ -7,6 +7,7 @@ or saying "I don't know", and none to mark anything as known.
 from __future__ import annotations
 
 import json
+import re
 import random
 import sqlite3
 import tomllib
@@ -810,6 +811,11 @@ class Practice:
                                 card=c.id,
                                 name=view.idea(c.idea).name,
                                 kind=c.kind,
+                                # A word card can be asked either way round; do not give it away.
+                                # A number card's numbers are only chosen when it is asked.
+                                question=""
+                                if c.kind == "word"
+                                else re.sub(r"\{\w+\}", "…", c.question),
                             )
                             for c in mine
                         ],

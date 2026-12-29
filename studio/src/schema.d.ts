@@ -12928,6 +12928,8 @@ export interface components {
             /** Name */
             name: string;
             kind: components["schemas"]["forge__practice__cards__Kind"];
+            /** Question */
+            question: string;
         };
         /** PracticeSubjects */
         PracticeSubjects: {

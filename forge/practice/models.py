@@ -140,6 +140,7 @@ class PracticeSubjectCard(BaseModel):
     card: str
     name: str
     kind: Kind
+    question: str
 
 
 class PracticeSubject(BaseModel):

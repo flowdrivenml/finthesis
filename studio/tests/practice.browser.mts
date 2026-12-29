@@ -165,7 +165,7 @@ test(
       await button("Check").click();
       await page.getByRole("button", { name: /Forgot/ }).waitFor();
       await shot("kind-code");
-      await ask(/Finding bugs/, /Looking into the future/);
+      await ask(/Finding bugs/, /This test looks into the future/);
       await button("profit = signal * ret").click();
       await button("Check").click();
       await page.getByRole("heading", { name: "Right" }).waitFor();

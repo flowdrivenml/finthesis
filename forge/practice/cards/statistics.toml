@@ -6,9 +6,175 @@ name = "p-value"
 also = ["p value"]
 
 [[idea]]
+id = "null-hypothesis"
+name = "Null hypothesis"
+also = ["H0"]
+
+[[idea]]
+id = "significance"
+name = "Statistical significance"
+also = ["significant"]
+first = ["p-value"]
+
+[[idea]]
 id = "standard-error"
 name = "Standard error"
 also = ["SE"]
+first = ["standard-deviation"]
+
+[[idea]]
+id = "confidence-interval"
+name = "Confidence interval"
+also = ["CI"]
+first = ["standard-error"]
+
+[[idea]]
+id = "errors-types"
+name = "Type I and type II errors"
+also = ["false positive", "false negative"]
+first = ["null-hypothesis"]
+
+[[idea]]
+id = "power"
+name = "Statistical power"
+also = ["power"]
+first = ["errors-types"]
+
+[[idea]]
+id = "sampling-bias"
+name = "Sampling bias"
+
+[[idea]]
+id = "selection-bias"
+name = "Selection bias"
+first = ["sampling-bias"]
+
+[[idea]]
+id = "survivorship-bias"
+name = "Survivorship bias"
+first = ["selection-bias"]
+
+[[idea]]
+id = "variance-sample"
+name = "Spread: variance"
+also = ["sample variance"]
+
+[[idea]]
+id = "standard-deviation"
+name = "Standard deviation"
+also = ["SD"]
+first = ["variance-sample"]
+
+[[idea]]
+id = "bessel"
+name = "Dividing by n − 1"
+also = ["Bessel's correction"]
+first = ["variance-sample"]
+
+[[idea]]
+id = "median"
+name = "Median"
+
+[[idea]]
+id = "correlation"
+name = "Correlation"
+also = ["Pearson r"]
+first = ["standard-deviation"]
+
+[[idea]]
+id = "causation"
+name = "Correlation is not causation"
+first = ["correlation"]
+
+[[idea]]
+id = "rank-correlation"
+name = "Rank correlation"
+also = ["Spearman"]
+first = ["correlation"]
+
+[[idea]]
+id = "large-numbers"
+name = "Law of large numbers"
+
+[[idea]]
+id = "central-limit"
+name = "Central limit theorem"
+also = ["CLT"]
+first = ["large-numbers"]
+
+[[idea]]
+id = "multiple-testing"
+name = "Testing many ideas"
+also = ["multiple comparisons"]
+first = ["p-value"]
+
+[[idea]]
+id = "bonferroni"
+name = "Bonferroni correction"
+first = ["multiple-testing"]
+
+[[idea]]
+id = "fdr"
+name = "False discovery rate"
+also = ["FDR"]
+first = ["multiple-testing"]
+
+[[idea]]
+id = "data-dredging"
+name = "Data dredging"
+also = ["p-hacking", "data snooping"]
+first = ["multiple-testing"]
+
+[[idea]]
+id = "overfitting"
+name = "Overfitting"
+
+[[idea]]
+id = "cross-validation"
+name = "Cross-validation"
+first = ["overfitting"]
+
+[[idea]]
+id = "conditional-probability"
+name = "Conditional share"
+also = ["conditional probability"]
+
+[[idea]]
+id = "bayes"
+name = "Bayes and base rates"
+also = ["base rate fallacy", "Bayes' theorem"]
+first = ["conditional-probability"]
+
+[[idea]]
+id = "independence"
+name = "Independent events"
+
+[[idea]]
+id = "expected-value"
+name = "Expected value of a bet"
+also = ["expectation"]
+
+[[idea]]
+id = "regression-to-mean"
+name = "Regression toward the mean"
+
+[[idea]]
+id = "fat-tails"
+name = "Fat tails"
+also = ["kurtosis"]
+first = ["standard-deviation"]
+
+[[idea]]
+id = "autocorrelation"
+name = "Autocorrelation"
+also = ["serial correlation"]
+first = ["correlation"]
+
+[[idea]]
+id = "bootstrap"
+name = "Bootstrap"
+also = ["resampling"]
+first = ["standard-error"]
 
 [[card]]
 id = "stat-p-value"
@@ -21,6 +187,46 @@ source = "https://www.itl.nist.gov/div898/handbook/prc/section1/prc131.htm"
 source_name = "NIST handbook: tests of hypotheses"
 
 [[card]]
+id = "stat-p-large"
+idea = "p-value"
+kind = "say"
+question = "A test gives p = 0.40. Does that show there is no effect?"
+answer = "No. It shows the data are not surprising if there is no effect. A small or noisy sample can miss a real one."
+more = "Absence of evidence is not evidence of absence."
+source = "https://en.wikipedia.org/wiki/P-value"
+source_name = "Wikipedia: P-value"
+
+[[card]]
+id = "stat-null"
+idea = "null-hypothesis"
+kind = "say"
+question = "What is a null hypothesis?"
+answer = "The starting claim a test tries to find evidence against, often that there is no effect or no difference."
+more = "Failing to reject it does not prove it."
+source = "https://en.wikipedia.org/wiki/Null_hypothesis"
+source_name = "Wikipedia: Null hypothesis"
+
+[[card]]
+id = "stat-significance"
+idea = "significance"
+kind = "say"
+question = "What does “significant at the 5% level” say about a result?"
+answer = "Its p-value is below 0.05: results this extreme would be rare if the null hypothesis were true."
+more = "It says nothing about whether the effect is large enough to matter."
+source = "https://en.wikipedia.org/wiki/Statistical_significance"
+source_name = "Wikipedia: Statistical significance"
+
+[[card]]
+id = "stat-se-meaning"
+idea = "standard-error"
+kind = "say"
+question = "What does the standard error of a mean tell you?"
+answer = "How much the sample mean would vary if you drew new samples of the same size."
+more = "It is about the estimate. The standard deviation is about the values."
+source = "https://en.wikipedia.org/wiki/Standard_error"
+source_name = "Wikipedia: Standard error"
+
+[[card]]
 id = "stat-standard-error"
 idea = "standard-error"
 kind = "number"
@@ -30,3 +236,363 @@ maker = "standard-error"
 more = "The standard error shrinks as the sample grows. The standard deviation of the values does not. This assumes the values are independent."
 source = "https://en.wikipedia.org/wiki/Standard_error"
 source_name = "Wikipedia: Standard error"
+
+[[card]]
+id = "stat-ci"
+idea = "confidence-interval"
+kind = "say"
+question = "What does “95%” refer to in a 95% confidence interval?"
+answer = "To the method: over many repeated samples, about 95% of the intervals built this way would contain the true value."
+more = "It is not the chance that the true value lies in this one interval."
+source = "https://en.wikipedia.org/wiki/Confidence_interval"
+source_name = "Wikipedia: Confidence interval"
+
+[[card]]
+id = "stat-ci-upper"
+idea = "confidence-interval"
+kind = "number"
+question = "A mean is {mean} and its standard error is {se}. Using mean ± 1.96 standard errors, what is the upper end of the 95% interval?"
+answer = "{mean} + 1.96 × {se} = {upper}"
+maker = "ci-upper"
+more = "1.96 comes from the normal distribution, so this is an approximation for large samples."
+source = "https://en.wikipedia.org/wiki/Confidence_interval"
+source_name = "Wikipedia: Confidence interval"
+
+[[card]]
+id = "stat-type-one"
+idea = "errors-types"
+kind = "say"
+question = "What is a type I error?"
+answer = "Rejecting a null hypothesis that is true: a false alarm."
+more = ""
+source = "https://en.wikipedia.org/wiki/Type_I_and_type_II_errors"
+source_name = "Wikipedia: Type I and type II errors"
+
+[[card]]
+id = "stat-type-two"
+idea = "errors-types"
+kind = "say"
+question = "What is a type II error?"
+answer = "Failing to reject a null hypothesis that is false: a miss."
+more = ""
+source = "https://en.wikipedia.org/wiki/Type_I_and_type_II_errors"
+source_name = "Wikipedia: Type I and type II errors"
+
+[[card]]
+id = "stat-power"
+idea = "power"
+kind = "say"
+question = "What is the power of a test, and what raises it?"
+answer = "The chance of finding an effect that really exists. More data, a larger effect and less noise raise it."
+more = "A test with little power that finds nothing tells you very little."
+source = "https://en.wikipedia.org/wiki/Power_(statistics)"
+source_name = "Wikipedia: Power (statistics)"
+
+[[card]]
+id = "stat-sampling-bias"
+idea = "sampling-bias"
+kind = "say"
+question = "What is sampling bias?"
+answer = "Collecting data so that some members of the population are more likely to be included than others, so the sample misleads."
+more = "A bigger biased sample is still biased."
+source = "https://en.wikipedia.org/wiki/Sampling_bias"
+source_name = "Wikipedia: Sampling bias"
+
+[[card]]
+id = "stat-selection-bias"
+idea = "selection-bias"
+kind = "say"
+question = "You test your idea only on the coins that are still traded today. Which problem is that?"
+answer = "Selection bias: the choice of what to analyse depends on how things turned out, so the result can look better than it was."
+more = "Choose the universe as it was known at each date."
+source = "https://en.wikipedia.org/wiki/Selection_bias"
+source_name = "Wikipedia: Selection bias"
+
+[[card]]
+id = "stat-survivorship"
+idea = "survivorship-bias"
+kind = "say"
+question = "Why can the average return of funds that exist today overstate how funds did?"
+answer = "Funds that did badly and closed are missing, so only the survivors are averaged."
+more = "The same happens with delisted stocks and coins."
+source = "https://en.wikipedia.org/wiki/Survivorship_bias"
+source_name = "Wikipedia: Survivorship bias"
+
+[[card]]
+id = "stat-variance"
+idea = "variance-sample"
+kind = "number"
+question = "What is the sample variance (divide by n − 1) of {xs}?"
+answer = "The mean is {mean}. The squared distances add to {total}, and divided by {freedom} that is {value}."
+maker = "variance"
+more = "Dividing by n instead gives a smaller number. Libraries differ in which they use by default."
+source = "https://en.wikipedia.org/wiki/Variance"
+source_name = "Wikipedia: Variance"
+
+[[card]]
+id = "stat-sd"
+idea = "standard-deviation"
+kind = "say"
+question = "What does a standard deviation measure, and in which unit?"
+answer = "How far values typically lie from their average, in the same unit as the values."
+more = "It is the square root of the variance."
+source = "https://en.wikipedia.org/wiki/Standard_deviation"
+source_name = "Wikipedia: Standard deviation"
+
+[[card]]
+id = "stat-bessel"
+idea = "bessel"
+kind = "say"
+question = "Why is a sample variance often divided by n − 1 instead of n?"
+answer = "The mean is estimated from the same data, which makes the squared distances too small on average. n − 1 corrects this."
+more = "It matters most for small samples."
+source = "https://en.wikipedia.org/wiki/Bessel's_correction"
+source_name = "Wikipedia: Bessel's correction"
+
+[[card]]
+id = "stat-median"
+idea = "median"
+kind = "number"
+question = "What is the median of {xs}?"
+answer = "In order: {sorted}. The middle one is {value}."
+maker = "median"
+more = "Sort first. The middle of the list as written is not the median."
+source = "https://en.wikipedia.org/wiki/Median"
+source_name = "Wikipedia: Median"
+
+[[card]]
+id = "stat-median-outlier"
+idea = "median"
+kind = "say"
+question = "One value in a list becomes a hundred times larger. What happens to the mean and to the median?"
+answer = "The mean can move a lot. The median barely moves, or not at all."
+more = "For data with a few huge values, the median often describes a typical case better."
+source = "https://en.wikipedia.org/wiki/Median"
+source_name = "Wikipedia: Median"
+
+[[card]]
+id = "stat-correlation"
+idea = "correlation"
+kind = "say"
+question = "What does a Pearson correlation of 0 rule out, and what not?"
+answer = "It rules out a straight-line relationship, but not other kinds. y can depend fully on x and still have zero correlation."
+more = "Look at a plot before trusting one number."
+source = "https://en.wikipedia.org/wiki/Pearson_correlation_coefficient"
+source_name = "Wikipedia: Pearson correlation coefficient"
+
+[[card]]
+id = "stat-correlation-number"
+idea = "correlation"
+kind = "number"
+question = "Two series have a covariance of {cov} and standard deviations of {sx} and {sy}. What is their correlation?"
+answer = "{cov} ÷ ({sx} × {sy}) = {value}"
+maker = "correlation"
+more = "Correlation has no unit and lies between −1 and 1."
+source = "https://en.wikipedia.org/wiki/Pearson_correlation_coefficient"
+source_name = "Wikipedia: Pearson correlation coefficient"
+
+[[card]]
+id = "stat-causation"
+idea = "causation"
+kind = "say"
+question = "Two things are strongly correlated. Name two explanations other than “the first causes the second”."
+answer = "The second causes the first, or a third thing drives both. It can also be chance, or how the data were selected."
+more = ""
+source = "https://en.wikipedia.org/wiki/Correlation_does_not_imply_causation"
+source_name = "Wikipedia: Correlation does not imply causation"
+
+[[card]]
+id = "stat-spearman"
+idea = "rank-correlation"
+kind = "say"
+question = "How does Spearman's rank correlation differ from Pearson's?"
+answer = "It correlates the ranks instead of the values, so it measures whether one tends to rise when the other does, in a straight line or not."
+more = "It is less moved by a few extreme values."
+source = "https://en.wikipedia.org/wiki/Spearman's_rank_correlation_coefficient"
+source_name = "Wikipedia: Spearman's rank correlation coefficient"
+
+[[card]]
+id = "stat-lln"
+idea = "large-numbers"
+kind = "say"
+question = "What does the law of large numbers say?"
+answer = "The average of many independent draws from the same distribution gets close to the true mean, when that mean exists."
+more = "It does not say that luck “evens out” on the next draw."
+source = "https://en.wikipedia.org/wiki/Law_of_large_numbers"
+source_name = "Wikipedia: Law of large numbers"
+
+[[card]]
+id = "stat-clt"
+idea = "central-limit"
+kind = "say"
+question = "What does the central limit theorem say about a sample mean?"
+answer = "Under suitable conditions, such as independent draws with finite variance, the mean of many draws is spread approximately normally, even when the draws are not."
+more = "Heavy tails and dependence can make it fail, or make “many” very large."
+source = "https://en.wikipedia.org/wiki/Central_limit_theorem"
+source_name = "Wikipedia: Central limit theorem"
+
+[[card]]
+id = "stat-false-alarms"
+idea = "multiple-testing"
+kind = "number"
+question = "You test {n} ideas that are all worthless, each at the 5% level. How many false “discoveries” do you expect?"
+answer = "{n} × 0.05 = {value}"
+maker = "false-alarms"
+more = "Keeping only the winners and reporting them as findings is how luck gets published."
+source = "https://en.wikipedia.org/wiki/Multiple_comparisons_problem"
+source_name = "Wikipedia: Multiple comparisons problem"
+
+[[card]]
+id = "stat-multiple"
+idea = "multiple-testing"
+kind = "say"
+question = "Why does the best of 200 random strategies look good?"
+answer = "With many tries, some do well by chance alone. Picking the best one selects the luck."
+more = "Count every idea you tried, not only the ones you kept."
+source = "https://en.wikipedia.org/wiki/Multiple_comparisons_problem"
+source_name = "Wikipedia: Multiple comparisons problem"
+
+[[card]]
+id = "stat-bonferroni"
+idea = "bonferroni"
+kind = "number"
+question = "You run {n} tests and want at most a 5% chance of any false positive. Which level does Bonferroni give each test?"
+answer = "0.05 ÷ {n} = {value}"
+maker = "bonferroni"
+more = "It is simple and strict: real effects are missed more often."
+source = "https://en.wikipedia.org/wiki/Bonferroni_correction"
+source_name = "Wikipedia: Bonferroni correction"
+
+[[card]]
+id = "stat-fdr"
+idea = "fdr"
+kind = "say"
+question = "What does controlling the false discovery rate at 10% mean?"
+answer = "That among the results you call discoveries, the expected share of false ones is at most 10%."
+more = "It is not the same as a 10% chance of any false one."
+source = "https://en.wikipedia.org/wiki/False_discovery_rate"
+source_name = "Wikipedia: False discovery rate"
+
+[[card]]
+id = "stat-dredging"
+idea = "data-dredging"
+kind = "say"
+question = "What is p-hacking?"
+answer = "Trying many tests or choices and reporting only those that come out significant."
+more = "Deciding what to test before looking at the data protects against it."
+source = "https://en.wikipedia.org/wiki/Data_dredging"
+source_name = "Wikipedia: Data dredging"
+
+[[card]]
+id = "stat-overfitting"
+idea = "overfitting"
+kind = "say"
+question = "A model fits the past almost perfectly and fails on new data. What happened?"
+answer = "It overfitted: it learned the noise of that sample along with the pattern."
+more = "More settings tried or more parameters make this easier."
+source = "https://en.wikipedia.org/wiki/Overfitting"
+source_name = "Wikipedia: Overfitting"
+
+[[card]]
+id = "stat-cross-validation"
+idea = "cross-validation"
+kind = "say"
+question = "What is cross-validation for, and why is care needed with time series?"
+answer = "It estimates how a model does on data it was not fitted to. With time series, shuffled folds let the model train on the future."
+more = "Use splits where training data come before test data."
+source = "https://en.wikipedia.org/wiki/Cross-validation_(statistics)"
+source_name = "Wikipedia: Cross-validation (statistics)"
+
+[[card]]
+id = "stat-conditional"
+idea = "conditional-probability"
+kind = "number"
+question = "Volume was high on {high} days. The price rose on {up} of those days. What percent of high-volume days rose?"
+answer = "{up} ÷ {high} = {value}%"
+maker = "conditional"
+more = "Divide by the days that meet the condition, not by all days."
+source = "https://en.wikipedia.org/wiki/Conditional_probability"
+source_name = "Wikipedia: Conditional probability"
+
+[[card]]
+id = "stat-base-rate"
+idea = "bayes"
+kind = "number"
+question = "A signal fires on {tp} days before a jump, and on {fp} days with no jump after. When it fires, what percent of the time does a jump follow?"
+answer = "{tp} ÷ ({tp} + {fp}) = {value}%"
+maker = "base-rate"
+more = "A signal that catches most jumps can still be wrong most times it fires, when jumps are rare."
+source = "https://en.wikipedia.org/wiki/Base_rate_fallacy"
+source_name = "Wikipedia: Base rate fallacy"
+
+[[card]]
+id = "stat-bayes"
+idea = "bayes"
+kind = "say"
+question = "Why are P(test positive | ill) and P(ill | test positive) different?"
+answer = "The second also depends on how common the illness is. With a rare illness, most positives can be false."
+more = "Bayes' theorem connects the two."
+source = "https://en.wikipedia.org/wiki/Bayes'_theorem"
+source_name = "Wikipedia: Bayes' theorem"
+
+[[card]]
+id = "stat-independent"
+idea = "independence"
+kind = "number"
+question = "Two independent events have chances of {p}% and {q}%. What is the chance, in percent, that both happen?"
+answer = "{p}% × {q}% = {value}%"
+maker = "independent"
+more = "Multiply only if they are independent. Losses in markets often arrive together."
+source = "https://en.wikipedia.org/wiki/Independence_(probability_theory)"
+source_name = "Wikipedia: Independence (probability theory)"
+
+[[card]]
+id = "stat-expected-value"
+idea = "expected-value"
+kind = "number"
+question = "A trade wins ${win} with a {p}% chance and otherwise loses ${loss}. What is its expected value in dollars?"
+answer = "{p}% × {win} − {q}% × {loss} = {value}"
+maker = "expected"
+more = "Winning often does not mean making money."
+source = "https://en.wikipedia.org/wiki/Expected_value"
+source_name = "Wikipedia: Expected value"
+
+[[card]]
+id = "stat-regression-mean"
+idea = "regression-to-mean"
+kind = "say"
+question = "Last year's best fund does only average this year. Why is that no surprise?"
+answer = "An extreme result is partly luck, and the luck is unlikely to repeat, so the next result tends to be nearer the average."
+more = "No cause is needed to explain the fall."
+source = "https://en.wikipedia.org/wiki/Regression_toward_the_mean"
+source_name = "Wikipedia: Regression toward the mean"
+
+[[card]]
+id = "stat-fat-tails"
+idea = "fat-tails"
+kind = "say"
+question = "What does it mean that returns have fat tails?"
+answer = "Very large moves happen much more often than a normal distribution with the same spread would suggest."
+more = "Risk limits built on the bell curve can be far too small."
+source = "https://en.wikipedia.org/wiki/Kurtosis"
+source_name = "Wikipedia: Kurtosis"
+
+[[card]]
+id = "stat-autocorrelation"
+idea = "autocorrelation"
+kind = "say"
+question = "What is autocorrelation?"
+answer = "The correlation of a series with a delayed copy of itself, such as today's value with yesterday's."
+more = "With autocorrelation, the usual standard errors can be far too small or too large."
+source = "https://en.wikipedia.org/wiki/Autocorrelation"
+source_name = "Wikipedia: Autocorrelation"
+
+[[card]]
+id = "stat-bootstrap"
+idea = "bootstrap"
+kind = "say"
+question = "How does the bootstrap estimate how uncertain a result is?"
+answer = "It draws many new samples from your own data, with replacement, computes the result on each, and looks at how they spread."
+more = "Simple resampling breaks time order; series need blocks."
+source = "https://en.wikipedia.org/wiki/Bootstrapping_(statistics)"
+source_name = "Wikipedia: Bootstrapping (statistics)"

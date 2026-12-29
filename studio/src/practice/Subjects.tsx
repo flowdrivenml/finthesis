@@ -65,6 +65,11 @@ export default function Subjects({ go }: { go: Go }) {
                         {/* A word card's name is its answer. */}
                         {card.kind === "word" ? kindName.word : card.name}
                         <span className="muted"> · {kindName[card.kind]}</span>
+                        {card.question && (
+                          <small className="pr-asks muted">
+                            {card.question}
+                          </small>
+                        )}
                       </span>
                       <button
                         onClick={() =>

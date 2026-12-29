@@ -6,9 +6,86 @@ name = "Funding rate"
 also = ["funding"]
 
 [[idea]]
+id = "perpetual"
+name = "Perpetual future"
+also = ["perp", "perpetual swap"]
+first = ["funding-rate"]
+
+[[idea]]
 id = "spread"
 name = "Bid-ask spread"
 also = ["spread"]
+
+[[idea]]
+id = "order-book"
+name = "Order book"
+first = ["spread"]
+
+[[idea]]
+id = "market-order"
+name = "Market order"
+first = ["order-book"]
+
+[[idea]]
+id = "limit-order"
+name = "Limit order"
+first = ["order-book"]
+
+[[idea]]
+id = "maker-taker"
+name = "Maker and taker"
+first = ["limit-order", "market-order"]
+
+[[idea]]
+id = "slippage"
+name = "Slippage"
+first = ["market-order"]
+
+[[idea]]
+id = "fees"
+name = "Trading fees"
+also = ["round trip"]
+
+[[idea]]
+id = "notional"
+name = "Position value (notional)"
+also = ["notional"]
+
+[[idea]]
+id = "leverage"
+name = "Leverage"
+first = ["notional"]
+
+[[idea]]
+id = "liquidation"
+name = "Liquidation"
+first = ["leverage"]
+
+[[idea]]
+id = "profit-loss"
+name = "Profit of a position"
+also = ["PnL"]
+
+[[idea]]
+id = "short-selling"
+name = "Short selling"
+also = ["short"]
+first = ["profit-loss"]
+
+[[idea]]
+id = "basis"
+name = "Basis"
+also = ["futures premium"]
+
+[[idea]]
+id = "open-interest"
+name = "Open interest"
+
+[[idea]]
+id = "stop-order"
+name = "Stop order"
+also = ["stop loss"]
+first = ["market-order"]
 
 [[card]]
 id = "markets-funding"
@@ -20,9 +97,170 @@ maker = "funding"
 more = "Funding is charged on the whole position, not on your margin. With leverage it is a much bigger share of your money."
 
 [[card]]
+id = "markets-funding-sign"
+idea = "funding-rate"
+kind = "say"
+question = "The funding rate of a perpetual is negative. Who pays whom?"
+answer = "Shorts pay longs."
+more = "It usually means the perpetual trades below spot."
+
+[[card]]
+id = "markets-perpetual"
+idea = "perpetual"
+kind = "say"
+question = "What keeps a perpetual future near the spot price when it never expires?"
+answer = "Funding payments between longs and shorts make the crowded side pay, which pulls the price back."
+more = "It can still drift away for a while."
+
+[[card]]
 id = "markets-spread"
 idea = "spread"
 kind = "say"
 question = "What is the bid-ask spread, and why does it cost you money?"
 answer = "It is the gap between the best price someone will sell at and the best price someone will buy at. Buy at once and sell at once, and you lose the gap."
 more = "This is a cost even when the fee is zero."
+
+[[card]]
+id = "markets-spread-bps"
+idea = "spread"
+kind = "number"
+question = "The best bid is {bid} and the best ask is {ask}. What is the spread in basis points of the middle price?"
+answer = "({ask} − {bid}) ÷ {mid} = {value} basis points"
+maker = "spread-bps"
+more = "Comparing spreads in basis points works across prices of any size."
+
+[[card]]
+id = "markets-mid"
+idea = "spread"
+kind = "number"
+question = "The best bid is {bid} and the best ask is {ask}. What is the middle price?"
+answer = "({bid} + {ask}) ÷ 2 = {value}"
+maker = "mid"
+more = "You cannot usually trade at the middle. A backtest that fills there is too kind."
+
+[[card]]
+id = "markets-book"
+idea = "order-book"
+kind = "say"
+question = "What is an order book?"
+answer = "The list of waiting buy and sell orders at each price."
+more = "What you see can be cancelled before you reach it."
+
+[[card]]
+id = "markets-market-order"
+idea = "market-order"
+kind = "say"
+question = "What does a market order give you, and what does it not?"
+answer = "It trades at once against the waiting orders, but does not promise a price."
+more = "A large one can walk through several price levels."
+
+[[card]]
+id = "markets-limit-order"
+idea = "limit-order"
+kind = "say"
+question = "What does a limit order give you, and what does it not?"
+answer = "It promises your price or better, but not that it will be filled."
+more = "Being filled often means the market moved against you."
+
+[[card]]
+id = "markets-maker"
+idea = "maker-taker"
+kind = "say"
+question = "When are you the maker, and when the taker?"
+answer = "A maker's order waits in the book and adds to it. A taker's order trades against a waiting one at once."
+more = "A limit order that crosses the spread is filled at once and counts as taking."
+
+[[card]]
+id = "markets-slippage"
+idea = "slippage"
+kind = "number"
+question = "You buy {q} units. The book offers {half} units at {p1} and the next {half} at {p2}. What is your average price?"
+answer = "Half at each: ({p1} + {p2}) ÷ 2 = {value}"
+maker = "slippage"
+more = "Backtests that fill everything at the best price hide this."
+
+[[card]]
+id = "markets-fees"
+idea = "fees"
+kind = "number"
+question = "A position worth ${size} is opened and later closed at about the same value. The fee is {rate}% each time. How many dollars in fees altogether?"
+answer = "2 × ${size} × {rate}% = ${value}"
+maker = "fees"
+more = "A strategy that trades often must earn this every time before it earns anything."
+
+[[card]]
+id = "markets-notional"
+idea = "notional"
+kind = "number"
+question = "You put up ${margin} of margin with {lev}× leverage. What is the value of the position?"
+answer = "${margin} × {lev} = ${value}"
+maker = "notional"
+more = "Fees, funding and profit are all worked out on this larger number."
+
+[[card]]
+id = "markets-leverage"
+idea = "leverage"
+kind = "number"
+question = "With {lev}× leverage, a price move of how many percent against you loses all of your margin, before fees and funding?"
+answer = "100 ÷ {lev} = {value}%"
+maker = "leverage"
+more = "Liquidation comes earlier than this, because the exchange keeps a maintenance margin."
+
+[[card]]
+id = "markets-liquidation"
+idea = "liquidation"
+kind = "say"
+question = "What is liquidation?"
+answer = "The exchange closes your position by force because your margin no longer covers the required minimum."
+more = "It happens before the margin reaches zero, and often at a bad price."
+
+[[card]]
+id = "markets-pnl-long"
+idea = "profit-loss"
+kind = "number"
+question = "You buy {q} units at {entry} and sell at {exit}. What is your profit or loss in dollars, before fees?"
+answer = "({exit} − {entry}) × {q} = {value}"
+maker = "pnl-long"
+more = "A minus sign means a loss."
+
+[[card]]
+id = "markets-pnl-short"
+idea = "profit-loss"
+kind = "number"
+question = "You sell short {q} units at {entry} and buy them back at {exit}. What is your profit or loss in dollars, before fees?"
+answer = "({entry} − {exit}) × {q} = {value}"
+maker = "pnl-short"
+more = "A short gains when the price falls."
+
+[[card]]
+id = "markets-short"
+idea = "short-selling"
+kind = "say"
+question = "Why can a short position lose more than the money first received?"
+answer = "A price has no upper limit, and you must buy back at whatever it is."
+more = "A long position in a plain asset can lose at most what was paid."
+
+[[card]]
+id = "markets-basis"
+idea = "basis"
+kind = "number"
+question = "Spot is {spot} and a future trades at {future}. What is the premium in percent of spot?"
+answer = "({future} − {spot}) ÷ {spot} = {value}%"
+maker = "basis"
+more = "Say over how long: 1% over a week is not 1% over a year."
+
+[[card]]
+id = "markets-open-interest"
+idea = "open-interest"
+kind = "say"
+question = "What is open interest?"
+answer = "The number of derivative contracts that are open and not yet closed or settled."
+more = "It is not volume: a trade can leave it higher, lower or unchanged."
+
+[[card]]
+id = "markets-stop"
+idea = "stop-order"
+kind = "say"
+question = "Why can a stop-loss order fill far from its stop price?"
+answer = "Reaching the stop only sends the order. If it is a market order, it takes whatever prices are there, and prices can jump."
+more = "A stop is not a guarantee."

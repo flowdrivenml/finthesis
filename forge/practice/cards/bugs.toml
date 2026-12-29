@@ -5,12 +5,273 @@ id = "look-ahead"
 name = "Looking into the future"
 also = ["look-ahead bias", "lookahead"]
 
+[[idea]]
+id = "leak-scaling"
+name = "Fitting on test data"
+also = ["data leakage"]
+first = ["look-ahead"]
+
+[[idea]]
+id = "off-by-one"
+name = "Off by one"
+also = ["fencepost"]
+
+[[idea]]
+id = "integer-average"
+name = "Cut-off division"
+also = ["integer division bug"]
+
+[[idea]]
+id = "percent-units"
+name = "Percent or fraction"
+also = ["units"]
+
+[[idea]]
+id = "sign-short"
+name = "Sign of a short position"
+also = ["short"]
+
+[[idea]]
+id = "compounding"
+name = "Returns multiply"
+also = ["compounding"]
+
+[[idea]]
+id = "annualising"
+name = "Scaling volatility"
+also = ["annualisation"]
+first = ["compounding"]
+
+[[idea]]
+id = "sorting-time"
+name = "Data out of order"
+also = ["sort by time"]
+
+[[idea]]
+id = "mutating-loop"
+name = "Changing a list while reading it"
+
+[[idea]]
+id = "float-money"
+name = "Comparing decimals in code"
+also = ["floating point bug"]
+
+[[idea]]
+id = "sql-join-duplicates"
+name = "A join that multiplies rows"
+also = ["join fan-out"]
+
+[[idea]]
+id = "sql-null"
+name = "NULL is not equal to anything"
+also = ["NULL comparison"]
+
+[[idea]]
+id = "fees-once"
+name = "Fees on both sides"
+also = ["round trip fee"]
+
+[[idea]]
+id = "error-swallow"
+name = "Hiding errors"
+also = ["bare except"]
+
 [[card]]
 id = "bugs-look-ahead"
 idea = "look-ahead"
 kind = "mistake"
 question = "This test looks into the future. Which line does it? Click it."
-answer = "The third line earns today's return with a signal that needs today's close."
+answer = "Line 3."
 lines = ["ret = close / close.shift(1) - 1", "signal = (ret > 0).astype(int)", "profit = signal * ret"]
 right = 2
-more = "Use signal.shift(1) * ret, so you act on what you knew the day before."
+more = "The third line earns today's return with a signal that needs today's close. Use signal.shift(1) * ret."
+
+[[card]]
+id = "bugs-shift-back"
+idea = "look-ahead"
+kind = "mistake"
+question = "One line uses a price that is not known yet. Which?"
+answer = "Line 3."
+lines = ["past = close / close.shift(5) - 1", "ahead = close.shift(-1) / close - 1", "signal = ahead > 0"]
+right = 2
+more = "The signal is made from tomorrow's return. A return ahead may be what you try to predict, never what you decide with."
+
+[[card]]
+id = "bugs-full-sample"
+idea = "look-ahead"
+kind = "mistake"
+question = "The score at each day should use only data up to that day. Which line breaks that?"
+answer = "Line 1."
+lines = ["mean = x.mean()", "std = x.expanding().std()", "score = (x - mean) / std"]
+right = 0
+more = "x.mean() is the average of the whole history, including the future. Use x.expanding().mean()."
+
+[[card]]
+id = "bugs-centered"
+idea = "look-ahead"
+kind = "mistake"
+question = "This smoothing is used to trade at each day's close. Which line uses later days?"
+answer = "Line 1."
+lines = ["smooth = close.rolling(3, center=True).mean()", "above = close > smooth", "signal = above.astype(int)"]
+right = 0
+more = "center=True puts the window around the day, so it includes the next one."
+
+[[card]]
+id = "bugs-backfill"
+idea = "look-ahead"
+kind = "mistake"
+question = "Some days have no value. Which line fills them from the future?"
+answer = "Line 2."
+lines = ["x = x.sort_index()", "x = x.bfill()", "signal = x > 100"]
+right = 1
+more = "bfill copies the next known value backwards. ffill carries the last known one forward."
+
+[[card]]
+id = "bugs-leak"
+idea = "leak-scaling"
+kind = "mistake"
+question = "The test part must stay unseen. Which line leaks it into training?"
+answer = "Line 2."
+lines = ["train, test = x[:80], x[80:]", "mean, std = x.mean(), x.std()", "train_z = (train - mean) / std"]
+right = 1
+more = "The mean and spread must come from the training part alone."
+
+[[card]]
+id = "bugs-range"
+idea = "off-by-one"
+kind = "mistake"
+question = "This should add the numbers 1 to n. Which line is wrong?"
+answer = "Line 2."
+lines = ["total = 0", "for i in range(1, n):", "    total = total + i"]
+right = 1
+more = "range stops before its end. It needs range(1, n + 1)."
+
+[[card]]
+id = "bugs-window"
+idea = "off-by-one"
+kind = "mistake"
+question = "This should average the last 20 values. Which line is wrong?"
+answer = "Line 2."
+lines = ["window = 20", "last = x[-window - 1:]", "average = sum(last) / window"]
+right = 1
+more = "x[-21:] takes 21 values and then divides by 20. It needs x[-window:]."
+
+[[card]]
+id = "bugs-floor"
+idea = "integer-average"
+kind = "mistake"
+question = "This should give the average price. Which line is wrong?"
+answer = "Line 3."
+lines = ["total = sum(prices)", "count = len(prices)", "average = total // count"]
+right = 2
+more = "// drops the fraction. Use /."
+
+[[card]]
+id = "bugs-percent"
+idea = "percent-units"
+kind = "mistake"
+question = "The fee is 0.1% of the value of a trade. Which line is wrong?"
+answer = "Line 3."
+lines = ["value = price * quantity", "fee_percent = 0.1", "fee = value * fee_percent"]
+right = 2
+more = "0.1 percent is 0.001. The line needs value * fee_percent / 100."
+
+[[card]]
+id = "bugs-short"
+idea = "sign-short"
+kind = "mistake"
+question = "side is +1 for long and −1 for short. Which line gives a short the wrong result?"
+answer = "Line 3."
+lines = ["move = exit_price - entry_price", "size = quantity * entry_price", "profit = move * quantity"]
+right = 2
+more = "The side is missing. profit = side * move * quantity."
+
+[[card]]
+id = "bugs-compound"
+idea = "compounding"
+kind = "mistake"
+question = "This should give the total return over all periods. Which line is wrong?"
+answer = "Line 2."
+lines = ["returns = prices.pct_change().dropna()", "total = returns.sum()", "print(total)"]
+right = 1
+more = "Returns multiply: (1 + returns).prod() - 1. Adding them is only close for tiny moves."
+
+[[card]]
+id = "bugs-annualise"
+idea = "annualising"
+kind = "mistake"
+question = "This should turn daily volatility into yearly, for a market open all year round. Which line is wrong?"
+answer = "Line 3."
+lines = ["daily = returns.std()", "days = 365", "yearly = daily * days"]
+right = 2
+more = "Volatility grows with the square root of time: daily * days ** 0.5, assuming days are uncorrelated."
+
+[[card]]
+id = "bugs-unsorted"
+idea = "sorting-time"
+kind = "mistake"
+question = "The rows may arrive in any order. Which line assumes they are already in time order?"
+answer = "Line 2."
+lines = ["rows = load_rows()", "frame = rows.reset_index(drop=True)", "change = frame[\"price\"].diff()"]
+right = 1
+more = "reset_index does not sort. It needs rows.sort_values(\"time\")."
+
+[[card]]
+id = "bugs-remove-loop"
+idea = "mutating-loop"
+kind = "mistake"
+question = "This should remove every zero. Which line causes some to be skipped?"
+answer = "Line 1."
+lines = ["for value in values:", "    if value == 0:", "        values.remove(value)"]
+right = 0
+more = "Looping over the list you are changing skips items. Loop over a copy: for value in list(values)."
+
+[[card]]
+id = "bugs-float-compare"
+idea = "float-money"
+kind = "mistake"
+question = "This should ask whether two amounts add to the total. Which line can say no when it should say yes?"
+answer = "Line 3."
+lines = ["paid = 0.1 + 0.2", "total = 0.3", "matches = paid == total"]
+right = 2
+more = "Use math.isclose(paid, total), or count money in whole cents."
+
+[[card]]
+id = "bugs-sql-fanout"
+idea = "sql-join-duplicates"
+kind = "mistake"
+question = "This should give each trade once, with the fee for its market. A market has one fee row per date. Which line counts trades more than once?"
+answer = "Line 3."
+lines = ["SELECT t.id, t.qty, f.fee", "FROM trades t", "JOIN fees f ON f.market = t.market"]
+right = 2
+more = "The join also needs the date, such as AND f.day = t.day. Check the row count after a join."
+
+[[card]]
+id = "bugs-sql-null"
+idea = "sql-null"
+kind = "mistake"
+question = "This should find the orders with no fill time. Which line finds nothing?"
+answer = "Line 3."
+lines = ["SELECT id", "FROM orders", "WHERE filled_at = NULL"]
+right = 2
+more = "Comparing with NULL is never true. Write WHERE filled_at IS NULL."
+
+[[card]]
+id = "bugs-fee-once"
+idea = "fees-once"
+kind = "mistake"
+question = "A trade is opened and closed, and each side pays the fee rate on its value. Which line forgets a fee?"
+answer = "Line 2."
+lines = ["gross = (exit_price - entry_price) * quantity", "fees = entry_price * quantity * rate", "net = gross - fees"]
+right = 1
+more = "The exit pays too: (entry_price + exit_price) * quantity * rate."
+
+[[card]]
+id = "bugs-except"
+idea = "error-swallow"
+kind = "mistake"
+question = "A broken row must not silently become a price of zero. Which line does that?"
+answer = "Line 4."
+lines = ["try:", "    price = float(text)", "except Exception:", "    price = 0.0"]
+right = 3
+more = "A wrong value that looks real is worse than a stop. Raise, or mark the row as missing."

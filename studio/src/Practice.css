@@ -194,3 +194,7 @@
 .pr-rate {
   gap: 0;
 }
+
+.pr-asks {
+  display: block;
+}

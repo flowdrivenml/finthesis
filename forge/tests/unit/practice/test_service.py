@@ -216,7 +216,7 @@ def test_merge_and_undo(practice: Practice) -> None:
     practice.merge(identity, "p-value")
     one = practice.idea("p-value")
     assert [i.id for i in practice.ideas().ideas] == ["p-value"]
-    assert len(one.history) == 2 and one.words == "Luck." and one.cards == 2
+    assert len(one.history) == 2 and one.words == "Luck." and one.cards == 3
     assert practice.ideas(search="of a test").total == 1
     assert practice.idea(identity).id == "p-value"
     with pytest.raises(PracticeError):
