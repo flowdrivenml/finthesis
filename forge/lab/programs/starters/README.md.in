@@ -1,0 +1,28 @@
+# @NAME@
+
+A @LANGUAGE@ program. FinThesis runs it from Studio or with `ft run`, and it
+works without FinThesis too.
+
+## What it is given
+
+The environment variable `FINTHESIS_RUN_FILE` names a small JSON file with the
+data's files and the folder for the result. The data is only for reading.
+
+The program writes at least one Parquet, CSV or JSON file in the result folder,
+prints what you want kept as its log, and ends with 0 when it worked.
+
+## Without FinThesis
+
+Write `data.json` in this folder, with your own paths:
+
+```json
+@EXAMPLE@
+```
+
+Then, in this folder:
+
+```sh
+@COMMANDS@
+```
+
+`data.json` holds paths on your computer, so Git ignores it.

@@ -1,0 +1,42 @@
+//! Reads the data and writes its first rows. Change it to what you need.
+
+use std::{env, error::Error, fs, path::PathBuf};
+
+use arrow::record_batch::RecordBatch;
+use parquet::arrow::{arrow_reader::ParquetRecordBatchReaderBuilder, ArrowWriter};
+
+const ROWS: usize = 100;
+
+fn main() -> Result<(), Box<dyn Error>> {
+    // FinThesis says where the data is. Without it, write data.json yourself: see README.md.
+    let place = env::var("FINTHESIS_RUN_FILE").unwrap_or_else(|_| "data.json".into());
+    let run: serde_json::Value = serde_json::from_str(&fs::read_to_string(&place)?)?;
+    let files = run["data"]["@DATA@"]["files"]
+        .as_array()
+        .ok_or("The run file lists no files for @DATA@.")?;
+    let output = PathBuf::from(run["output"].as_str().unwrap_or("out"));
+    fs::create_dir_all(&output)?;
+
+    let mut wanted = ROWS;
+    let mut writer = None;
+    for file in files {
+        let file = fs::File::open(file.as_str().ok_or("A file name is not text.")?)?;
+        let reader = ParquetRecordBatchReaderBuilder::try_new(file)?.with_limit(wanted);
+        for batch in reader.build()? {
+            // One batch is a group of rows, held column by column.
+            let batch: RecordBatch = batch?;
+            if writer.is_none() {
+                let result = fs::File::create(output.join("result.parquet"))?;
+                writer = Some(ArrowWriter::try_new(result, batch.schema(), None)?);
+            }
+            wanted -= batch.num_rows();
+            writer.as_mut().unwrap().write(&batch)?;
+        }
+        if wanted == 0 {
+            break;
+        }
+    }
+    writer.ok_or("The data has no rows.")?.close()?;
+    println!("{} rows written to result.parquet", ROWS - wanted);
+    Ok(())
+}

@@ -1,0 +1,13 @@
+[package]
+name = "@PACKAGE@"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# Arrow and Parquet from the Apache project, with only the parts used here.
+arrow = { version = "60", default-features = false }
+parquet = { version = "60", default-features = false, features = ["arrow", "snap", "zstd", "lz4", "flate2-zlib-rs"] }
+serde_json = "1"
+
+# This folder stands alone, even inside another Cargo workspace.
+[workspace]
