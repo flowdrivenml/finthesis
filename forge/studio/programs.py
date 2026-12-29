@@ -199,6 +199,7 @@ def _table(file: Path) -> Table:
         file.suffix.lower()
     ]
     database = duckdb.connect()
+    database.execute("SET TimeZone='UTC'")  # Times are shown as stored.
     name = "'" + str(file).replace("'", "''") + "'"
     database.execute(f"SET allowed_paths=[{name}]")
     database.execute("SET enable_external_access=false")

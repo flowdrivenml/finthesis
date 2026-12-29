@@ -56,6 +56,8 @@ def main():
     database.execute(f"SET temp_directory={quoted(spill)}")
     folders = f"{quoted(str(output) + os.sep)}, {quoted(str(spill) + os.sep)}"
     database.execute(f"SET allowed_directories=[{folders}]")
+    # Times are UTC, as they are stored: hour() must not follow this computer's zone.
+    database.execute("SET TimeZone='UTC'")
     database.execute("SET enable_external_access=false")
     database.execute("SET lock_configuration=true")
     for name, found in files.items():

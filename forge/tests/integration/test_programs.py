@@ -28,7 +28,7 @@ from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 from forge.studio import programs as routes
 
-from .programs_data import BARS, add_bars, workspace
+from .programs_data import BARS, add_bars, pq, workspace
 from .programs_data import project as new_project
 
 
@@ -546,3 +546,20 @@ async def test_the_button_and_ft_run_keep_the_same_record(
     monkeypatch.setattr(worker, "LOW_DISK", 10**18)
     warned = (await client.post(f"/projects/{project.id}/programs/run", json=body)).json()
     assert warned["number"] is None and "nearly full" in warned["warning"]
+
+
+def test_sql_reads_times_as_utc(
+    context: ApplicationContext,
+    bars: Path,
+    project: projects.Project,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("TZ", "Asia/Tokyo")
+    identity = make(project, "sql", "hours")
+    (project.directory / identity / "query.sql").write_text(
+        "SELECT min(hour(event_time)) AS first FROM bars;\n"
+    )
+    record = run(context, project, identity)
+    assert record.outcome == "finished", record.problem
+    result = runs.result_file(project, identity, record, "result.parquet")
+    assert pq.read_table(result).column("first").to_pylist() == [0]
