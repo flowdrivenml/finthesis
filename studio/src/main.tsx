@@ -48,6 +48,17 @@ const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),
 );
 const Recovery = lazy(() => import("./Recovery"));
+const SelectionMenu = lazy(() => import("./practice/SelectionMenu"));
+// Where a selected piece can be explained, kept or learnt.
+const SELECTABLE = [
+  "papers",
+  "news",
+  "study",
+  "practice",
+  "discover",
+  "templates",
+  "apps",
+];
 // These keep files of their own and work without the registry.
 const WITHOUT_REGISTRY = ["instruments", "my-data"];
 // Every cover drawing on one page, to look them over. Not in any menu.
@@ -404,6 +415,11 @@ function Studio({ context }: { context: Context }) {
           )}
         </Suspense>
       </main>
+      {SELECTABLE.includes(page) && (
+        <Suspense fallback={null}>
+          <SelectionMenu page={page} navigate={navigate} />
+        </Suspense>
+      )}
       {shortcuts && (
         <div
           className="overlay"

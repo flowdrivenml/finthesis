@@ -11,6 +11,15 @@ export type Row = Schema["PracticeRow"];
 export type Subjects = Schema["PracticeSubjects"];
 export type State = Row["state"];
 export type Rating = Schema["PracticeRate"]["rating"];
+export type MyCards = Schema["PracticeMyCards"];
+export type Mine = Schema["PracticeMine"];
+export type Notes = Schema["PracticeNotes"];
+export type Note = Schema["PracticeNote"];
+export type Imported = Schema["PracticeImported"];
+export type Explained = Schema["PracticeExplained"];
+export type Studied = Schema["PracticeStudied"];
+export type Mentions = Schema["PracticeMentions"];
+export type Source = Schema["PracticeNoteFields"]["source"];
 export type Go = (changes: Record<string, string>) => void;
 
 /** A change, after which everything Practice shows is read again. */

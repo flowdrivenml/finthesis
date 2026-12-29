@@ -82,6 +82,7 @@ export const metKinds = {
   "": "Not said",
   paper: "A paper",
   article: "An article",
+  page: "A page in Studio",
   notebook: "A notebook",
   "card set": "A card set",
   agent: "A coding agent",
@@ -90,7 +91,12 @@ export const metKinds = {
 export const t = {
   title: "Practice",
   lead: "Five minutes a day, so you keep it in your own head.",
-  tabs: { today: "Today", known: "What I know", subjects: "Subjects" },
+  tabs: {
+    today: "Today",
+    known: "What I know",
+    subjects: "Subjects",
+    mine: "My cards",
+  },
   loading: "Opening your practice…",
 
   nr: (at: number, of: number) => `${at} of ${of}`,
@@ -196,4 +202,73 @@ export const t = {
   cards: (count: number) =>
     count === 1 ? "Show 1 question" : `Show ${count} questions`,
   badge: "Show how many are waiting in the sidebar",
+
+  newCard: "New card",
+  cardQuestion: "Question",
+  cardAnswer: "Answer",
+  cardLink: "Link to where it came from, if there is one",
+  addCard: "Add the card",
+  myCards: "Your cards",
+  noCards: "No cards of your own yet.",
+  noAnswerYet: "No answer written yet.",
+  edit: "Edit",
+  pause: "Pause",
+  resume: "Resume",
+  paused: "Paused",
+  removeCard: "Remove",
+  removeCardSure: "Remove this card? Its answers are kept.",
+  paperLineSetting:
+    "In a paper, show how many of your ideas are in its summary",
+  notes: "Notes",
+  notesNote: (folder: string) =>
+    `Notes are never asked. Each one is a Markdown file in ${folder}`,
+  searchNotes: "Search your notes",
+  noNotes:
+    "No notes yet. Select text in a paper, an article or Study, and choose “Add to notes”.",
+  noNoteMatch: "No note matches.",
+  newNote: "Write a note",
+  noteText: "Note",
+  noteBroken: "This file is not in the form of a note. It was left as it is.",
+  noteRemove: "Remove this note",
+  noteRemoveSure: "Remove this note? Its file stays, ending in .removed.",
+  toStudy: "Study this",
+  move: "Move your practice",
+  moveNote:
+    "One readable file with your ideas, cards, notes and answers. Taking it in adds what is missing and changes nothing that is here.",
+  moveOut: "Save everything to a file",
+  moveIn: "Take in a file",
+  tooBig: "This file is too large.",
+  movedIn: (ideas: number, answers: number, notes: number) =>
+    `Taken in. Ideas and cards: ${ideas}. Answers: ${answers}. Notes: ${notes}.`,
+
+  selected: "Selected text",
+  explain: "Explain",
+  addNote: "Add to notes",
+  addStudy: "Add to study",
+  shortcut: "Press Alt and P for Practice actions on the selected text.",
+  close: "Close",
+  tooLong: "Choose a shorter piece.",
+  noted: "Saved to your notes.",
+  nothingExplains: "No card explains this yet.",
+  explainNoHelper: "These are your cards. No model was asked.",
+  chooseHelper: "Choose a helper",
+  whatMeans: (piece: string) => `What does “${piece}” mean?`,
+  whatFormula: "What does this formula say?",
+  firstQuestion: "Your first question",
+  yourAnswerOptional: "The answer in your words, if you like",
+  studied: "Added. We ask you tomorrow.",
+  studiedThere: (name: string) => `“${name}” is already one of the ideas.`,
+  open: "Open it",
+  paperLine: (found: number, known: number, fading: number) =>
+    [
+      found === 1
+        ? "1 idea from your map is in this summary."
+        : `${found} ideas from your map are in this summary.`,
+      fading
+        ? fading === 1
+          ? `You know ${known}, one is fading.`
+          : `You know ${known}, ${fading} are fading.`
+        : `You know ${known}.`,
+    ].join(" "),
+  hideLine: "Do not show this",
 } as const;

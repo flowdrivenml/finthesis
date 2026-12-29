@@ -228,6 +228,9 @@ def create_app(
                         if path == API + "/add/upload"
                         else project_import.UPLOAD_LIMIT
                         if path == API + "/imports/upload"
+                        # A person's own history, moved in as one file.
+                        else 32 * 1024**2
+                        if path == API + "/practice/import"
                         else 8 * 1024**2
                         if path
                         in {

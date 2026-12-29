@@ -22,20 +22,32 @@ from typing import Any, cast
 
 from fsrs import Card as Memory
 
-from . import cards, numbers, schedule, states
+from . import cards, notes, numbers, schedule, states, transfer
 from .cards import SUBJECTS, Card
 from .errors import PracticeError
 from .models import (
     PracticeAnswer,
+    PracticeCardFields,
     PracticeChoice,
+    PracticeExplained,
+    PracticeFound,
     PracticeHand,
     PracticeIdea,
     PracticeIdeaFields,
     PracticeIdeas,
+    PracticeImported,
     PracticeItem,
+    PracticeMentions,
+    PracticeMine,
+    PracticeMyCards,
+    PracticeNote,
+    PracticeNoteFields,
+    PracticeNotes,
     PracticeQuestion,
     PracticeReveal,
     PracticeRow,
+    PracticeStudied,
+    PracticeStudy,
     PracticeSubject,
     PracticeSubjectCard,
     PracticeSubjects,
@@ -55,6 +67,23 @@ _EFFECTIVE = "id NOT IN (SELECT answer FROM undone)"
 
 class Moved(PracticeError):
     """The question was answered already, perhaps in another tab."""
+
+
+def _short(text: str) -> str:
+    line = " ".join(text.split())
+    return line if len(line) <= 80 else line[:79].rstrip() + "…"
+
+
+def _is_formula(text: str) -> bool:
+    """LaTeX, as pasted from a paper or a summary."""
+    bare = text.strip()
+    return len(bare) <= 600 and bool(
+        re.search(r"\\[A-Za-z]+|[_^]\{|^\$.*\$$|[A-Za-z]_[A-Za-z0-9]\b.*=", bare, re.DOTALL)
+    )
+
+
+def _bare(formula: str) -> str:
+    return re.sub(r"\\[,;!: ]|\\left|\\right|[\s$]", "", formula)
 
 
 def _now() -> datetime:
@@ -127,7 +156,10 @@ class _View:
             subject=idea.subject,
             kind="say",
             question=idea.data.get("question", ""),
-            answer=idea.data.get("words", ""),
+            answer=idea.data.get("words", "") or idea.data.get("piece", ""),
+            formula=idea.data.get("formula", ""),
+            source=idea.data.get("link", ""),
+            source_name=idea.data.get("met", "") or "Where you met it",
         )
 
     def cards(self) -> list[Card]:
@@ -421,7 +453,7 @@ class Practice:
         fresh: list[Card] = []
         for number, card in enumerate(askable):
             idea = view.idea(card.idea)
-            if idea.subject in off or card.id in done:
+            if idea.subject in off or card.id in done or self._paused(view, card):
                 continue
             if memory := memories.get(card.id):
                 day = schedule.due_day(memory)
@@ -466,6 +498,9 @@ class Practice:
         picked = [c.id for c in chosen_due[: max(0, room - len(new))] + new]
         return list(done) + picked
 
+    def _paused(self, view: _View, card: Card) -> bool:
+        return card.id.startswith(_OWN) and bool(view.ideas[card.idea].data.get("paused"))
+
     def _exists(self, view: _View, card: str) -> bool:
         try:
             return bool(view.idea(view.card(card).idea))
@@ -491,6 +526,8 @@ class Practice:
             current: Card | None = None
             for identity in self._plan(view):
                 card = view.card(identity)
+                if identity not in done and self._paused(view, card):
+                    continue
                 idea = view.idea(card.idea)
                 rating = done[identity][0] if identity in done else None
                 memory = self._memory(db, identity)
@@ -542,7 +579,10 @@ class Practice:
                 return 0
             view = _View(db, self.deck)
             done = self._done_today(db)
-            return sum(card not in done for card in self._plan(view))
+            return sum(
+                card not in done and not self._paused(view, view.card(card))
+                for card in self._plan(view)
+            )
 
     def ask(self, *, idea: str = "", card: str = "") -> PracticeQuestion:
         """Ask about one idea or card now, whether or not it is due."""
@@ -784,6 +824,206 @@ class Practice:
     def unmerge(self, source: str) -> None:
         with self.store.open(write=True) as db:
             db.execute("DELETE FROM merge WHERE source=?", (source,))
+
+    # Cards of the person's own
+
+    def mine(self) -> PracticeMyCards:
+        with self.store.open(write=True) as db:
+            view = _View(db, self.deck)
+            judged = self._judged(view)
+            result: list[PracticeMine] = []
+            for idea in reversed(list(view.ideas.values())):
+                if idea.builtin or idea.id in view.removed:
+                    continue
+                card = view.own(idea)
+                found = judged.get(view.resolve(idea.id))
+                result.append(
+                    PracticeMine(
+                        id=idea.id,
+                        card=card.id,
+                        name=idea.name,
+                        question=card.question,
+                        answer=card.answer,
+                        formula=card.formula,
+                        link=idea.data.get("link", ""),
+                        subject=idea.subject,
+                        state=found.state if found else "met",
+                        paused=bool(idea.data.get("paused")),
+                    )
+                )
+            return PracticeMyCards(
+                cards=result, paper_line=self._setting(db, "paper_line", "on") == "on"
+            )
+
+    def add_card(self, fields: PracticeCardFields) -> str:
+        return self.add(
+            PracticeIdeaFields(
+                name=_short(fields.question),
+                subject=fields.subject,
+                question=fields.question,
+                words=fields.answer,
+                link=fields.link,
+            )
+        )
+
+    def study(self, chosen: PracticeStudy) -> PracticeStudied:
+        """A selected piece becomes an idea, Met, with the person's first question."""
+        formula = chosen.text.strip("$ \n") if _is_formula(chosen.text) else ""
+        name = _short(formula or chosen.text)
+        fields = PracticeIdeaFields(
+            name=name,
+            subject=chosen.subject,
+            question=chosen.question,
+            words=chosen.words,
+            piece=chosen.text,
+            formula=formula[:600],
+            met_kind=chosen.met_kind,
+            met=chosen.met,
+            link=chosen.link,
+        )
+        with self.store.open(write=True) as db:
+            view = _View(db, self.deck)
+            wanted = name.casefold()
+            for idea in view.ideas.values():
+                if idea.id in view.removed:
+                    continue
+                if wanted in (n.casefold() for n in (idea.name, *idea.also)):
+                    found = view.idea(idea.id)
+                    met = {"met_kind": chosen.met_kind, "met": chosen.met, "link": chosen.link}
+                    data = {**{k: v for k, v in met.items() if v}, **found.data}
+                    self._write(db, found.id, data, found.added or self._today().isoformat())
+                    return PracticeStudied(id=found.id, name=found.name, existing=True)
+            identity = "u" + uuid.uuid4().hex[:16]
+            data = self._fields(view, identity, fields)
+            self._write(db, identity, data, self._today().isoformat())
+        return PracticeStudied(id=identity, name=name, existing=False)
+
+    # Reading
+
+    def _mentioned(self, view: _View, text: str) -> list[str]:
+        """Ideas whose name, or another name, stands in the text exactly, as whole words."""
+        found: dict[str, None] = {}
+        for idea in view.ideas.values():
+            if idea.id in view.removed:
+                continue
+            for name in (idea.name, *idea.also):
+                if len(name) < 2 or (len(name) == 2 and name.isascii() and name.islower()):
+                    continue
+                # "SE" is a name, "se" is not.
+                flags = 0 if len(name) <= 4 and name != name.lower() else re.IGNORECASE
+                if re.search(rf"(?<![\w]){re.escape(name)}(?![\w])", text, flags):
+                    found[view.resolve(idea.id)] = None
+                    break
+        return [i for i in found if i not in view.removed and i in view.ideas]
+
+    def _shows_formula(self, view: _View, text: str) -> list[str]:
+        wanted = _bare(text)
+        if len(wanted) < 4:
+            return []
+        found: dict[str, None] = {}
+        for card in view.cards():
+            shown = _bare(card.formula)
+            if len(shown) >= 4 and (wanted in shown or shown in wanted):
+                found[view.resolve(card.idea)] = None
+        return list(found)
+
+    def explain(self, text: str) -> PracticeExplained:
+        """What the cards that exist say about a selected piece. No model is asked."""
+        with self.store.open(write=True) as db:
+            view = _View(db, self.deck)
+            judged = self._judged(view)
+            named = self._mentioned(view, text)
+            if _is_formula(text):
+                named = self._shows_formula(view, text) + named
+            result: list[PracticeFound] = []
+            for identity in list(dict.fromkeys(named))[:4]:
+                idea = view.ideas[identity]
+                mine = [c for c in view.cards() if view.resolve(c.idea) == identity]
+                steady = [c for c in mine if c.kind in ("say", "word", "formula")]
+                card = (steady or mine or [None])[0]
+                if not card:
+                    continue
+                answer = idea.data.get("words", "") or card.answer
+                if card.kind == "number" and not idea.data.get("words"):
+                    answer = card.more
+                if not answer:
+                    continue
+                state = judged[identity].state if identity in judged else "met"
+                result.append(
+                    PracticeFound(
+                        idea=identity,
+                        name=idea.name,
+                        state=state,
+                        answer=answer,
+                        more="" if answer == card.more else card.more,
+                        formula=card.formula,
+                    )
+                )
+            return PracticeExplained(found=result)
+
+    def mentions(self, text: str) -> PracticeMentions:
+        """For the one quiet line in a paper. Only ideas that are on the person's map."""
+        nothing = PracticeMentions(found=0, known=0, fading=0)
+        if not self.store.exists():
+            return nothing
+        with self.store.open(write=True) as db:
+            if self._setting(db, "paper_line", "on") != "on":
+                return nothing
+            view = _View(db, self.deck)
+            judged = self._judged(view)
+            found = [judged[i].state for i in self._mentioned(view, text) if i in judged]
+            return PracticeMentions(
+                found=len(found),
+                known=sum(s in ("known", "used") for s in found),
+                fading=found.count("fading"),
+            )
+
+    def paper_line(self, on: bool) -> None:
+        with self.store.open(write=True) as db:
+            self._set(db, "paper_line", "on" if on else "off")
+
+    # Notes, never asked
+
+    @property
+    def _notes(self) -> notes.Notes:
+        return notes.Notes(self.store.path.parent)
+
+    def notes(self, search: str = "") -> PracticeNotes:
+        return PracticeNotes(
+            notes=[PracticeNote(**n.__dict__) for n in self._notes.all(search)],
+            folder=str(self._notes.folder),
+        )
+
+    def add_note(self, fields: PracticeNoteFields) -> str:
+        return self._notes.add(
+            notes.Note(
+                "",
+                fields.text,
+                title=fields.title,
+                source=fields.source,
+                link=fields.link,
+                added=self._today().isoformat(),
+            )
+        )
+
+    def edit_note(self, identity: str, text: str) -> None:
+        self._notes.edit(identity, text)
+
+    def remove_note(self, identity: str) -> None:
+        self._notes.remove(identity)
+
+    # Out and in
+
+    def export(self) -> str:
+        with self.store.open(write=True) as db:
+            return transfer.export(db, self._notes)
+
+    def take_in(self, content: str) -> PracticeImported:
+        found = transfer.read(content)
+        with self.store.open(write=True) as db:
+            result = transfer.take(db, found)
+        transfer.take_notes(self._notes, found, result)
+        return result
 
     # Subjects
 

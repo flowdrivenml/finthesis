@@ -6,15 +6,24 @@ an answer is shown only after theirs, and only their rating is saved.
 
 from collections.abc import Callable
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from forge.practice.errors import PracticeError
 from forge.practice.models import (
+    PracticeCardFields,
+    PracticeExplained,
     PracticeIdea,
     PracticeIdeaFields,
     PracticeIdeas,
+    PracticeImported,
+    PracticeMentions,
+    PracticeMyCards,
+    PracticeNoteFields,
+    PracticeNotes,
     PracticeQuestion,
+    PracticeStudied,
+    PracticeStudy,
     PracticeSubjects,
     PracticeToday,
     PracticeWaiting,
@@ -61,6 +70,14 @@ class PracticeApply(_Body):
 
 class PracticeMerge(_Body):
     target: str = Field(max_length=80)
+
+
+class PracticeText(_Body):
+    text: str = Field(max_length=20_000)
+
+
+class PracticeImport(_Body):
+    content: str = Field(max_length=30 * 1024**2)
 
 
 def router(practice: Practice) -> APIRouter:
@@ -164,5 +181,60 @@ def router(practice: Practice) -> APIRouter:
     @api.post("/ideas/{identity}/remove")
     def remove(identity: str) -> None:
         safely(lambda: practice.remove(identity))
+
+    @api.get("/mine")
+    def mine() -> PracticeMyCards:
+        return safely(practice.mine)
+
+    @api.post("/mine")
+    def add_card(body: PracticeCardFields) -> PracticeAdded:
+        return safely(lambda: PracticeAdded(id=practice.add_card(body)))
+
+    @api.post("/study")
+    def study(body: PracticeStudy) -> PracticeStudied:
+        return safely(lambda: practice.study(body))
+
+    @api.post("/explain")
+    def explain(body: PracticeText) -> PracticeExplained:
+        return safely(lambda: practice.explain(body.text[:1000]))
+
+    @api.post("/mentions")
+    def mentions(body: PracticeText) -> PracticeMentions:
+        try:
+            return practice.mentions(body.text)
+        except PracticeError:
+            return PracticeMentions(found=0, known=0, fading=0)
+
+    @api.post("/paper-line")
+    def paper_line(body: PracticeSwitch) -> None:
+        safely(lambda: practice.paper_line(body.on))
+
+    @api.get("/notes")
+    def notes(search: str = "") -> PracticeNotes:
+        return safely(lambda: practice.notes(search[:200]))
+
+    @api.post("/notes")
+    def add_note(body: PracticeNoteFields) -> PracticeAdded:
+        return safely(lambda: PracticeAdded(id=practice.add_note(body)))
+
+    @api.post("/notes/{identity}")
+    def edit_note(identity: str, body: PracticeText) -> None:
+        safely(lambda: practice.edit_note(identity, body.text))
+
+    @api.post("/notes/{identity}/remove")
+    def remove_note(identity: str) -> None:
+        safely(lambda: practice.remove_note(identity))
+
+    @api.get("/export")
+    def export() -> Response:
+        return Response(
+            safely(practice.export),
+            media_type="application/json",
+            headers={"Content-Disposition": 'attachment; filename="finthesis-practice.json"'},
+        )
+
+    @api.post("/import")
+    def take_in(body: PracticeImport) -> PracticeImported:
+        return safely(lambda: practice.take_in(body.content))
 
     return api

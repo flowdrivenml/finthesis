@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .cards import Kind, Part
 from .states import Rating, Reason, State
 
-type MetKind = Literal["", "paper", "article", "notebook", "card set", "agent"]
+type MetKind = Literal["", "paper", "article", "page", "notebook", "card set", "agent"]
 
 
 class PracticeChoice(BaseModel):
@@ -134,6 +134,10 @@ class PracticeIdeaFields(BaseModel):
     link: str | None = Field(default=None, max_length=500, pattern=r"^(https?://\S*)?$")
     question: str | None = Field(default=None, max_length=300)
     first: list[str] | None = Field(default=None, max_length=10)
+    # The short piece the person chose, never a whole article, and a formula among it.
+    piece: str | None = Field(default=None, max_length=1000)
+    formula: str | None = Field(default=None, max_length=600)
+    paused: bool | None = None
 
 
 class PracticeSubjectCard(BaseModel):
@@ -160,3 +164,99 @@ class PracticeSubjects(BaseModel):
 
 class PracticeWaiting(BaseModel):
     waiting: int
+
+
+class PracticeMine(BaseModel):
+    """A card of the person's own."""
+
+    id: str  # of its idea
+    card: str
+    name: str
+    question: str
+    answer: str
+    formula: str
+    link: str
+    subject: str
+    state: State
+    paused: bool
+
+
+class PracticeMyCards(BaseModel):
+    cards: list[PracticeMine]
+    paper_line: bool
+
+
+class PracticeCardFields(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    question: str = Field(min_length=1, max_length=300)
+    answer: str = Field(default="", max_length=2000)
+    link: str = Field(default="", max_length=500, pattern=r"^(https?://\S*)?$")
+    subject: str = "math"
+
+
+class PracticeStudy(BaseModel):
+    """What the person selected and chose to learn."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    text: str = Field(min_length=1, max_length=1000)
+    question: str = Field(default="", max_length=300)
+    words: str = Field(default="", max_length=2000)
+    subject: str = "math"
+    met_kind: MetKind = ""
+    met: str = Field(default="", max_length=200)
+    link: str = Field(default="", max_length=500, pattern=r"^(https?://\S*)?$")
+
+
+class PracticeStudied(BaseModel):
+    id: str
+    name: str
+    existing: bool  # it was on the list of ideas already
+
+
+class PracticeFound(BaseModel):
+    idea: str
+    name: str
+    state: State
+    answer: str
+    more: str
+    formula: str
+
+
+class PracticeExplained(BaseModel):
+    found: list[PracticeFound]
+
+
+class PracticeMentions(BaseModel):
+    found: int
+    known: int
+    fading: int
+
+
+class PracticeNote(BaseModel):
+    id: str
+    title: str
+    source: str
+    link: str
+    added: str
+    text: str
+    broken: bool
+
+
+class PracticeNotes(BaseModel):
+    notes: list[PracticeNote]
+    folder: str
+
+
+class PracticeNoteFields(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    text: str = Field(min_length=1, max_length=4000)
+    title: str = Field(default="", max_length=200)
+    source: Literal["", "paper", "article", "page"] = ""
+    link: str = Field(default="", max_length=500, pattern=r"^(https?://\S*)?$")
+
+
+class PracticeImported(BaseModel):
+    ideas: int = 0
+    answers: int = 0
+    notes: int = 0
+    answers_total: int = 0

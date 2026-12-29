@@ -198,3 +198,22 @@
 .pr-asks {
   display: block;
 }
+
+.pr-text {
+  overflow-wrap: anywhere;
+}
+.pr-note {
+  white-space: pre-wrap;
+}
+.pr-grow {
+  flex: 1 1 220px;
+}
+
+.practice a.app-link {
+  align-self: flex-start;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--panel-active);
+  color: inherit;
+  text-decoration: none;
+}

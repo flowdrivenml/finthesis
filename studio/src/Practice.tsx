@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, post, type Workspace } from "./api";
 import Known from "./practice/Known";
+import MyCards from "./practice/MyCards";
 import Question from "./practice/Question";
 import Subjects from "./practice/Subjects";
 import {
@@ -56,6 +57,8 @@ export default function Practice({ navigate }: Workspace) {
         <Known go={go} chosen={params.get("idea") ?? ""} />
       ) : tab === "subjects" ? (
         <Subjects go={go} />
+      ) : tab === "mine" ? (
+        <MyCards go={go} />
       ) : card || of ? (
         <AskedNow
           card={card}
