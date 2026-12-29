@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post } from "../api";
+import type { Place } from "./OpenIn";
 import {
   amount,
   outcomeName,
@@ -96,12 +97,14 @@ export function RunView({
   run,
   size,
   deleted,
+  open,
 }: {
   project: string;
   program: string;
   run: Run;
   size: number;
   deleted: () => void;
+  open?: { name: string; at: (place: Place) => void };
 }) {
   const [deleting, setDeleting] = useState(false);
   const running = run.outcome === "running";
@@ -139,7 +142,20 @@ export function RunView({
         {place && (
           <p>
             In <span className="mono">{problem.file}</span>
-            {problem.line ? `, line ${problem.line}` : ""}.
+            {problem.line ? `, line ${problem.line}` : ""}.{" "}
+            {open && (
+              <button
+                onClick={() =>
+                  open.at({
+                    file: problem.file!,
+                    line: problem.line,
+                    column: problem.column,
+                  })
+                }
+              >
+                Show in {open.name}
+              </button>
+            )}
           </p>
         )}
         {problem?.original && (

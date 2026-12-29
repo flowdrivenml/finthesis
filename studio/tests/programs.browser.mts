@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -11,11 +18,22 @@ import { chromium } from "playwright";
 const cargo = !!process.env.FINTHESIS_TEST_CARGO;
 const python = process.env.PYTHON || "../forge/.venv/bin/python";
 const home = await mkdtemp(join(tmpdir(), "finthesis-studio-"));
+// A stand-in for VS Code that only writes down what it was asked to open.
+const bin = join(home, "stand in");
+const opened = join(home, "opened.txt");
+await mkdir(bin);
+await writeFile(
+  join(bin, "code"),
+  `#!/bin/sh\nprintf '%s\\n' "$@" >> "${opened}"\n`,
+);
+await chmod(join(bin, "code"), 0o755);
 const env: Record<string, string | undefined> = {
   HOME: home,
   FINTHESIS_TEST_EMPTY: "1",
   FINTHESIS_TEST_ASSETS: process.env.FINTHESIS_TEST_ASSETS,
-  PATH: process.env.PATH,
+  PATH: `${bin}:${process.env.PATH}`,
+  // A screen that is not there, so that apps are offered and none can appear.
+  DISPLAY: ":97",
   PYTHONPATH: resolve(".."),
   FINTHESIS_PROJECT_ROOT: join(home, "empty checkout"),
   CARGO_HOME: process.env.CARGO_HOME,
@@ -115,6 +133,38 @@ try {
       .waitFor();
     await panel.getByText(", line 2.", { exact: false }).waitFor();
     await writeFile(query, good);
+    // The error opens at its line, and that app stays the first one offered.
+    await panel.getByRole("button", { name: "Show in VS Code" }).click();
+    let asked = "";
+    for (let i = 0; i < 100 && !/query\.sql:\d+:\d+/.test(asked); i++) {
+      await page.waitForTimeout(100);
+      asked = await readFile(opened, "utf8").catch(() => "");
+    }
+    assert.match(asked, /--goto\n.*query\.sql:\d+:\d+/);
+    const openIn = panel.getByRole("group", { name: "Open in" });
+    assert.equal(
+      await openIn.getByRole("button").first().innerText(),
+      "VS Code",
+    );
+    await snap("open-in");
+
+    // The guide is shown before it is added, and removing takes it out again.
+    await button("Guide for coding agents").click();
+    const guide = page.getByRole("region", { name: "Guide for coding agents" });
+    await guide.getByLabel("Text for AGENTS.md").waitFor();
+    await assert.rejects(readFile(join(research, "AGENTS.md")));
+    await snap("guide");
+    await guide.getByRole("button", { name: "Add the guide" }).click();
+    await guide.getByText("The guide is in the project.").waitFor();
+    assert.match(
+      await readFile(join(research, "AGENTS.md"), "utf8"),
+      /demo\/btc-usdt\/bars/,
+    );
+    await guide.getByRole("button", { name: "Remove the guide" }).click();
+    await guide.getByRole("button", { name: "Add the guide" }).waitFor();
+    await assert.rejects(readFile(join(research, "AGENTS.md")));
+    await guide.getByRole("button", { name: "Close" }).click();
+
     await panel.getByRole("button", { name: "Run 1" }).click();
     await panel.getByRole("heading", { name: "It worked" }).waitFor();
 

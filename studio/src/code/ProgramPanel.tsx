@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post } from "../api";
+import { OpenIn, useOpenIn } from "./OpenIn";
 import { RunView } from "./RunView";
 import { languageName, type Program, type Schema } from "./types";
 
@@ -58,6 +59,8 @@ export function ProgramPanel({
   });
   const shown = runs.data?.find((item) => item.run.number === chosen) ?? latest;
   const warning = start.data?.warning;
+  const tools = useOpenIn(project, program.id);
+  const editor = tools.editor;
   return (
     <section className="panel pad stack code-panel" aria-label="Chosen code">
       <div className="between">
@@ -92,6 +95,7 @@ export function ProgramPanel({
       <p className="muted">
         Folder: <span className="mono code-path">{program.folder}</span>
       </p>
+      <OpenIn tools={tools} disabled={!!untrusted} />
       {program.problem && <p role="alert">{program.problem}</p>}
       {program.language !== "sql" && !program.problem && (
         <p className="muted">
@@ -150,6 +154,15 @@ export function ProgramPanel({
           run={shown.run}
           size={shown.size}
           deleted={() => setChosen(undefined)}
+          open={
+            editor && !untrusted
+              ? {
+                  name: editor.name,
+                  at: (place) =>
+                    tools.open.mutate({ app: editor.id, ...place }),
+                }
+              : undefined
+          }
         />
       ) : (
         runs.data && (

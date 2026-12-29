@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
+import { Guide } from "./Guide";
 import { Offers } from "./Offers";
 import { ProgramPanel } from "./ProgramPanel";
 import { languageName, outcomeName, type Schema } from "./types";
@@ -114,6 +115,7 @@ export function CodeTab({
           )}
         </div>
       )}
+      {found.length > 0 && <Guide project={project} />}
       {programs.data && (
         <Offers project={project} offers={programs.data.offers} made={setAt} />
       )}

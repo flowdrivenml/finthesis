@@ -20,9 +20,11 @@ from pydantic import BaseModel, Field
 
 from forge.datastore.store import Store
 from forge.lab import projects
-from forge.lab.programs import data, manifest, runs, starters, tools, worker
+from forge.lab.programs import data, guide, manifest, runs, starters, tools, worker
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
+from forge.studio import open_code
+from forge.studio.apps import discovery
 
 _LOG = 200_000
 _ROWS = 100
@@ -127,6 +129,33 @@ class Freed(BaseModel):
     bytes: int
 
 
+class OpenCode(BaseModel):
+    program: str = Field(max_length=500)
+    app: str = Field(max_length=40)
+    file: str = Field(default="", max_length=500)
+    line: int | None = Field(default=None, ge=1, le=10_000_000)
+    column: int = Field(default=1, ge=1, le=100_000)
+
+
+class GuideFile(BaseModel):
+    file: str
+    action: str
+    text: str
+
+
+class Guide(BaseModel):
+    # Files that hold the guide now.
+    present: list[str]
+    changes: list[GuideFile]
+    digest: str
+    # Data whose source has rules about sharing it.
+    shared_rules: list[str]
+
+
+class Agreed(BaseModel):
+    digest: str = Field(max_length=64)
+
+
 def _table(file: Path) -> Table:
     import duckdb
 
@@ -179,6 +208,8 @@ def _table(file: Path) -> Table:
 def router(context: ApplicationContext) -> APIRouter:
     api = APIRouter()
     one = "/projects/{project_id}/programs"
+
+    found_apps = discovery.Cache()
 
     def store() -> Store:
         return Store(context.paths, testing=context.testing)
@@ -331,6 +362,49 @@ def router(context: ApplicationContext) -> APIRouter:
         project = chosen(project_id)
         run = runs.load(project, program, number)
         return _table(runs.result_file(project, program, run, name))
+
+    @api.get(one + "/apps")
+    def open_with(project_id: UUID, program: str) -> list[open_code.CodeApp]:
+        item = manifest.find(chosen(project_id), program).manifest
+        assert item
+        return open_code.apps(context, found_apps.get(), item.language)
+
+    @api.post(one + "/open")
+    def open_program(project_id: UUID, body: OpenCode) -> None:
+        project = chosen(project_id)
+        # An editor's language help can build and run code as it opens.
+        if reason := worker.untrusted(project):
+            raise FinThesisError(reason)
+        program = manifest.find(project, body.program)
+        open_code.open_in(
+            context,
+            found_apps.get(),
+            project,
+            program,
+            body.app,
+            body.file,
+            body.line,
+            body.column,
+        )
+
+    @api.get("/projects/{project_id}/guide")
+    def read_guide(project_id: UUID) -> Guide:
+        project = chosen(project_id)
+        changes = guide.plan(project, store())
+        return Guide(
+            present=guide.present(project),
+            changes=[GuideFile(file=c.file, action=c.action, text=c.text) for c in changes],
+            digest=guide.digest(changes),
+            shared_rules=guide.shared_rules(project, store()),
+        )
+
+    @api.post("/projects/{project_id}/guide")
+    def add_guide(project_id: UUID, body: Agreed) -> None:
+        guide.apply(chosen(project_id), store(), body.digest)
+
+    @api.post("/projects/{project_id}/guide/remove")
+    def remove_guide(project_id: UUID) -> None:
+        guide.remove(chosen(project_id))
 
     @api.post(one + "/delete")
     def delete(project_id: UUID, body: ChosenRun) -> Freed:
