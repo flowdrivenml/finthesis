@@ -18,7 +18,6 @@ import {
   type Problem,
   type SymbolSummary,
 } from "./addData";
-import DukascopyNotes from "./DukascopyNotes";
 import DropFile, { Choice, type Origin } from "./AddDataFile";
 import Columns from "./AddDataColumns";
 import CheckStep from "./AddDataCheck";
@@ -404,9 +403,6 @@ export default function AddData({ navigate }: Workspace) {
   return (
     <div className="op-workspace">
       <h1>Add data</h1>
-      {new URLSearchParams(location.search).get("from") === "dukascopy" && (
-        <DukascopyNotes />
-      )}
       <nav className="add-tabs" aria-label="Steps">
         {steps.map((name, i) => (
           <button

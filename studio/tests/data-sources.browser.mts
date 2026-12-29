@@ -71,7 +71,7 @@ test(
       const list = nav.getByRole("group", { name: "Sources" });
       const toggle = nav.getByRole("button", { name: "Sources and keys" });
       await nav.getByText("Will be replaced").waitFor();
-      assert.equal(await list.getByRole("link").count(), 17);
+      assert.equal(await list.getByRole("link").count(), 16);
       assert.equal(
         await list.getByRole("link", { name: "My data" }).count(),
         0,
@@ -394,10 +394,8 @@ test(
       await page.getByRole("heading", { name: "Environments" }).waitFor();
       assert.match(page.url(), new RegExp(`environment=${identity}&add=ccxt`));
       await page.getByText("ccxt", { exact: true }).first().waitFor();
-      await page.goto(new URL("/data-sources/dukascopy", page.url()).href);
-      await page
-        .getByRole("heading", { name: "Dukascopy", level: 1 })
-        .waitFor();
+      await page.goto(new URL("/data-sources/massive", page.url()).href);
+      await page.getByRole("heading", { name: "Massive", level: 1 }).waitFor();
       assert.equal(
         await page.getByText("Also available through CCXT").count(),
         0,

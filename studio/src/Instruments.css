@@ -554,9 +554,6 @@ button.in-word:hover {
   width: 100%;
   text-align: left;
 }
-.in-dukascopy {
-  margin: 0;
-}
 .in-elsewhere {
   flex-wrap: wrap;
   margin: 0;

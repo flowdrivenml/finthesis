@@ -120,15 +120,14 @@ test("stocks and other markets", { timeout: 180_000 }, async () => {
     await page.getByText("Nothing matches these filters.").waitFor();
     await page.setViewportSize({ width: 390, height: 800 });
     await fits();
-    // Forex points at files people export themselves. Studio fetches none.
+    // Forex points at no outside files, and an old address still opens Add data.
     await page.setViewportSize({ width: 1440, height: 1000 });
     await tabs.getByRole("button", { name: "Forex" }).click();
-    await page.getByRole("link", { name: /from Dukascopy\? Add it/ }).click();
-    await page
-      .getByRole("region", { name: "Files from Dukascopy" })
-      .getByText("cannot read these files yet")
-      .waitFor();
-    await shot("dukascopy");
+    await page.waitForURL(/market=forex/);
+    await page.waitForLoadState("networkidle");
+    assert.equal(await page.getByText("Dukascopy").count(), 0);
+    await page.goto(new URL("/add-data?from=dukascopy", page.url()).href);
+    await page.getByRole("heading", { name: "Add data", level: 1 }).waitFor();
     // Alpaca: two hidden key fields, and nothing goes out on opening the page.
     await page.goto(new URL("/data-sources/alpaca", page.url()).href);
     const keys = page.getByRole("form", { name: "Your Alpaca key" });

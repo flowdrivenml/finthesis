@@ -53,7 +53,6 @@ _PLACES = {
     "openbb": "OpenBB",
     "ccxt": "CCXT",
     "deribit": "Deribit",
-    "dukascopy": "Dukascopy",
     "databento": "Databento",
 }
 _WORDS = {"stock": "", "etf": "", "index": "index", "forex": "", "other": ""}

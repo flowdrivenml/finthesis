@@ -257,32 +257,6 @@ export default function MarketList({ market, own }: Props) {
           </button>
         </section>
       )}
-      {market === "forex" && (
-        <p className="in-dukascopy">
-          <a
-            href="/add-data?from=dukascopy"
-            onClick={(e) => {
-              e.preventDefault();
-              navigate("/add-data?from=dukascopy");
-            }}
-          >
-            Have a file from Dukascopy? Add it
-          </a>
-          <br />
-          <a
-            className="muted"
-            href="https://www.dukascopy.com/swiss/english/marketwatch/historical/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Dukascopy’s historical data page
-          </a>
-          <span className="muted">
-            {" "}
-            · Dukascopy’s data is for your own, non-commercial use
-          </span>
-        </p>
-      )}
       {data?.listed && (
         <>
           <Views only={only} change={(value) => set("view", value)} />

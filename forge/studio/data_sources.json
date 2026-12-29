@@ -414,25 +414,6 @@
    ]
   },
   {
-   "id": "dukascopy",
-   "name": "Dukascopy",
-   "about": "Forex and other markets, tick by tick.",
-   "website": "https://www.dukascopy.com",
-   "terms": "Check its terms before sharing the data.",
-   "access": "free",
-   "tag": "Later",
-   "data": [
-    {
-     "type": "quotes",
-     "status": "later"
-    },
-    {
-     "type": "bars",
-     "status": "later"
-    }
-   ]
-  },
-  {
    "id": "cryptohftdata",
    "name": "CryptoHFTData",
    "about": "Free recordings from nine exchanges.",
