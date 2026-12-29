@@ -182,7 +182,7 @@ def everything(github, names):
 def publish(github, content, shared):
     """Commit the list to its own branch, which holds nothing else."""
     base = f"/repos/{shared['repository']}/git"
-    branch, name = shared["list"]["branch"], shared["list"]["file"]
+    branch, name = shared["published"]["branch"], shared["published"]["file"]
     if branch in ("main", "master"):
         raise RuntimeError("The list is never written to the main branch.")
     try:

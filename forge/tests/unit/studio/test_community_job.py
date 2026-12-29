@@ -218,7 +218,7 @@ def test_the_list_goes_only_to_its_branch_and_only_when_it_changes() -> None:
     job.run(fake, SHARED)
     assert ("PATCH", f"/repos/{SHARED['repository']}/git/refs/heads/community-list") in fake.calls
     with pytest.raises(RuntimeError):
-        job.publish(fake, b"", SHARED | {"list": {"branch": "main", "file": "posts.json"}})
+        job.publish(fake, b"", SHARED | {"published": {"branch": "main", "file": "posts.json"}})
 
 
 def test_the_forms_agree_with_studio() -> None:

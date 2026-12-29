@@ -15,6 +15,7 @@ import { ImportTemplate } from "../ResearchTools";
 import { ProjectRules } from "../SourceRules";
 import { Imported } from "./Imported";
 import { Sessions, useMarimoSessions } from "./Sessions";
+import { ShareResearch } from "./ShareResearch";
 
 const tabs = {
   files: "Project files",
@@ -39,6 +40,7 @@ export function ProjectDashboard({
   const home: Tab = project.source ? "files" : "overview";
   const tab: Tab = asked in tabs ? asked : file ? "notebooks" : home;
   const [creating, create] = useState(params.has("new"));
+  const [sharing, share] = useState(false);
   const [search, filter] = useState(file.split("/").pop() ?? "");
   const environments = useEnvironments();
   const lab = useLab(project.id);
@@ -151,6 +153,9 @@ export function ProjectDashboard({
             <button onClick={() => navigate("/datasets")}>
               Choose data for research
             </button>
+            <button aria-expanded={sharing} onClick={() => share(!sharing)}>
+              Share this research
+            </button>
             <button className="primary" onClick={() => create(true)}>
               <Plus />
               New notebook
@@ -159,6 +164,13 @@ export function ProjectDashboard({
         </div>
       </div>
       <ProjectRules project={project.id} />
+      {sharing && (
+        <ShareResearch
+          key={project.id}
+          project={project}
+          close={() => share(false)}
+        />
+      )}
       <nav className="pj-tabs" aria-label="Project sections">
         {Object.entries(tabs)
           .filter(([id]) => id !== "files" || project.source)

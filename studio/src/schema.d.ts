@@ -4552,6 +4552,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/community": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State */
+        get: operations["state_api_v1_community_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/projects/{selector}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Start */
+        get: operations["start_api_v1_community_projects__selector__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/projects/{selector}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep */
+        post: operations["keep_api_v1_community_projects__selector__save_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/projects/{selector}/forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Forget */
+        post: operations["forget_api_v1_community_projects__selector__forget_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/projects/{selector}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read */
+        post: operations["read_api_v1_community_projects__selector__post_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/environments": {
         parameters: {
             query?: never;
@@ -7215,6 +7300,174 @@ export interface components {
         };
         /** @enum {string} */
         Colours: "mint" | "blush" | "sage" | "mist" | "pine" | "stone" | "harbour" | "citrus" | "rose" | "forest" | "slate" | "dusk";
+        /** CommunityAsk */
+        CommunityAsk: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Heading */
+            heading: string;
+            /** Hint */
+            hint: string;
+        };
+        /** CommunityData */
+        CommunityData: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+            /** Source */
+            source: string;
+        };
+        /**
+         * CommunityDraft
+         * @description An unfinished post. It stays on this computer until it is deleted.
+         */
+        CommunityDraft: {
+            /**
+             * Kind
+             * @default research
+             * @enum {string}
+             */
+            kind: "research" | "question" | "partner";
+            /**
+             * Topic
+             * @default
+             */
+            topic: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Answers */
+            answers?: {
+                [key: string]: string;
+            };
+            /**
+             * Code
+             * @default
+             */
+            code: string;
+            /** Removed */
+            removed?: string[];
+        };
+        /** CommunityFinding */
+        CommunityFinding: {
+            /** Field */
+            field: string;
+            /** What */
+            what: string;
+            /** Excerpt */
+            excerpt: string;
+            /** Blocking */
+            blocking: boolean;
+        };
+        /** CommunityKind */
+        CommunityKind: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Category */
+            category: string;
+            /** Slug */
+            slug: string;
+            /** Share */
+            share: boolean;
+            /** Asks */
+            asks: components["schemas"]["CommunityAsk"][];
+        };
+        /** CommunityPost */
+        CommunityPost: {
+            /** Title */
+            title: string;
+            /** Kind */
+            kind: string;
+            /** Topic */
+            topic: string;
+            /** Sections */
+            sections: components["schemas"]["CommunitySection"][];
+            /** Findings */
+            findings: components["schemas"]["CommunityFinding"][];
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Url
+             * @default
+             */
+            url: string;
+            /**
+             * Long
+             * @default false
+             */
+            long: boolean;
+        };
+        /** CommunityRequest */
+        CommunityRequest: {
+            /**
+             * Kind
+             * @default research
+             * @enum {string}
+             */
+            kind: "research" | "question" | "partner";
+            /**
+             * Topic
+             * @default
+             */
+            topic: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Answers */
+            answers?: {
+                [key: string]: string;
+            };
+            /**
+             * Code
+             * @default
+             */
+            code: string;
+            /** Removed */
+            removed?: string[];
+            /**
+             * Accepted
+             * @default false
+             */
+            accepted: boolean;
+        };
+        /** CommunitySection */
+        CommunitySection: {
+            /** Heading */
+            heading: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * CommunityShare
+         * @description What the share window starts with.
+         */
+        CommunityShare: {
+            draft: components["schemas"]["CommunityDraft"] | null;
+            /** Data */
+            data: components["schemas"]["CommunityData"][];
+            /** Suggested */
+            suggested: string;
+            /** Restricted */
+            restricted: string;
+        };
+        /** CommunityState */
+        CommunityState: {
+            words: components["schemas"]["Words"];
+            /** Enabled */
+            enabled: boolean;
+        };
         /** Compatibility */
         Compatibility: {
             /** Environment */
@@ -9843,6 +10096,13 @@ export interface components {
             name: string;
             /** Categories */
             categories: string[];
+        };
+        /** ListBranch */
+        ListBranch: {
+            /** Branch */
+            branch: string;
+            /** File */
+            file: string;
         };
         LocalId: string;
         /**
@@ -14445,6 +14705,23 @@ export interface components {
         };
         /** @enum {string} */
         Way: "range" | "standard" | "original" | "all";
+        /**
+         * Words
+         * @description community.json: what Studio, the forms and the job on GitHub agree on.
+         */
+        Words: {
+            /** Repository */
+            repository: string;
+            published: components["schemas"]["ListBranch"];
+            /** Hidden Label */
+            hidden_label: string;
+            /** Topics */
+            topics: string[];
+            /** Kinds */
+            kinds: components["schemas"]["CommunityKind"][];
+            /** Rules */
+            rules: string[];
+        };
         /** WorkflowNotebook */
         WorkflowNotebook: {
             family: components["schemas"]["Family"];
@@ -23417,6 +23694,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudyNotebookMade"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    state_api_v1_community_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityState"];
+                };
+            };
+        };
+    };
+    start_api_v1_community_projects__selector__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                selector: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityShare"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_api_v1_community_projects__selector__save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                selector: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunityDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_api_v1_community_projects__selector__forget_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                selector: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_api_v1_community_projects__selector__post_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                selector: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunityRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPost"];
                 };
             };
             /** @description Validation Error */

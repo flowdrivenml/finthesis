@@ -33,6 +33,13 @@ def check_text(text: str) -> None:
         raise FinThesisError("Replace machine-specific absolute paths before creating a template.")
 
 
+def private_spans(text: str) -> list[tuple[bool, int, int]]:
+    """Where ``check_text`` would refuse, as (is it a credential, start, end)."""
+    return [(True, *found.span()) for found in _PRIVATE.finditer(text)] + [
+        (False, *found.span()) for found in _MACHINE.finditer(text)
+    ]
+
+
 def imports(text: str) -> list[str]:
     """Collect import roots as hints. Imports are never evaluated or installed."""
     try:

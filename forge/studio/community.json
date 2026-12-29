@@ -1,6 +1,6 @@
 {
   "repository": "flowdrivenml/finthesis",
-  "list": { "branch": "community-list", "file": "posts.json" },
+  "published": { "branch": "community-list", "file": "posts.json" },
   "hidden_label": "not-in-studio",
   "topics": [
     "Crypto",
