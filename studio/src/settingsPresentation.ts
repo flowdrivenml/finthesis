@@ -9,22 +9,6 @@ export const SECTION_DOCS: Record<string, { label: string; url: string }> = {
     label: "Application configuration",
     url: DOCS_BASE + "reference/configuration/application",
   },
-  normalize: {
-    label: "Normalization configuration",
-    url: DOCS_BASE + "reference/configuration/normalization",
-  },
-  merge: {
-    label: "Merge configuration",
-    url: DOCS_BASE + "reference/configuration/merge",
-  },
-  convert: {
-    label: "Conversion configuration",
-    url: DOCS_BASE + "reference/configuration/conversion",
-  },
-  pipeline: {
-    label: "Pipeline configuration",
-    url: DOCS_BASE + "reference/configuration/pipeline",
-  },
 };
 
 const LABELS: Record<string, string> = {

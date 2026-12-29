@@ -13,7 +13,7 @@ FinThesis carries both event time and the order needed to interpret dependent ob
 | Source provenance | Stream rank, task, observation ordinal and source row span allow a reader to relate timeline events to normalized inputs |
 | Physical layout | Partition and file boundaries used for storage. A boundary can carry a validated checkpoint rather than resetting state |
 
-[Compare timestamp sorting and causal replay](../workflows/explorer.md#inspect-merge) for a snapshot, an update and an independent trade.
+Compare timestamp sorting and causal replay for a snapshot, an update and an independent trade.
 
 ## Chronological and causal merge
 

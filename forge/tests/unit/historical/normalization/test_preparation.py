@@ -8,12 +8,11 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import cast
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import pytest
 from pydantic import ValidationError
 
-from forge.cli.main import main
 from forge.historical.normalization.config import PreparationRequest
 from forge.historical.normalization.mapping import resolve_archive
 from forge.markets.models import array, obj
@@ -21,7 +20,6 @@ from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation
 from forge.shared.paths import ProjectPaths
-from forge.storage.dependencies import prepared_references
 
 FORBIDDEN = {
     "format_profile",
@@ -331,213 +329,8 @@ def test_legacy_request_still_parses() -> None:
         PreparationRequest.model_validate({**payload, "job_id": 0})
 
 
-def test_manual_prepare_entrypoint_uses_current_batch(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    paths = ProjectPaths(root=tmp_path, data_root=tmp_path / "data")
-    (tmp_path / "forge").mkdir()
-    (tmp_path / "forge/pyproject.toml").touch()
-    (tmp_path / "engine").mkdir()
-    row = archive(paths)
-    paths.normalization_recipe_dir.mkdir(parents=True)
-    (paths.normalization_recipe_dir / "legacy.toml").write_text("""job_id=7
-dataset_id=8
-content_type="trades"
-[[inputs]]
-task_id=1
-archive_id=2
-instrument_id=3
-format_profile="missing-and-ignored"
-archive_member="first.csv"
-[[inputs]]
-task_id=2
-archive_id=2
-instrument_id=3
-format_profile="also-ignored"
-archive_member="second.csv"
-""")
-    c = Connection()
-
-    @asynccontextmanager
-    async def connect(dsn: str) -> AsyncGenerator[AsyncConnection[TupleRow]]:
-        yield cast(AsyncConnection[TupleRow], cast(object, c))
-
-    async def ranking(connection: AsyncConnection[TupleRow]) -> tuple[None, dict[int, int]]:
-        return None, {}
-
-    async def occupied(connection: AsyncConnection[TupleRow], project: ProjectPaths) -> set[int]:
-        return set()
-
-    async def scan(
-        connection: AsyncConnection[TupleRow], params: dict[str, object], after: int
-    ) -> list[dict[str, object]]:
-        return [row]
-
-    monkeypatch.setattr(
-        "forge.historical.normalization.batch.registry_id",
-        AsyncMock(return_value="registry-fixture"),
-    )
-    monkeypatch.setattr("forge.cli.commands.normalization.cli_execution", unindexed_execution)
-    readiness = AsyncMock(return_value={})
-    monkeypatch.setattr("forge.historical.normalization.batch.prerequisites", readiness)
-    monkeypatch.setattr("forge.historical.normalization.batch.database_connection", connect)
-
-    def dsn(root: Path) -> str:
-        return "fixture"
-
-    monkeypatch.setattr("forge.historical.normalization.batch.database_dsn", dsn)
-    monkeypatch.setattr("forge.historical.normalization.batch.ranking_positions", ranking)
-    monkeypatch.setattr("forge.historical.normalization.batch.used_ids", occupied)
-    monkeypatch.setattr("forge.historical.normalization.batch.scan", scan)
-    args = [
-        "--project-root",
-        str(tmp_path),
-        "--json",
-        "normalize",
-        "prepare",
-        "legacy",
-        "--testing",
-    ]
-    with patch("subprocess.Popen", side_effect=AssertionError("Engine must not execute")):
-        assert main([*args, "--dry-run"]) == 0
-        assert not paths.runs_dir.exists()
-        readiness.assert_not_awaited()
-        assert main(args) == 0
-        readiness.assert_awaited_once()
-    result = obj(json.loads(capsys.readouterr().out.splitlines()[-1]))
-    batch = obj(json.loads(Path(str(result["batch_path"])).read_text()))
-    job = obj(array(batch["jobs"])[0])
-    assert batch["schema_version"] == 4 and job["job_id"] == 7 and job["dataset_id"] == 8
-    tasks = [obj(t) for t in array(job["tasks"])]
-    assert len(tasks) == 1 and tasks[0]["stream_rank"] == 1
-    assert not FORBIDDEN & tasks[0].keys()
-    assert len(prepared_references(paths).paths) == 1
-    assert not (paths.data_root / "datasets/normalized").exists()
-    assert Path(str(result["report_path"])).is_file()
-    assert result["engine_ready"] is True
-    assert c.queries.count("readonly") == 2
 
 
-@pytest.mark.parametrize("family", [False, True])
-def test_recipe_prepare_entrypoint_preserves_source_identity(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    family: bool,
-) -> None:
-    paths = ProjectPaths(root=tmp_path, data_root=tmp_path / "data")
-    (tmp_path / "forge").mkdir()
-    (tmp_path / "forge/pyproject.toml").touch()
-    (tmp_path / "engine").mkdir()
-    row = archive(paths, family=family)
-    if not family:
-        row.update(exchange="gateio", data_type="order_book_l2", feed="snapshot")
-    row.update(
-        start_at=datetime(2026, 10, 27, tzinfo=UTC),
-        end_at=datetime(2026, 10, 28, tzinfo=UTC),
-        base_asset="BTC",
-        quote_asset="USD" if family else "USDT",
-    )
-    c = Connection()
-    if family:
-        # There need not be a registered concrete instrument to select this source.
-        c.instruments = []
-    else:
-        c.instruments[0]["exchange"] = "gateio"
-    request = f'''[[requests]]
-exchange="{row["exchange"]}"
-instrument_type="{row["instrument_type"]}"
-market_category="{row["market_category"]}"
-data_type="{row["data_type"]}"
-scope={{kind="{row["scope_kind"]}",identifier="{row["scope_identifier"]}"}}
-'''
-    if not family:
-        request += 'source_options={feed="snapshot"}\n'
-    paths.normalization_recipe_dir.mkdir(parents=True)
-    (paths.normalization_recipe_dir / "recipe.toml").write_text(
-        """version=1
-[interval]
-start=2026-10-27T00:00:00Z
-end=2026-10-28T00:00:00Z
-"""
-        + request
-        + request
-    )
-    rankings: list[str] = []
-
-    @asynccontextmanager
-    async def connect(dsn: str) -> AsyncGenerator[AsyncConnection[TupleRow]]:
-        yield cast(AsyncConnection[TupleRow], cast(object, c))
-
-    def dsn(root: Path) -> str:
-        return "fixture"
-
-    async def occupied(connection: AsyncConnection[TupleRow], project: ProjectPaths) -> set[int]:
-        return set()
-
-    async def scan(
-        connection: AsyncConnection[TupleRow], params: dict[str, object], after: int
-    ) -> list[dict[str, object]]:
-        return [row] if after == 0 else []
-
-    monkeypatch.setattr(
-        "forge.historical.normalization.batch.registry_id",
-        AsyncMock(return_value="registry-fixture"),
-    )
-    monkeypatch.setattr("forge.cli.commands.normalization.cli_execution", unindexed_execution)
-    readiness = AsyncMock(return_value={})
-    monkeypatch.setattr("forge.historical.normalization.batch.prerequisites", readiness)
-    monkeypatch.setattr("forge.historical.normalization.batch.database_connection", connect)
-    monkeypatch.setattr("forge.historical.normalization.batch.database_dsn", dsn)
-    # Preparation reads persisted ranking evidence without refreshing it.
-    monkeypatch.setattr("forge.historical.normalization.batch.used_ids", occupied)
-    monkeypatch.setattr("forge.historical.normalization.prerequisites.scan", scan)
-    args = [
-        "--project-root",
-        str(tmp_path),
-        "--json",
-        "normalize",
-        "prepare",
-        "recipe",
-        "--testing",
-    ]
-    with patch("subprocess.Popen", side_effect=AssertionError("Engine must not execute")):
-        assert main([*args, "--dry-run"]) == (1 if family else 0)
-        dry = obj(json.loads(capsys.readouterr().out))
-        assert not paths.runs_dir.exists()
-        readiness.assert_not_awaited()
-        assert main(args) == (1 if family else 0)
-        readiness.assert_awaited_once()
-    result = obj(json.loads(capsys.readouterr().out))
-    assert dry["job_summaries"] == result["job_summaries"]
-    assert rankings == []  # Preparation never creates or refreshes rankings.
-    batch = obj(json.loads(Path(str(result["batch_path"])).read_text()))
-    if family:
-        assert result["status"] == "partial"
-        assert "family archive identities unresolved" in json.dumps(result)
-        return
-    tasks = array(obj(array(batch["jobs"])[0])["tasks"])
-    assert len(tasks) == 1  # Repeated requests and multiple members don't expand tasks.
-    task = obj(tasks[0])
-    assert not FORBIDDEN & task.keys()
-    assert task["stream_rank"] == 1
-    if family:
-        assert task["symbol"] is None and task["instrument"] is None
-        assert task["scope"] == {"kind": "family", "identifier": "BTC-USD_UM"}
-        assert task["base_asset"] is None and task["quote_asset"] is None
-        assert any(
-            obj(s)["metadata_warnings"]
-            for q in array(result["requests"])
-            for s in array(obj(q)["selected_archives"])
-        )
-    else:
-        assert task["source_options"] == {"feed": "snapshot"}
-        assert task["symbol"] == "BTC-USDT" and task["base_asset"] == "BTC"
-    assert not {"requests", "job_summaries", "archive_content_resolution"} & batch.keys()
-    assert "persisted archive identity evidence" in str(result["archive_content_resolution"])
-    assert result["engine_ready"] is True
-    assert not (paths.data_root / "datasets/normalized").exists()
-    assert set(prepared_references(paths).paths) == {str(paths.raw_dir / "complete.zip")}
 
 
 def test_output_destinations_remain_execution_fields_without_creation(tmp_path: Path) -> None:
@@ -565,7 +358,7 @@ def test_checked_in_forge_example_uses_current_task_shape() -> None:
         json.loads(
             (
                 Path(__file__).resolve().parents[5]
-                / "docs/content/examples/forge/normalize-batch-v4.example.json"
+                / "forge/tests/examples/forge/normalize-batch-v4.example.json"
             ).read_text()
         )
     )

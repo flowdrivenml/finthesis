@@ -1,18 +1,12 @@
 # Merge runtime configuration
 
+The Engine and this format are kept for the next version. The `ft` commands that drove them were removed.
+
 `data/.config/engine/merge.toml` controls resource admission, partition planning, and Parquet output. The [merge recipe](merge.md) selects normalized inputs, interval and timeline ordering. Forge resolves the runtime separately and retains it with the [prepared job](../data-formats/prepared-merge.md).
 
 ## Quick start
 
-```bash
-ft merge config show
-ft merge config show --section resources
-ft merge config get resources.workers
-ft merge config schema --field resources.memory_limit_mb
-ft merge config validate
-```
-
-Use `show --all` for every field and `schema` for the whole installed Rust schema. Detailed views distinguish configured values, loader defaults and effective values for the **base runtime**. These commands use local files and the managed Engine. See the [CLI reference](../cli/merge.md#engine-runtime-configuration) for all flags and global JSON.
+Use `show --all` for every field and `schema` for the whole installed Rust schema. Detailed views distinguish configured values, loader defaults and effective values for the **base runtime**. These commands use local files and the managed Engine. See the CLI reference for all flags and global JSON.
 
 The Engine validates syntax, the runtime version, known fields, types, ranges and cross-field constraints. This check does not open merge inputs or admit a workload. A missing or incompatible Engine is a failed check. See [managed Engine troubleshooting](#managed-engine-troubleshooting).
 
@@ -66,16 +60,6 @@ The causal path builds one forward logical timeline and uses contiguous sequence
 
 ## Preview, apply, and edit
 
-```bash
-ft merge config set resources.workers 2
-ft merge config set resources.workers 2 --apply
-ft merge config set resources.memory_limit_mb 4GiB
-ft merge config unset resources.max_open_files
-ft merge config unset resources.max_open_files --apply
-ft merge config edit
-ft merge config validate
-```
-
 `set` and `unset` preview by default. Bare size values mean whole MiB for merge size fields. Case-sensitive `KiB`, `MiB`, `GiB`, and `TiB` are accepted when they convert exactly to whole MiB, including exact fractions such as `1.5GiB`. The TOML stores integers. Unset only optional leaves. Unsetting the partition multiplier removes its now-empty table.
 
 Each invocation reads and validates its own candidate. Apply revalidates with the managed Engine and atomically replaces the file after checking the original entry and contents had not changed during this invocation. A previous preview is advisory and does not pin a later apply command. Structured edits preserve unrelated TOML and comments. Current merge fields are ordinary or resource-sensitive, so they require no integrity-risk acknowledgement.
@@ -85,13 +69,6 @@ Interactive `edit` uses a private draft and the configured editor, with Neovim a
 An example of candidate rejection is a file target below the row-group target. Rust reports `parquet.row_group_target_mb must be positive and no greater than file_target_mb`.
 
 ## Managed Engine troubleshooting
-
-```bash
-ft engine status
-ft engine build merge
-ft merge config schema
-ft merge config validate
-```
 
 Use the [managed build](../cli/engine.md) from the Forge workspace. It installs the executable and updates the managed binary inventory under `.bin/`. A Cargo build in another output directory leaves that inventory unchanged.
 

@@ -1,1 +1,0 @@
-"""Unified managed raw registration."""

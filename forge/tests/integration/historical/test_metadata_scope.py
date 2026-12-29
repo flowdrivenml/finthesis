@@ -7,7 +7,7 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from forge.historical.archives.storage.acquire import root_key
+from forge.archives.transfer import root_key
 from forge.historical.metadata import resolution, service
 from forge.historical.metadata.policy import NAMESPACE
 from forge.historical.metadata.scope import Connection, EnrichmentScope, Request, archives

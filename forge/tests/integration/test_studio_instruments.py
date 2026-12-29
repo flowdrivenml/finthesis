@@ -163,13 +163,7 @@ async def test_refresh_reports_each_exchange_and_can_be_stopped(
 
 
 @pytest.mark.anyio
-async def test_the_page_works_without_a_registry(
-    context: ApplicationContext, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def none(_: ApplicationContext) -> None:
-        return None
-
-    monkeypatch.setattr(studio, "registry", none)
+async def test_the_page_works_without_a_registry(context: ApplicationContext) -> None:
     session = Session(8123)
     app = studio.create_app(context, session, browser=False)
     async with httpx.AsyncClient(
@@ -177,7 +171,6 @@ async def test_the_page_works_without_a_registry(
         base_url=session.origin,
         cookies={session.cookie: session._session},  # pyright: ignore[reportPrivateUsage]
     ) as client:
-        assert (await client.get("/api/v1/datasets")).status_code == 409
         for path in ("", "/fields", "/coins", "/refresh"):
             assert (await client.get("/api/v1/instruments" + path)).status_code == 200
 

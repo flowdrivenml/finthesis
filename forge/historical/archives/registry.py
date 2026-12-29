@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
-from forge.historical.archives.models import (
+from forge.archives.config import AcquisitionInterval, ArchiveRequest
+from forge.archives.models import (
     DiscoveredArchive,
     archive_scope_document,
     archive_scope_key,

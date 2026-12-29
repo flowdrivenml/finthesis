@@ -8,10 +8,10 @@ A market can be quiet. A recording can also have stopped. The first and last eve
 
 ## What to do
 
-1. Look at the dataset's evidence under **Lineage** and **Partitions** in **Datasets**.
+1. Open the dataset in **My data** and compare its dates and files with what you expect.
 2. For depth, look for a break in the sequence numbers. That is concrete evidence of missing input.
 3. For archives, check that every expected file is there.
-4. If the source can provide the period again, get it and prepare the dataset again.
+4. If the source can provide the period again, get it again.
 
 ## Check that it worked
 

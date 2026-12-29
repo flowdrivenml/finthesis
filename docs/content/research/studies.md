@@ -249,5 +249,4 @@ does not check the environment, import modules or install dependencies
 from these declarations. Changing requirements invalidates confirmation.
 
 The CLI template importer rejects a Jupyter notebook with a reserved `forge-data` setup cell. Make a separate copy, remove that project-bound
-cell yourself and review the remaining code before importing. To attach
-a new selection, use **Use in Research** from **Datasets**.
+cell yourself and review the remaining code before importing. 

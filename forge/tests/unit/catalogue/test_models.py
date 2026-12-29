@@ -5,19 +5,11 @@ import pytest
 from pydantic import ValidationError
 
 from forge.catalog.models import Exchange, Specification, reference
-from forge.cli.main import main
 from forge.historical.imports.models import ImportError, load_import
 
-EXAMPLES = Path(__file__).resolve().parents[4] / "docs/content/examples/catalogue"
+EXAMPLES = Path(__file__).resolve().parents[2] / "examples/catalogue"
 
 
-def test_catalogue_offline_cli_validation(capsys: pytest.CaptureFixture[str]) -> None:
-    for kind, name in (("exchange", "exchange"), ("instrument", "instrument"), ("specs", "specs")):
-        assert (
-            main(["--json", "catalog", kind, "validate", "--file", str(EXAMPLES / f"{name}.toml")])
-            == 0
-        )
-        assert '"valid": true' in capsys.readouterr().out
 
 
 def test_reference_and_keys() -> None:

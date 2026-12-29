@@ -360,7 +360,7 @@ class Preview:
 
 
 def _jupyter(
-    item: Notebook, params: dict[str, templates.Scalar], selection: str | None, *, managed: bool
+    item: Notebook, params: dict[str, templates.Scalar], *, managed: bool
 ) -> tuple[str, int]:
     doc = _prepared(item)
     cells = cast(list[dict[str, object]], doc["cells"])
@@ -385,55 +385,13 @@ def _jupyter(
                 "execution_count": None,
             },
         )
-    if managed or selection is not None:
+    if managed:
         kernel = cast(dict[str, object], meta.get("kernelspec", {}))
         language = cast(dict[str, object], meta.get("language_info", {}))
         declared = [str(x).casefold() for x in (kernel.get("language"), language.get("name")) if x]
         if not declared or any(name != "python" for name in declared):
             raise FinThesisError("Choose a Python notebook template for the managed kernel.")
         meta["kernelspec"] = RESEARCH_KERNEL
-    if selection is not None:
-        display_import = ""
-        if item.scope == "builtin":
-            display_import = "from IPython.display import display\n\n"
-            cells[0]["source"] = (
-                "# Exploration\n\nWhich instruments and intervals are present? Run the setup above to reopen the reviewed inputs."
-            )
-            cells[1]["source"] = (
-                "# Sample the first member of up to eight reviewed groups.\n"
-                "# No match in this prefix does not establish a gap.\n"
-                "for group in research_inputs[:8]:\n"
-                "    rows = group[0]\n"
-                "    display(rows.request)\n"
-                '    display(rows.head(5, columns=["instrument_id"], input_rows=4096))'
-            )
-            cells.append(
-                {
-                    "cell_type": "markdown",
-                    "metadata": {},
-                    "id": "observations",
-                    "source": "## Observations\n\nRecord gaps and assumptions before drawing conclusions.",
-                }
-            )
-        if {"research_project", "research_inputs"} & item.descriptor.parameters.keys():
-            raise FinThesisError("Reserved research parameter name.")
-        cells.insert(
-            0,
-            {
-                "cell_type": "code",
-                "metadata": {},
-                "id": "forge-data",
-                "source": (
-                    f"{display_import}from forge.lab.handoff import reopen as _forge_reopen\n\n"
-                    # pylsp checks a virtual Python module. IPython supports top-level await.
-                    "research_project, research_inputs = await _forge_reopen(  # noqa: F704\n"
-                    f"{reactive.selection_literal(selection, indent=4)}\n"
-                    ")\n"
-                ),
-                "outputs": [],
-                "execution_count": None,
-            },
-        )
     _validate_document(doc)
     return _encode(doc), len(cells)
 
@@ -446,7 +404,6 @@ def generate(
     inputs: dict[str, object],
     confirm: str | None = None,
     *,
-    selection: str | None = None,
     editor: Editor = "jupyter",
     managed: bool = False,
 ) -> Preview:
@@ -460,7 +417,7 @@ def generate(
         body = portable.apply(item.source.decode(), bound, native=editor == "marimo")
         item = item.model_copy(update={"source": body.encode()})
     if editor == "marimo":
-        args = (item.source, project.id, item.reference, item.fingerprint, params, selection)
+        args = (item.source, project.id, item.reference, item.fingerprint, params)
         content = (
             reactive.render(*args)
             if item.scope == "builtin"
@@ -469,7 +426,7 @@ def generate(
         count = content.count("\n@app.cell")
         extension = ".py"
     else:
-        content, count = _jupyter(item, params, selection, managed=managed)
+        content, count = _jupyter(item, params, managed=managed)
         extension = ".ipynb"
     check_size(content.encode())
     dest = project.directory / "notebooks" / (name + extension)

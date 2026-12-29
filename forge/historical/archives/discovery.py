@@ -4,15 +4,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 
-from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
-from forge.historical.archives.models import (
+from forge.archives.config import AcquisitionInterval, ArchiveRequest
+from forge.archives.models import (
     DiscoveredArchive,
     archive_scope_document,
     archive_scope_key,
 )
+from forge.archives.sources.base import ArchiveSource, DiscoveryError
 from forge.historical.archives.registry import CachedRemoteArchive, register_remote_archive
 from forge.historical.archives.scans import find_fresh_discovery
-from forge.historical.archives.sources.base import ArchiveSource, DiscoveryError
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, class_row, json_text
 
 

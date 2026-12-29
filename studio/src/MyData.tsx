@@ -135,30 +135,6 @@ const RowButton = memo(function RowButton({
 });
 
 /** One quiet line for what is still kept the old way. */
-function Older({ navigate }: Workspace) {
-  const older = useQuery({
-    queryKey: ["my-data", "older"],
-    queryFn: ({ signal }) => api<boolean>("/my-data/older", signal),
-    staleTime: Infinity,
-  });
-  if (!older.data) return null;
-  return (
-    <p className="muted">
-      Data you prepared earlier is on the{" "}
-      <a
-        href="/datasets"
-        onClick={(e) => {
-          e.preventDefault();
-          navigate("/datasets");
-        }}
-      >
-        Datasets page
-      </a>
-      .
-    </p>
-  );
-}
-
 /** `/my-data`. The grouping, filters and chosen dataset are in the address. */
 export default function MyData(workspace: Workspace) {
   const { navigate } = workspace;
@@ -187,7 +163,7 @@ export default function MyData(workspace: Workspace) {
   // One function for every row, so that choosing one does not draw them all.
   const [pick] = useState(() => (id: string) => set({ open: id }));
 
-  const [adding, add] = useState(false);
+  const [adding, add] = useState(params.get("add") === "own");
   const [ordering, setOrdering] = useState<{ id: string; order: Order }>();
   const [several, selecting] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
@@ -452,7 +428,6 @@ export default function MyData(workspace: Workspace) {
                   Show {Math.min(SHOWN, all - drawn)} more of {all - drawn}
                 </button>
               )}
-              <Older {...workspace} />
             </div>
             {several && (
               <aside
@@ -530,7 +505,6 @@ export default function MyData(workspace: Workspace) {
           </div>
         </>
       )}
-      {found.isSuccess && !every.length && <Older {...workspace} />}
     </div>
   );
 }

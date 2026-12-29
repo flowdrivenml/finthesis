@@ -134,13 +134,3 @@ def inspect_database(
 
 def inspect_testing_database(*, project_root: Path | None = None) -> DatabaseStatus:
     return inspect_database(project_root=project_root, testing=True)
-
-
-def require_initialized_production(project_root: Path) -> None:
-    """Production initialization uses an explicitly migrated current registry."""
-    result = inspect_database(project_root=project_root, testing=False)
-    if not result.initialized or result.pending or result.missing_schemas:
-        raise MigrationError(
-            "Review ft database status --production and apply approved migrations "
-            "with ft database migrate --production before initialization."
-        )

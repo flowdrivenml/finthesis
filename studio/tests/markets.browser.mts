@@ -120,14 +120,14 @@ test("stocks and other markets", { timeout: 180_000 }, async () => {
     await page.getByText("Nothing matches these filters.").waitFor();
     await page.setViewportSize({ width: 390, height: 800 });
     await fits();
-    // Forex points at no outside files, and an old address still opens Add data.
+    // Forex points at no outside files, and an old address opens My data.
     await page.setViewportSize({ width: 1440, height: 1000 });
     await tabs.getByRole("button", { name: "Forex" }).click();
     await page.waitForURL(/market=forex/);
     await page.waitForLoadState("networkidle");
     assert.equal(await page.getByText("Dukascopy").count(), 0);
     await page.goto(new URL("/add-data?from=dukascopy", page.url()).href);
-    await page.getByRole("heading", { name: "Add data", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "My data", level: 1 }).waitFor();
     // Alpaca: the key is entered in one place, and nothing goes out on opening.
     await page.goto(new URL("/data-sources/alpaca", page.url()).href);
     await page.getByText("Works with Alpaca.").waitFor();

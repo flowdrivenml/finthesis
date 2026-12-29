@@ -8,7 +8,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from forge.historical.archives.storage.acquire import root_key
+from forge.archives.transfer import root_key
 from forge.historical.merge.config import DerivedRecipe, normalization_path
 from forge.historical.normalization.batch import utc_timestamp
 from forge.historical.normalization.config import NormalizationRecipe, NormalizationSource

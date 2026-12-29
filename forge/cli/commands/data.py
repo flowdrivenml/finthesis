@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import json
 from pathlib import Path
 from typing import Any
@@ -36,7 +35,6 @@ def configure(parser: argparse.ArgumentParser) -> None:
     remove.add_argument("name")
     remove.add_argument("--kind", choices=("raw", "canonical"))
     actions.add_parser("rebuild", help="Make the database again from the dataset folders.")
-    actions.add_parser("old", help="List the current registry's datasets, without changing them.")
     for action in actions.choices.values():
         add_database_options(action)
     parser.set_defaults(service_handler=run)
@@ -91,12 +89,7 @@ def _run(arguments: argparse.Namespace, context: ApplicationContext) -> tuple[An
     if action == "rebuild":
         count = store.rebuild()
         return {"datasets": count}, [f"Rebuilt the list: {count} datasets."]
-    from forge.datastore.old import old_datasets
-
-    old = asyncio.run(old_datasets(context.paths))
-    return [o._asdict() for o in old], [f"{o.name}  old ({o.stage})  {o.state}" for o in old] or [
-        "The current registry holds no datasets."
-    ]
+    raise FinThesisError("Choose a data command.")
 
 
 def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:

@@ -10,17 +10,17 @@ from uuid import uuid4
 
 import pytest
 
-from forge.catalog.models import Specification
-from forge.catalog.service import add_specification
-from forge.historical.archives.config import (
+from forge.archives.config import (
     AcquisitionConfig,
     AcquisitionInterval,
     ArchiveRequest,
     ArchiveScope,
 )
-from forge.historical.archives.models import DiscoveredArchive
+from forge.archives.models import DiscoveredArchive
+from forge.archives.transfer import root_key
+from forge.catalog.models import Specification
+from forge.catalog.service import add_specification
 from forge.historical.archives.registry import register_remote_archive
-from forge.historical.archives.storage.acquire import root_key
 from forge.historical.engine.managed import checksum
 from forge.historical.metadata.policy import NAMESPACE, POLICY_VERSION
 from forge.historical.metadata.resolution import profile_fingerprints

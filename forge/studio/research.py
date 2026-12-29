@@ -1,6 +1,5 @@
 """Research project inventory and exclusive reviewed notebook creation."""
 
-import hashlib
 from contextlib import suppress
 from typing import Annotated, Literal
 from uuid import UUID
@@ -9,12 +8,10 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from forge.historical.archives.storage.files import disk
 from forge.lab import (
     covers,
     editors,
     environments,
-    handoff,
     notebooks,
     projects,
     scratchpad,
@@ -29,7 +26,6 @@ from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation.redaction import sensitive_field
 from forge.startup.context import ApplicationContext
 from forge.studio import layout
-from forge.studio.datasets import Clock, Selection, selected
 
 type Name = Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$")]
 
@@ -145,36 +141,6 @@ class Notebook(NewProject):
     )
 
 
-class Proposal(Selection, Notebook):
-    project: UUID
-    additional_streams: list[Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]] = Field(
-        default_factory=list[str], max_length=7
-    )
-
-
-class Confirmation(Proposal):
-    digest: str = Field(pattern="^[a-f0-9]{64}$")
-
-
-class Review(BaseModel):
-    editor: Editor
-    digest: str
-    project: str
-    notebook: str
-    destination: str
-    template: str
-    parameters: dict[str, contracts.Scalar]
-    inputs: list[str]
-    dependencies: list[str]
-    python_environment: str
-    kernel: str
-    environment: str
-    registry: str
-    start: str | None
-    end: str | None
-    time_field: Clock
-
-
 def _project(item: projects.Project) -> Project:
     assignments = associations(item)
     files = editors.notebooks(item)
@@ -253,50 +219,6 @@ def _parameters(available: list[templates.Notebook], request: Notebook) -> dict[
             if spec and spec.type == "float":
                 params[key] = float(value)
     return params
-
-
-async def _review(ctx: ApplicationContext, request: Proposal) -> Review:
-    groups = await selected(ctx, request, *request.additional_streams)
-    project_id = str(request.project)
-    project = await disk(projects.resolve, ctx.paths, project_id)
-    if project.id != project_id:
-        raise HTTPException(409, "The project identity changed. Choose a project again.")
-    available = await disk(templates.inventory, ctx.paths, project, editor=request.editor)
-    params = _parameters(available, request)
-    args = (ctx.paths, project_id, request.name, request.template or "exploration", params)
-    environment = request.python_environment or environments.selected(project)
-    environments.interpreter(ctx.paths, environment)
-    checked = await handoff.validate(ctx.paths, groups)
-    plan = await disk(handoff.render_preview, *args, checked, editor=request.editor)
-    digest = hashlib.sha256(
-        f"{plan.preview}:{environment}:{request.python_environment}".encode()
-    ).hexdigest()
-    if isinstance(request, Confirmation):
-        if request.digest != digest:
-            raise ValueError("The reviewed notebook or environment changed.")
-        with environments.lease(ctx.paths, environment):
-            plan = await disk(handoff.publish, *args, checked, plan.preview, editor=request.editor)
-            if request.python_environment:
-                environments.assign(ctx.paths, project, environment, plan.notebook.name)
-    member = groups[0].members[0]
-    return Review(
-        digest=digest,
-        python_environment=environments.name(ctx.paths, environment),
-        project=project.id,
-        notebook=plan.notebook.relative_to(project.directory).as_posix(),
-        destination=plan.notebook.relative_to(ctx.paths.root).as_posix(),
-        template=plan.reference,
-        parameters=plan.parameters,
-        inputs=[group.label for group in groups],
-        dependencies=requirements(contracts.Dependencies.model_validate(plan.dependencies)),
-        editor=request.editor,
-        kernel="FinThesis Research" if request.editor == "jupyter" else "marimo",
-        environment=member.source.environment,
-        registry=str(member.source.registry),
-        start=request.start,
-        end=request.end,
-        time_field=request.time_field,
-    )
 
 
 def router(context: ApplicationContext) -> APIRouter:
@@ -510,27 +432,6 @@ def router(context: ApplicationContext) -> APIRouter:
             raise HTTPException(
                 409,
                 "Check the project name and parameters. Review the current template before creating the project.",
-            ) from exc
-
-    @api.post("/research/selections/preview")
-    async def preview(request: Proposal) -> Review:
-        try:
-            return await _review(context, request)
-        except (FinThesisError, OSError, ValueError) as exc:
-            raise HTTPException(
-                422,
-                "Check project, stream, template parameters and notebook name. Existing notebooks cannot be overwritten.",
-            ) from exc
-
-    @api.post("/research/selections/confirm")
-    async def confirm(request: Confirmation) -> Review:
-        try:
-            with WorkspaceOwnership(context.paths):
-                return await _review(context, request)
-        except (FinThesisError, OSError, ValueError) as exc:
-            raise HTTPException(
-                409,
-                "Review expired, workspace busy or notebook already exists. Refresh the project before reviewing again.",
             ) from exc
 
     return api

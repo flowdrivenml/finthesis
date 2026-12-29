@@ -48,7 +48,7 @@ def retain_bytes(path: Path, data: bytes) -> str:
     import os
     from tempfile import NamedTemporaryFile
 
-    from forge.historical.archives.storage.files import publish
+    from forge.archives.files import publish
     from forge.shared.errors import FinThesisError
 
     digest = hashlib.sha256(data).hexdigest()

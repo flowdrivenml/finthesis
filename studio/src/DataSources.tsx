@@ -3,14 +3,7 @@ import AdapterDownload from "./AdapterDownload";
 import type { Workspace } from "./api";
 import Library from "./Library";
 import { useMyData } from "./useMyData";
-import {
-  acquire,
-  held,
-  libraries,
-  sources,
-  types,
-  type Source,
-} from "./sources";
+import { held, libraries, sources, types, type Source } from "./sources";
 import { size } from "./time";
 import { myDataPath } from "./tools";
 import "./DataSources.css";
@@ -75,7 +68,7 @@ function SourcePage({
                       navigate(
                         via
                           ? `/data-sources/${source.id}/${type}`
-                          : `/markets?tab=instruments&exchange=${source.id}&${acquire[type]}`,
+                          : `/instruments?exchange=${source.id}`,
                       )
                     }
                   >

@@ -70,7 +70,7 @@ test(
       const nav = page.getByRole("navigation", { name: "Workspace" });
       const list = nav.getByRole("group", { name: "Sources" });
       const toggle = nav.getByRole("button", { name: "Sources and keys" });
-      await nav.getByText("Will be replaced").waitFor();
+      await list.getByRole("link").first().waitFor();
       assert.equal(await list.getByRole("link").count(), 16);
       // Switched off: see forge/shared/switched_off.json.
       assert.equal(
@@ -276,37 +276,19 @@ test(
       await page.goBack();
       await page.unroute("**/api/v1/my-data?*");
 
-      // Get data opens Markets with the exchange and type filled in.
+      // Get data opens Instruments for that exchange.
       await list.getByRole("link", { name: /^Bybit/ }).click();
       await page.getByRole("heading", { name: "Bybit", level: 1 }).waitFor();
       await data
         .getByRole("button", { name: "Get data: Order book (L2)", exact: true })
         .click();
-      await page.getByText("Order book (L2) is filled in.").waitFor();
-      assert.match(page.url(), /exchange=bybit&data=order_book_l2/);
-      await page.getByRole("button", { name: "Exchange: Bybit" }).waitFor();
       await page
-        .getByRole("note")
-        .filter({ hasText: "will be replaced" })
+        .getByRole("heading", { name: "Instruments", level: 1 })
         .waitFor();
-      await shot("markets-1440");
-      await page
-        .getByRole("checkbox", { name: /Select.*BTCUSDT/ })
-        .first()
-        .check();
-      await page
-        .getByRole("button", { name: "Add to acquisition recipe" })
-        .click();
-      await page.getByRole("radio", { name: "Depth", checked: true }).waitFor();
-      await page.getByRole("button", { name: "Close" }).click();
+      assert.match(page.url(), /\/instruments\?exchange=bybit/);
+      await shot("instruments-1440");
 
-      // The note is dismissed once, for every current page.
-      await page.getByRole("button", { name: "Dismiss" }).click();
-      await nav.getByRole("link", { name: "Datasets" }).click();
-      await page.getByRole("heading", { name: "Datasets" }).first().waitFor();
-      assert.equal(await page.getByText("It will be replaced").count(), 0);
-
-      // An unreadable registry says so.
+      // Data that cannot be read says so.
       await page.route("**/api/v1/my-data?*", (route) =>
         route.fulfill({
           status: 500,
@@ -320,9 +302,7 @@ test(
 
       await nav.getByRole("link", { name: "My data" }).click();
       await page.getByRole("heading", { name: "My data", level: 1 }).waitFor();
-      // Data in the old registry is not mixed in; one line says where it is.
       await page.getByText("Nothing here yet.").waitFor();
-      await page.getByRole("link", { name: "Datasets page" }).waitFor();
       await shot("mydata-1440");
 
       // OpenBB: no environment of your own yet, then the chosen one is used.
@@ -503,7 +483,7 @@ test(
       await nav.getByRole("button", { name: "Unpin Get data" }).click();
       await nav.getByRole("button", { name: "Done" }).click();
       await page.reload();
-      await nav.getByRole("link", { name: "Datasets" }).waitFor();
+      await nav.getByRole("link", { name: "My data" }).waitFor();
       assert.equal(await toggle.count(), 0);
 
       assert.deepEqual(failures, []);

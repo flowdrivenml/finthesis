@@ -8,7 +8,6 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from forge.shared.database.status import inspect_database
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 from forge.studio import lifecycle
@@ -37,15 +36,6 @@ def checks(context: ApplicationContext) -> dict[str, str]:
             packages[package] = version(package)
         except PackageNotFoundError:
             packages[package] = "missing"
-    try:
-        state = inspect_database(project_root=context.paths.root, testing=context.testing)
-        registry = (
-            state.database_id
-            if state.initialized and not state.pending and not state.missing_schemas
-            else None
-        )
-    except FinThesisError:
-        registry = None
     for name, value in diagnostics().items():
         if isinstance(value, bool):
             packages[name] = "ready" if value else "repair"
@@ -63,7 +53,6 @@ def checks(context: ApplicationContext) -> dict[str, str]:
         "profile": profile,
         "checkout": context.paths.root.name,
         "environment": "Testing" if context.testing else "Production",
-        "registry": registry or "unavailable",
         "sqlite": sqlite3.sqlite_version,
         "python": sys.version.split()[0],
         "interpreter": sys.executable,

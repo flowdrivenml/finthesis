@@ -18,7 +18,7 @@ import httpx
 
 from forge.lab import editors, projects
 from forge.lab.projects import imported
-from forge.shared.database.connection import selected_registry_id
+from forge.shared.database import old_registry
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 from forge.studio.lab import Open, Process, Restart, Runtime, Server, Status, Stop, run_cli
@@ -191,7 +191,7 @@ def router(context: ApplicationContext) -> APIRouter:
 
     @api.post("/open")
     async def launch(project_id: UUID, body: Open) -> Status:
-        registry = await selected_registry_id(context.paths.root)
+        registry = old_registry.scope(context.paths.root, testing=context.testing)
         project = await asyncio.to_thread(projects.resolve, context.paths, str(project_id))
         path = await asyncio.to_thread(choose, project, body.notebook)
         key = (id(context), project.id, path)
@@ -201,7 +201,7 @@ def router(context: ApplicationContext) -> APIRouter:
 
     @api.post("/restart")
     async def restart(project_id: UUID, body: Restart) -> Status:
-        registry = await selected_registry_id(context.paths.root)
+        registry = old_registry.scope(context.paths.root, testing=context.testing)
         if not body.notebook or not (server := current(project_id, body.notebook)):
             raise FinThesisError("Select an active marimo notebook.")
         return await asyncio.to_thread(

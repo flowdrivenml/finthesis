@@ -12,8 +12,6 @@ mode=runtime
 environment=production
 dry_run=false
 stop_studio=false
-skip_market_init=false
-init_markets=false
 launch=true
 desktop=none
 original_path=$PATH
@@ -34,8 +32,9 @@ for option in "$@"; do
     [[ $desktop == none ]] || fail "Choose one desktop launcher option."
     desktop=$option
     ;;
-  --init-markets) init_markets=true ;;
-  --skip-market-init) skip_market_init=true ;;
+  --init-markets | --skip-market-init)
+    printf '%s is no longer needed: in ft studio, Instruments keeps the list of markets.\n' "$option"
+    ;;
   --stop-studio) stop_studio=true ;;
   --help | -h)
     usage
@@ -48,9 +47,6 @@ for option in "$@"; do
   esac
 done
 
-if "$skip_market_init" && "$init_markets"; then
-  fail "--init-markets and --skip-market-init cannot be combined."
-fi
 if [[ $desktop == --desktop && $mode == minimal ]]; then
   fail "--desktop requires Studio. Omit --minimal."
 fi
@@ -81,7 +77,7 @@ case "$(uname -m)" in
 x86_64 | aarch64 | arm64) ;;
 *) fail "Unsupported CPU architecture. Use x86-64 or ARM64." ;;
 esac
-printf '  %s / %s. Mode: %s. Registry: %s.\n' "$(uname -s)" "$(uname -m)" "$mode" "$environment"
+printf '  %s / %s. Mode: %s. Environment: %s.\n' "$(uname -s)" "$(uname -m)" "$mode" "$environment"
 
 export PATH="$HOME/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
 if "$dry_run"; then
@@ -114,10 +110,6 @@ configure_forge
 stage "Managed Engine"
 install_engines
 
-stage "SQLite"
-source "$root/scripts/install/database.sh"
-ensure_database
-
 stage "Installation verification"
 ft config show >/dev/null
 ft --help >/dev/null
@@ -130,16 +122,7 @@ if [[ $desktop != none ]]; then
 fi
 install_launchers
 
-printf '\nLocal installation complete (%s). SQLite is ready.\n' "$mode"
-if "$init_markets"; then
-  stage "Market catalogue"
-  trap 'printf "Market initialization cancelled. Local installation is complete.\n" >&2; exit 130' INT TERM
-  market_init
-elif "$skip_market_init"; then
-  printf 'Market synchronization skipped.\n'
-else
-  printf 'Market synchronization deferred. Existing local data is available.\n'
-fi
+printf '\nLocal installation complete (%s).\n' "$mode"
 print_next_steps
 if should_launch; then
   trap - ERR INT TERM

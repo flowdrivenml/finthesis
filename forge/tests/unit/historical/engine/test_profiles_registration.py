@@ -1,15 +1,12 @@
 """Namespaced discovery, strict declarations and deterministic frozen inventory."""
 
 from pathlib import Path
-from typing import Any
 
 import pytest
 from pydantic import ValidationError
 
 from forge.historical.imports.models import HistoricalSpecs
 from forge.historical.profiles.service import discover, identity, inspect
-from forge.historical.registration.models import Recipe
-from forge.historical.registration.service import inspect as inspect_registration
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
@@ -60,37 +57,5 @@ def test_exact_specifications_and_unknown_values() -> None:
         HistoricalSpecs.model_validate({**spec.model_dump(), "tick_size": "0"})
 
 
-def test_recipe_unknown_fields_and_references() -> None:
-    with pytest.raises(ValidationError):
-        Recipe.model_validate({"registration": {"version": 9, "name": "invalid"}, "unknown": True})
 
 
-def test_duplicate_physical_inputs_rejected(tmp_path: Path) -> None:
-    from datetime import UTC, datetime, timedelta
-
-    data: dict[str, Any] = {
-        "registration": {"version": 1, "name": "test"},
-        "source": {
-            "key": "test",
-            "provider": "test",
-            "product": "test",
-            "root": str(tmp_path),
-            "provenance": "synthetic",
-        },
-        "coverage": {
-            "start": datetime(2026, 1, 1, tzinfo=UTC),
-            "end": datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=1),
-        },
-        "inputs": [
-            {
-                "instrument": "binance.spot.spot.BTCUSDT",
-                "profile": "binance.spot.spot.trades",
-                "content": "trades",
-                "files": ["one.csv"],
-            }
-        ]
-        * 2,
-    }
-    (tmp_path / "one.csv").write_text("synthetic")
-    with pytest.raises(FinThesisError, match="duplicate physical"):
-        inspect_registration(Recipe.model_validate(data), ProjectPaths(tmp_path, tmp_path / "data"))

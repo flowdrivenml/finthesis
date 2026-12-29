@@ -215,3 +215,4 @@ handoff.md
 # Small real answers from exchanges, for the instrument list tests.
 !forge/tests/fixtures/instruments/
 !forge/tests/fixtures/instruments/*.json
+!forge/tests/examples/**/*.json

@@ -12,55 +12,22 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from forge.cli.commands.acquisition import (
-    edit_acquisition,
-    execute_acquisition,
-    list_acquisition_configs,
-    new_acquisition,
-    show_acquisition_sources,
-    validate_acquisition,
-)
-from forge.cli.commands.catalog import configure as configure_catalog
 from forge.cli.commands.config import show_config
-from forge.cli.commands.conversion import configure as configure_conversion
 from forge.cli.commands.data import configure as configure_data
-from forge.cli.commands.database import migrate_database, show_database_status
-from forge.cli.commands.datasets import configure as configure_datasets
+from forge.cli.commands.doctor import configure as configure_doctor
+from forge.cli.commands.doctor import run_doctor
 from forge.cli.commands.engine import configure as configure_engine
 from forge.cli.commands.environments import configure as configure_environments
-from forge.cli.commands.imports import configure as configure_imports
-from forge.cli.commands.initialization import configure as configure_initialization
 from forge.cli.commands.instruments import configure as configure_instruments
-from forge.cli.commands.maintenance import (
-    configure_backup,
-    configure_doctor,
-    configure_plan,
-    configure_runs,
-    configure_storage,
-    run_doctor,
-)
-from forge.cli.commands.markets import configure as configure_markets
-from forge.cli.commands.merge import configure as configure_merge
-from forge.cli.commands.normalization import configure as configure_normalization
-from forge.cli.commands.pipeline import configure as configure_pipeline
 from forge.cli.commands.practice import configure as configure_practice
 from forge.cli.commands.practice import run as run_practice
-from forge.cli.commands.recipe_deletion import configure_delete
-from forge.cli.commands.registration import configure as configure_registration
 from forge.cli.commands.research import configure as configure_research
 from forge.cli.commands.run import configure as configure_run
 from forge.cli.commands.studio import configure as configure_studio
 from forge.cli.commands.template import configure as configure_template
-from forge.cli.environment import add_database_options
 from forge.cli.help import HelpParser
-from forge.cli.monitor import validate_monitor
-from forge.cli.sorting import add_sorting
-from forge.historical.archives.sources.capabilities import CAPABILITIES
-from forge.shared.config.library import resolve_config_file
 from forge.shared.database.connection import database_environment
 from forge.shared.errors import FinThesisError
-from forge.shared.ownership import WorkspaceOwnership
-from forge.shared.sorting import NAMES
 from forge.shared.terminal.console import create_console
 from forge.shared.terminal.spacing import terminal_spacing
 from forge.startup.context import ApplicationContext, build_context
@@ -75,14 +42,8 @@ class _Arguments(argparse.Namespace):
     as_json: bool = False
     command: str | None = None
     config_command: str | None = None
-    acquisition_command: str | None = None
-    configuration_name: str | None = None
-    database_command: str | None = None
     testing: bool = False
     production: bool = False
-    refresh: bool = False
-    silent: bool = False
-    requests_per_second: float | None = None
 
 
 def _application_version() -> str:
@@ -92,11 +53,46 @@ def _application_version() -> str:
         return "uninstalled"
 
 
+_STUDIO = "The old storage was removed. "
+_DATA = _STUDIO + "Use Get data and My data in ft studio, or ft data."
+_PREPARE = _STUDIO + "Nothing is prepared first: add files with ft data add, or in My data."
+_INSTRUMENTS = _STUDIO + "Use ft instruments, or Instruments in ft studio."
+
+# What the commands of the old storage were, and what to do instead.
+REMOVED = {
+    "acquisition": _DATA,
+    "datasets": _DATA,
+    "storage": _DATA,
+    "normalize": _PREPARE,
+    "merge": _PREPARE,
+    "convert": _PREPARE,
+    "pipeline": _PREPARE,
+    "markets": _INSTRUMENTS,
+    "catalog": _INSTRUMENTS,
+    "init": _STUDIO + "Nothing needs setting up: open ft studio.",
+    "database": _STUDIO + "There is no database to manage; your old file is left as it is.",
+    "runs": _STUDIO + "Past runs are under Run history in ft studio.",
+}
+
+
+def _removed(tokens: Sequence[str]) -> str | None:
+    """The old command these words ask for, past the global options."""
+    words = iter(tokens)
+    for word in words:
+        if word in ("--project-root", "--config"):
+            next(words, None)
+        elif not word.startswith("-"):
+            if word == "data" and next(words, None) == "old":
+                return "The old storage was removed. Use: ft data list"
+            return REMOVED.get(word)
+    return None
+
+
 def build_parser() -> HelpParser:
     """Build the root command parser."""
     parser = HelpParser(
         prog="ft",
-        description=("Historical market-data acquisition and Rust engine orchestration."),
+        description="Market data, research notebooks and Studio.",
         allow_abbrev=False,
     )
 
@@ -141,63 +137,18 @@ def build_parser() -> HelpParser:
         commands.add_parser("instruments", help="The list of everything that can be traded.")
     )
 
-    configure_initialization(
-        commands.add_parser("init", help="Initialize storage, catalogue and standard rankings.")
-    )
-
     configure_engine(
         commands.add_parser("engine", help="Build and inspect approved managed engines.")
     )
 
-    configure_pipeline(
-        commands.add_parser(
-            "pipeline", help="Run acquisition, normalization and merge from one recipe."
-        )
-    )
-
-    configure_normalization(
-        commands.add_parser(
-            "normalize", help="Prepare, execute and register historical normalization."
-        )
-    )
-
-    configure_datasets(
-        commands.add_parser("datasets", help="Inspect registered primary data files.")
-    )
-
     configure_data(
-        commands.add_parser("data", help="Add, list and check datasets in the new registry.")
+        commands.add_parser("data", help="Add, list and check your datasets.")
     )
 
-    configure_conversion(
-        commands.add_parser("convert", help="Prepare and submit historical conversion jobs.")
-    )
-    configure_merge(
-        commands.add_parser("merge", help="Prepare, execute and register historical merges.")
-    )
-
-    configure_catalog(
-        commands.add_parser("catalog", help="Register and inspect manual catalogue metadata.")
-    )
-
-    configure_markets(
-        commands.add_parser("markets", help="Instrument catalogue and current statistics.")
-    )
-
-    configure_storage(
-        commands.add_parser(
-            "storage", help="Inspect, verify and reconcile managed raw acquisitions."
-        )
-    )
     configure_run(commands.add_parser("run", help="Run a program of a project."))
-    configure_runs(
-        commands.add_parser(
-            "runs", help="Inspect retained and interrupted data-pipeline artifacts."
-        )
-    )
     configure_doctor(
         commands.add_parser(
-            "doctor", help="Check Python, the selected database and storage prerequisites."
+            "doctor", help="Check Python, the Engine and storage."
         )
     )
 
@@ -216,129 +167,6 @@ def build_parser() -> HelpParser:
         allow_abbrev=False,
     )
 
-    acquisition_parser = commands.add_parser(
-        "acquisition",
-        help="Discover and download historical market-data archives.",
-        allow_abbrev=False,
-    )
-    acquisition_commands = acquisition_parser.add_subparsers(
-        dest="acquisition_command",
-        required=True,
-    )
-    configure_delete(
-        acquisition_commands.add_parser(
-            "delete", help="Preview or delete a managed acquisition recipe."
-        )
-    )
-    configure_registration(
-        acquisition_commands.add_parser(
-            "register", help="Register local raw data in managed storage."
-        )
-    )
-    configure_imports(
-        acquisition_commands.add_parser(
-            "import", help="Import external raw recordings while preserving their source identity."
-        )
-    )
-    configure_plan(
-        acquisition_commands.add_parser(
-            "plan", help="Inspect cached discovery and sample local copies (optional)."
-        )
-    )
-    acquisition_list = acquisition_commands.add_parser(
-        "list",
-        help="List saved acquisition configurations.",
-        allow_abbrev=False,
-    )
-
-    add_sorting(acquisition_list, NAMES)
-
-    acquisition_sources = acquisition_commands.add_parser(
-        "sources",
-        help="List supported historical archive combinations and scopes.",
-        allow_abbrev=False,
-    )
-    add_sorting(acquisition_sources, CAPABILITIES)
-
-    for action, description in (
-        ("new", "Create an acquisition recipe."),
-        ("edit", "Edit a saved recipe and check its structure."),
-        ("validate", "Check a saved recipe's structure locally."),
-    ):
-        action_parser = acquisition_commands.add_parser(
-            action,
-            help=description,
-            allow_abbrev=False,
-        )
-        action_parser.add_argument(
-            "configuration_name",
-            help="Saved configuration name, optionally ending in .toml.",
-        )
-    for action in ("map", "download"):
-        action_parser = acquisition_commands.add_parser(
-            action,
-            allow_abbrev=False,
-            help="Discover historical archives matching a saved recipe."
-            if action == "map"
-            else "Download archives or reuse verified managed copies.",
-            description=(
-                "Fresh successful discovery, including empty results, is reused for six hours. "
-                "Results remain on stdout in silent mode; progress goes to stderr."
-            ),
-        )
-        action_parser.add_argument(
-            "configuration_name", help="Saved acquisition configuration name."
-        )
-        add_database_options(action_parser)
-        action_parser.add_argument(
-            "--refresh",
-            action="store_true",
-            help="Force authoritative discovery, superseding overlapping cached coverage.",
-        )
-        action_parser.add_argument(
-            "--requests-per-second",
-            type=float,
-            help="Positive request rate override, capped by the adapter's upstream budget.",
-        )
-        action_parser.add_argument(
-            "--silent",
-            action="store_true",
-            help="Suppress progress; retain final results and failures. Global --json emits JSON results.",
-        )
-    database_parser = commands.add_parser(
-        "database",
-        help="Manage the application database.",
-        allow_abbrev=False,
-    )
-    database_commands = database_parser.add_subparsers(
-        dest="database_command",
-        required=True,
-    )
-    configure_backup(
-        database_commands.add_parser(
-            "backup",
-            help="Back up Forge registry and TOML configuration, separately from data bytes.",
-        ),
-        restoring=False,
-    )
-    configure_backup(
-        database_commands.add_parser(
-            "restore", help="Restore only into a fresh, explicitly disposable testing database."
-        ),
-        restoring=True,
-    )
-    migrate_parser = database_commands.add_parser(
-        "migrate",
-        help="Apply pending database migrations.",
-        allow_abbrev=False,
-    )
-    add_database_options(migrate_parser, required=True)
-    status_parser = database_commands.add_parser(
-        "status",
-        help="Inspect database identity and migration history.",
-        allow_abbrev=False,
-    )
-    add_database_options(status_parser)
     parser.bind_help()
     return parser
 
@@ -382,6 +210,9 @@ def main(argv: Sequence[str] | None = None, *, context: ApplicationContext | Non
     parser = build_parser()
     arguments = _Arguments()
     tokens = sys.argv[1:] if argv is None else argv
+    if message := _removed(tokens):
+        _emit_error(message, as_json="--json" in tokens)
+        return 2
     with terminal_spacing(enabled="--json" not in tokens):
         parser.parse_args(tokens, namespace=arguments)
         if arguments.testing and arguments.production:
@@ -420,103 +251,12 @@ def _dispatch(
             testing=arguments.testing,
         )
 
-        validate_monitor(arguments, context)
         if arguments.service_handler is not None:
             return arguments.service_handler(arguments, context)
-
-        if arguments.command == "acquisition":
-            directory = context.paths.acquisition_config_dir
-
-            if arguments.acquisition_command == "list":
-                list_acquisition_configs(
-                    directory,
-                    as_json=arguments.as_json,
-                    console=context.console,
-                    sort=getattr(arguments, "sort", None),
-                    order=getattr(arguments, "order", None),
-                )
-                return 0
-
-            if arguments.acquisition_command == "sources":
-                show_acquisition_sources(
-                    context.console,
-                    as_json=arguments.as_json,
-                    sort=getattr(arguments, "sort", None),
-                    order=getattr(arguments, "order", None),
-                )
-                return 0
-
-            if arguments.configuration_name is None:
-                parser.error("An acquisition configuration name is required.")
-
-            source = resolve_config_file(
-                directory,
-                arguments.configuration_name,
-            )
-
-            if arguments.acquisition_command in {"map", "download"}:
-                return execute_acquisition(
-                    context,
-                    source,
-                    download=arguments.acquisition_command == "download",
-                    refresh=arguments.refresh,
-                    requests_per_second=arguments.requests_per_second,
-                    silent=arguments.silent,
-                    as_json=arguments.as_json,
-                )
-            if arguments.acquisition_command == "new":
-                new_acquisition(
-                    source,
-                    as_json=arguments.as_json,
-                    console=context.console,
-                    root=context.paths.root,
-                )
-            elif arguments.acquisition_command == "validate":
-                return validate_acquisition(
-                    source,
-                    as_json=arguments.as_json,
-                    console=context.console,
-                    error_console=context.error_console,
-                    root=context.paths.root,
-                )
-            elif arguments.acquisition_command == "edit":
-                if arguments.as_json:
-                    parser.error("Interactive editing does not support --json.")
-
-                return edit_acquisition(
-                    source,
-                    presentation=context.settings.presentation,
-                    console=context.console,
-                    error_console=context.error_console,
-                    root=context.paths.root,
-                )
-            else:
-                parser.error("Unsupported acquisition command.")
-
-            return 0
 
         if arguments.command == "config" and arguments.config_command == "show":
             show_config(context, as_json=arguments.as_json)
             return 0
-        if arguments.command == "database" and arguments.database_command == "migrate":
-            with WorkspaceOwnership(context.paths):
-                migrate_database(
-                    testing=arguments.testing,
-                    project_root=context.paths.root,
-                    presentation=context.settings.presentation,
-                    as_json=arguments.as_json,
-                )
-            return 0
-
-        if arguments.command == "database" and arguments.database_command == "status":
-            show_database_status(
-                testing=arguments.testing,
-                project_root=context.paths.root,
-                presentation=context.settings.presentation,
-                as_json=arguments.as_json,
-            )
-            return 0
-
         parser.error("Unsupported command.")
     except KeyboardInterrupt:
         _emit_error(

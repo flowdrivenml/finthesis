@@ -7,14 +7,13 @@ from typing import cast
 
 import pytest
 
-from forge.historical.archives.config import AcquisitionConfig
+from forge.archives.config import AcquisitionConfig
 from forge.historical.normalization.batch import dense_ranks, plan_batch, publish_batch, used_ids
 from forge.historical.normalization.mapping import ResolvedArchive
 from forge.markets.models import array, obj
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
-from forge.storage.dependencies import prepared_references
 
 
 @pytest.mark.asyncio
@@ -254,11 +253,6 @@ async def test_content_jobs_ranks_feeds_diagnostics_and_single_file(
     assert any(array(obj(r)["blockers"]) for r in array(report["requests"]))
     assert any(obj(obj(r)["coverage"])["gap_count"] for r in array(report["requests"]))
     assert "engine_invocation" not in saved
-    assert set(prepared_references(paths).paths) == {
-        str(task["input_path"])
-        for job in plan.jobs.values()
-        for task in (obj(t) for t in array(job["tasks"]))
-    }
     # A report write failure must leave neither artifact visible.
     from dataclasses import replace
 

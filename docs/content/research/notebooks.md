@@ -10,9 +10,9 @@ Choose the download for your data. Save it under your project's `notebooks/` dir
 
 | Notebook | Existing input | What it demonstrates |
 | --- | --- | --- |
-| [Normalized trades and depth](../examples/notebooks/normalized.ipynb) | A normalized trade or L2 depth file | Find files by event kind, inspect the schema, preview projected time-filtered rows |
-| [Merged trades and depth](../examples/notebooks/merged.ipynb) | A combined merge such as the Bybit Quick Start output | Inspect logical streams, filter events, preview one partition, and use a projected lazy scan |
-| [Converted valuations](../examples/notebooks/converted.ipynb) | A committed converted publication | Find outputs by quote currency, inspect valuation evidence, and preview exact values |
+| Normalized trades and depth | A normalized trade or L2 depth file | Find files by event kind, inspect the schema, preview projected time-filtered rows |
+| Merged trades and depth | A combined merge such as the Bybit Quick Start output | Inspect logical streams, filter events, preview one partition, and use a projected lazy scan |
+| Converted valuations | A committed converted publication | Find outputs by quote currency, inspect valuation evidence, and preview exact values |
 
 For integer nanosecond bounds, Decimal256, and projected scans, see [Arrow and Polars](arrow-polars.md). For the available selectors and reader options, see the [Python API reference](python-api.md).
 
@@ -199,7 +199,7 @@ The notebook stores the references and checks, without copying data
 or connection credentials. Preview and creation do not execute cells.
 
 After running the setup cell, `research_project` is the
-[local project](python-api.md#open-a-research-project). Each entry of
+local project. Each entry of
 `research_inputs` corresponds to one reviewed row in selection order.
 For example, to inspect the first row's files individually, run
 
@@ -316,4 +316,4 @@ Select the project in [Studio](studies.md#inspect-history-in-studio). Local snap
 
 ## Developer regression files
 
-The [dataset inspection notebook](../examples/notebooks/dataset_inspection.ipynb) and [fixture builder](../examples/notebooks/dataset_fixtures.py) exercise stream filtering in an isolated test directory. Keep both files together for regression checks. The [captured result](../assets/screens/notebook.png) comes from that test.
+The dataset inspection notebook and fixture builder exercise stream filtering in an isolated test directory. Keep both files together for regression checks. The [captured result](../assets/screens/notebook.png) comes from that test.

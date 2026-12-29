@@ -18,6 +18,7 @@ from forge.lab.tracking import Metric, prepare, publish
 from forge.shared.database.connection import database_connection, database_dsn
 from forge.startup.context import build_context
 from forge.studio import history
+from forge.tests.old_results import register
 
 pytestmark = [pytest.mark.integration, pytest.mark.database, pytest.mark.asyncio]
 
@@ -65,7 +66,7 @@ async def test_local_and_registered(
         page = (await client.get("results")).raise_for_status().json()
         assert len(page["rows"]) == len(results)
         async with database_connection(database_dsn(project.paths.root)) as connection:
-            saved = await project.register_result(connection, run, digest=digest)
+            saved = await register(connection, project, run, digest=digest)
         results.append(saved["result_id"])
     for kind in ["snapshots", "results"]:
         page = (await client.get(kind)).raise_for_status().json()

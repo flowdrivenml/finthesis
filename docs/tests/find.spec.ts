@@ -22,21 +22,7 @@ test("search resolves every public section to an exported anchor", async ({
     expect(files.get(file)?.has(id), url).toBe(true);
   }
   expect(files.size).toBeGreaterThan(50);
-  const cases = [
-    [
-      "blocked merge",
-      /^\/workflows\/inspection\/runs\/#investigate-a-blocked-merge$/,
-    ],
-    ["ft runs report", /^\/(reference\/cli|workflows\/inspection)\/runs\/#/],
-    ["bybit_quickstart", /^\/getting-started\/quickstart\/#/],
-    ["registration recovery", /#registration-and-recovery$/],
-    [
-      "reconciliation.depth.overlap_policy",
-      /normalization-runtime\/#setting-reconciliation\.depth\.overlap_policy$/,
-    ],
-    ["Workflow Explorer", /^\/workflows\/explorer\/$/],
-    ["DatasetCatalog", /research\/python-api\/#datasetcatalog$/],
-  ] as const;
+  const cases = [["Your data", /^\/workflows\/data\/$/]] as const;
   for (const [query, target] of cases) {
     expect(rank(index, query)[0]?.entry.url, query).toMatch(target);
   }
@@ -54,15 +40,11 @@ test.describe("Desktop search shortcut", () => {
       "Ctrl",
     );
     await page.keyboard.press("Control+k");
-    await page.getByRole("dialog").locator("input").fill("blocked merge");
-    await expect(page.getByRole("option").first()).toContainText(
-      "Investigate a blocked merge",
-    );
+    await page.getByRole("dialog").locator("input").fill("Instruments");
+    await expect(page.getByRole("option").first()).toContainText("Instruments");
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(
-      /\/finthesis\/workflows\/inspection\/runs\/#investigate-a-blocked-merge$/,
-    );
-    await expect(page.locator("#investigate-a-blocked-merge")).toBeInViewport();
+    await expect(page).toHaveURL(/\/finthesis\/workflows\/data\/#instruments$/);
+    await expect(page.locator("#instruments")).toBeInViewport();
   });
 });
 
@@ -96,24 +78,4 @@ test("field finder links to permanent settings and copies only the exact key", a
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-});
-
-test("filter named TOML paths and declaration-specific catalogue fields", async ({
-  page,
-}) => {
-  const results = page.locator(".field-finder");
-  for (const [route, query, key] of [
-    ["markets", "conversion.max_hops integer", "conversion.max_hops"],
-    ["catalogue", "exchange code lowercase", "code"],
-    ["catalogue", "specifications tick_size", "tick_size"],
-  ]) {
-    await page.goto("reference/configuration/" + route + "/");
-    await results.getByRole("searchbox").fill(query);
-    const item = results.getByRole("link", { name: key, exact: true });
-    await expect(item).toBeVisible();
-    await item.click();
-    await expect(
-      page.locator("h2:target,h3:target,td:has(:target)"),
-    ).toBeInViewport();
-  }
 });

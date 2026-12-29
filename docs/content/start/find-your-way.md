@@ -7,10 +7,10 @@ Studio has a sidebar on the left, a search box at the top and one page for each 
 | Section | Tools |
 | --- | --- |
 | Research | Home, Notebooks, Templates, Projects, Environments, Discover, Papers, News |
-| Data | Add data, Datasets, Markets, Workflows |
+| Data | Get data, My data, Instruments |
 | System | Configuration |
 
-This is the layout Studio starts with. MLflow, Optuna, Storage, Diagnostics and Run history are not pinned at first. Find them with Ctrl K or through **Edit sidebar**.
+This is the layout Studio starts with. MLflow, Optuna, Diagnostics and Run history are not pinned at first. Find them with Ctrl K or through **Edit sidebar**.
 
 At the bottom are **Apps**, **Edit sidebar** and **Documentation**. **Edit sidebar** lets you move tools, add and rename sections, and unpin. Unpinning only hides a tool.
 

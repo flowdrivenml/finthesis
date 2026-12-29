@@ -104,7 +104,7 @@ families use the separately supplied underlying (`uly`). Existing plain USDT/USD
 families retain their denomination. Funding is missing for dated contracts.
 
 Stored spot currency valuation is now available in version-2 ranking policies; see
-[the conversion guide](ranking/README.md). Legacy manual-only policies remain compatible.
+the ranking code. Legacy manual-only policies remain compatible.
 Existing comparability, freshness,
 estimate handling, policy conversion requirements and immutable publication rules
 remain. Ranking enumeration now filters in SQL and uses 1,000-row keyset pages;

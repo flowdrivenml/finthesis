@@ -4,14 +4,12 @@ import {
   lazy,
   useState,
   useEffect,
-  useRef,
   type ComponentType,
 } from "react";
 import { createRoot } from "react-dom/client";
 import {
   QueryClient,
   QueryClientProvider,
-  useMutation,
   useQuery,
 } from "@tanstack/react-query";
 import Palette from "./Palette";
@@ -20,34 +18,23 @@ import { notebookTitle, projectTitle } from "./names";
 import { FolderOpen, Moon, PanelLeft, Search, Sun } from "lucide-react";
 import logoDark from "../../docs/content/assets/branding/finthesis-on-dark.svg";
 import logoLight from "../../docs/content/assets/branding/finthesis-on-light.svg";
-import {
-  api,
-  CONFLICT,
-  post,
-  type Context,
-  type Project,
-  type Workspace,
-} from "./api";
-import type { Health, SetupAction } from "./Recovery";
+import { api, type Context, type Project, type Workspace } from "./api";
 import Sidebar from "./Sidebar";
-import { movedAddress, resolvePage, tool } from "./tools";
-import ReplacedNote from "./ReplacedNote";
+import { movedAddress, resolvePage } from "./tools";
 import { useLayout } from "./useLayout";
 import "./theme.css";
 import Overview from "./Overview";
-import ActivityPanel from "./ActivityPanel";
 import "./Research.css";
 import { GitHubLogin } from "./discover/GitHubLogin";
 import { HelpMenu } from "./HelpMenu";
 import { Report } from "./Report";
 
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
-  "./{AddData,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,Apps,Papers,News,DataSources,GetData,MyData,Instruments,Study,Practice,Connect}.tsx",
+  "./{Projects,Notebooks,RunHistory,System,History,Templates,Environments,Tracking,Discover,Apps,Papers,News,DataSources,GetData,MyData,Instruments,Study,Practice,Connect}.tsx",
 );
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),
 );
-const Recovery = lazy(() => import("./Recovery"));
 const SelectionMenu = lazy(() => import("./practice/SelectionMenu"));
 // Where a selected piece can be explained, kept or learnt.
 const SELECTABLE = [
@@ -59,8 +46,6 @@ const SELECTABLE = [
   "templates",
   "apps",
 ];
-// These keep files of their own and work without the registry.
-const WITHOUT_REGISTRY = ["instruments", "my-data"];
 // Every cover drawing on one page, to look them over. Not in any menu.
 const CoverGallery = lazy(() => import("./covers/Gallery"));
 const client = new QueryClient({
@@ -71,11 +56,6 @@ function current() {
   if (moved) history.replaceState(null, "", moved);
   return location.pathname + location.search;
 }
-// Studio restarts by itself only if nothing has been typed in this tab. Kept
-// outside React: rendering during a box's own input event loses the keystroke.
-let typed = false;
-addEventListener("input", () => (typed = true), true);
-
 function Studio({ context }: { context: Context }) {
   const scope = context.environment + ":" + context.registry;
   const [path, setPath] = useState(current);
@@ -86,45 +66,6 @@ function Studio({ context }: { context: Context }) {
     queryKey: ["projects", scope],
     queryFn: ({ signal }) => api<Project[]>("/projects", signal),
   });
-  const health = useQuery({
-    queryKey: ["recovery"],
-    queryFn: ({ signal }) => api<Health>("/recovery", signal),
-  });
-  const recheck = health.refetch;
-  useEffect(() => {
-    const ask = () => void recheck({ cancelRefetch: false });
-    addEventListener(CONFLICT, ask);
-    return () => removeEventListener(CONFLICT, ask);
-  }, [recheck]);
-  // Only a named problem blocks a page.
-  const unusable = !!health.data?.state && health.data.state !== "ok";
-  // Once it works again, drop the failures collected while it did not.
-  const wasUnusable = useRef(false);
-  useEffect(() => {
-    if (wasUnusable.current && !unusable)
-      void client.resetQueries({
-        predicate: (query) => query.state.status === "error",
-      });
-    wasUnusable.current = unusable;
-  }, [unusable]);
-  // Set up or update without asking, when the server says that is safe.
-  const setup = useMutation({
-    mutationFn: (action: SetupAction) =>
-      post<Health>("/recovery/setup", { action }),
-    onSuccess: (found) => client.setQueryData(["recovery"], found),
-  });
-  const { mutate: setUp, isIdle: notAsked } = setup;
-  const automatic = !!health.data?.automatic;
-  useEffect(() => {
-    if (automatic && notAsked) setUp("automatic");
-  }, [automatic, notAsked, setUp]);
-  // A page that was in use stays as it was behind the panel, typing included.
-  const [usable, setUsable] = useState(false);
-  if (health.data?.state === "ok" && !usable) setUsable(true);
-  const [dismissed, dismiss] = useState(
-    () => sessionStorage.getItem("database-notice") ?? "",
-  );
-  const notice = health.data?.notice;
   const [palette, setPalette] = useState(false);
   const [light, setLight] = useState(() => localStorage.theme === "light");
   const [compact, collapse] = useState(() => localStorage.compact === "true");
@@ -143,16 +84,6 @@ function Studio({ context }: { context: Context }) {
         : resolved
           ? views["./" + resolved.view + ".tsx"]
           : undefined;
-  const blocked =
-    !WITHOUT_REGISTRY.includes(page) && rawPage !== "covers-check" && unusable;
-  const checking =
-    !context.registry && health.isPending && !WITHOUT_REGISTRY.includes(page);
-  useEffect(() => {
-    if (rawPage === "catalogue") {
-      history.replaceState(null, "", "/markets" + location.search);
-      setPath("/markets" + location.search);
-    }
-  }, [rawPage]);
   function navigate(next: string) {
     if (next !== current()) history.pushState(null, "", next);
     setPath(current());
@@ -229,30 +160,11 @@ function Studio({ context }: { context: Context }) {
     };
   }, []);
   function select(next: string) {
-    if (next === project) return;
-    // The handoff can choose a destination project without losing its source.
-    if (page !== "datasets") clearSelection();
-    setProject(next);
+    if (next !== project) setProject(next);
   }
-  function clearSelection() {
-    const prefix = "explorer:" + scope + ":";
-    for (const key of Object.keys(sessionStorage)) {
-      if (
-        key.startsWith(prefix) &&
-        (key.endsWith("stream") || key.endsWith("bounds"))
-      )
-        sessionStorage.removeItem(key);
-    }
-  }
-  function openProject(id: string) {
-    if (id === project) return;
-    clearSelection();
-    select(id);
-  }
+  const openProject = select;
   function switchProject(next: string) {
-    if (page === "datasets") clearSelection();
     select(next);
-    if (page === "datasets") navigate("/datasets");
     if (page === "projects" || page === "notebooks")
       navigate("/" + page + (next ? "/" + next : ""));
   }
@@ -299,7 +211,6 @@ function Studio({ context }: { context: Context }) {
           <span>Search Studio</span>
           <kbd>Ctrl K</kbd>
         </button>
-        <ActivityPanel navigate={navigate} />
         <label className="project">
           <FolderOpen />
           <select
@@ -346,74 +257,40 @@ function Studio({ context }: { context: Context }) {
         scope={scope}
       />
       <main>
-        {projects.error && !unusable && !checking && (
-          <p role="alert">{projects.error.message}</p>
-        )}
-        {tool(resolved?.page ?? "")?.replaced && <ReplacedNote />}
+        {projects.error && <p role="alert">{projects.error.message}</p>}
         <Suspense fallback={<p role="status">Opening workspace…</p>}>
-          {notice && notice !== dismissed && (
-            <p className="database-notice" role="status">
-              {notice}{" "}
-              <button
-                onClick={() => {
-                  sessionStorage.setItem("database-notice", notice);
-                  dismiss(notice);
-                }}
-              >
-                Dismiss
-              </button>
-            </p>
-          )}
-          {checking && <p role="status">Checking your database…</p>}
-          {!checking && blocked && health.data && (
-            <Recovery
-              health={health.data}
-              instance={context.instance}
-              restartByItself={!context.restarted && !typed}
-              checking={health.isFetching}
-              working={setup.isPending}
-              check={() => {
-                setup.reset();
-                void health.refetch();
-              }}
-              setUp={setUp}
-            />
-          )}
-          {!checking && (!blocked || usable) && (
-            <div hidden={blocked}>
-              {View ? (
-                <View
-                  key={
-                    [
-                      "datasets",
-                      "discover",
-                      "papers",
-                      "news",
-                      "instruments",
-                      "study",
-                      "practice",
-                      "my-data",
-                      "connect",
-                    ].includes(page)
-                      ? page
-                      : // Get data keeps its choices in the address. Rebuilding
-                        // the page for each one would lose the keyboard's place.
-                        path.split("?")[0] === "/get-data"
-                        ? "get-data"
-                        : path
-                  }
-                  context={context}
-                  page={page}
-                  navigate={navigate}
-                  project={project}
-                  select={select}
-                  projects={projects.data ?? []}
-                />
-              ) : (
-                <h1>Workspace unavailable</h1>
-              )}
-            </div>
-          )}
+          <div>
+            {View ? (
+              <View
+                key={
+                  [
+                    "discover",
+                    "papers",
+                    "news",
+                    "instruments",
+                    "study",
+                    "practice",
+                    "my-data",
+                    "connect",
+                  ].includes(page)
+                    ? page
+                    : // Get data keeps its choices in the address. Rebuilding
+                      // the page for each one would lose the keyboard's place.
+                      path.split("?")[0] === "/get-data"
+                      ? "get-data"
+                      : path
+                }
+                context={context}
+                page={page}
+                navigate={navigate}
+                project={project}
+                select={select}
+                projects={projects.data ?? []}
+              />
+            ) : (
+              <h1>Workspace unavailable</h1>
+            )}
+          </div>
         </Suspense>
       </main>
       {SELECTABLE.includes(page) && (

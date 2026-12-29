@@ -6,15 +6,6 @@ const TEMPLATE_LABELS: Record<string, string> = {
   blank: "Blank notebook",
   exploration: "Explore dataset",
   optimize: "Optimize and track",
-  "dataset-inspection": "Dataset inspection",
-  pipeline: "Historical data pipeline",
-  "cross-exchange": "Cross-exchange research",
-  trades: "Trade analysis",
-  depth: "Order book inspection",
-  quality: "Data quality and integrity",
-  distribution: "Event distribution",
-  "multi-instrument": "Multi-instrument research",
-  parameterized: "Parameterized experiment",
   studies: "Study comparison",
 };
 

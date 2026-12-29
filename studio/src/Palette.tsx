@@ -7,7 +7,6 @@ import {
   Pin,
   Plus,
   SquareTerminal,
-  Workflow,
   Cable,
 } from "lucide-react";
 import { CommandDialog, CommandGroup, CommandItem } from "./ui/command";
@@ -21,16 +20,6 @@ import { useLayout } from "./useLayout";
 import { useApps } from "./apps";
 import { specializationPath } from "./discover/model";
 import { useSpecializations } from "./discover/useSpecializations";
-
-const preparation = {
-  pipeline: "Review the Bybit quick start",
-  acquisition: "Plan an archive download",
-  import: "Import a local recording",
-  registration: "Register a recording",
-  normalize: "Normalize archives and manage profiles",
-  merge: "Merge event streams",
-  convert: "Configure optional conversion",
-};
 
 /** Ctrl K only navigates. Anything that writes is reviewed on its own page. */
 export default function Palette({
@@ -190,24 +179,6 @@ export default function Palette({
           ))}
         </CommandGroup>
       )}
-      <CommandGroup heading="Prepare historical data">
-        {Object.entries(preparation).map(([family, action]) => (
-          <CommandItem
-            key={family}
-            keywords={[family]}
-            onSelect={() =>
-              navigate(
-                "/workflows?family=" +
-                  family +
-                  (family === "pipeline" ? "&recipe=bybit_quickstart" : ""),
-              )
-            }
-          >
-            <Workflow />
-            {action}
-          </CommandItem>
-        ))}
-      </CommandGroup>
       {projects.length ? (
         <CommandGroup heading="Open project">
           {projects.map((p) => (

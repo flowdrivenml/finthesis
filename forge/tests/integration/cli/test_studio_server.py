@@ -56,7 +56,7 @@ async def test_studio_local_session(workspace: Path, tmp_path: Path) -> None:
         assert (await client.post("/api/v1/projects", json={})).status_code == 403
         valid = {"origin": session.origin, "x-finthesis": "studio"}
         assert (await client.post("/api/v1/projects", json={}, headers=valid)).status_code == 422
-        assert (await client.get("/api/v1/datasets")).status_code == 200
+        assert (await client.get("/api/v1/my-data")).status_code == 200
         duplicate = {"name": "Liquidity"}
         endpoint = "/api/v1/projects"
         assert (await client.post(endpoint, json=duplicate, headers=valid)).status_code == 200

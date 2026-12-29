@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Literal, LiteralString, cast
 from uuid import uuid4
 
-from forge.historical.archives.config import AcquisitionConfig
+from forge.archives.config import AcquisitionConfig
 from forge.historical.archives.selection import (
     ArchiveSelection,
     ArchiveSelectionError,

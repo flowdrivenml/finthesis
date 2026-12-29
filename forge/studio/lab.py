@@ -22,7 +22,8 @@ from pydantic import BaseModel, ConfigDict
 
 from forge.lab import editors, environments, projects
 from forge.lab.projects import imported
-from forge.shared.database.connection import database_environment, selected_registry_id
+from forge.shared.database import old_registry
+from forge.shared.database.connection import database_environment
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import acquire_file_lock
 from forge.startup.context import ApplicationContext
@@ -462,7 +463,7 @@ def router(context: ApplicationContext) -> APIRouter:
 
     @api.post("/restart")
     async def restart(project_id: UUID, body: Restart) -> Status:
-        registry = await selected_registry_id(context.paths.root)
+        registry = old_registry.scope(context.paths.root, testing=context.testing)
         server = _servers.get((id(context), str(project_id)))
         if not server:
             raise FinThesisError("JupyterLab is no longer running.")
@@ -472,7 +473,7 @@ def router(context: ApplicationContext) -> APIRouter:
 
     @api.post("/open")
     async def launch(project_id: UUID, body: Open) -> Status:
-        registry = await selected_registry_id(context.paths.root)
+        registry = old_registry.scope(context.paths.root, testing=context.testing)
         await asyncio.to_thread(projects.resolve, context.paths, str(project_id))
         server = _servers.setdefault((id(context), str(project_id)), Server(str(project_id)))
         return await asyncio.to_thread(server.open, context, registry, body.notebook)
@@ -549,7 +550,7 @@ def run_cli(
     override: str | None = None,
 ) -> int:
     with database_environment(testing=context.testing):
-        registry = asyncio.run(selected_registry_id(context.paths.root))
+        registry = old_registry.scope(context.paths.root, testing=context.testing)
     try:
         server.open(context, registry, notebook, override=override)
         return asyncio.run(foreground(server, registry, browser))

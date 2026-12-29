@@ -167,7 +167,7 @@ if __name__ == "__main__":
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // Search, filters and sorting keep their state around a preview.
-    await page.getByLabel("Search templates").fill("LINEAGE");
+    await page.getByLabel("Search templates").fill("FIRST 25 ROWS");
     assert.equal(await count(), 1);
     await page.getByLabel("Search templates").fill("nothing matches this");
     await button("Clear filters").click();
@@ -211,9 +211,9 @@ if __name__ == "__main__":
     await page.getByLabel("Sort templates").selectOption("recommended");
 
     // A marimo notebook renders as a document. Its source stays complete.
-    await open("Trade analysis");
+    await open("Study comparison");
     await dialog
-      .getByRole("heading", { name: "Trade analysis", level: 3 })
+      .getByRole("heading", { name: "Study comparison", level: 3 })
       .waitFor();
     assert.equal(await dialog.getByText("@app.cell").count(), 0);
     assert.ok((await dialog.locator(".tk-keyword").count()) > 3);
@@ -253,35 +253,36 @@ if __name__ == "__main__":
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route("**/templates/notebook", async (route) => {
-      if (route.request().postData()?.includes('"name":"trades"')) await held;
+      if (route.request().postData()?.includes('"name":"exploration"'))
+        await held;
       await route.continue();
     });
     await page.reload();
-    await open("Trade analysis");
+    await open("Explore dataset");
     await dialog.getByText("Loading preview").waitFor();
     await dialog.getByRole("button", { name: "Next template" }).click();
     await dialog.locator(".tpl-cell").first().waitFor();
     const late = page.waitForResponse((r) =>
-      Boolean(r.request().postData()?.includes('"name":"trades"')),
+      Boolean(r.request().postData()?.includes('"name":"exploration"')),
     );
     release();
     await late;
     assert.notEqual(
       await dialog.locator(".tpl-heading h2").textContent(),
-      "Trade analysis",
+      "Explore dataset",
     );
     assert.equal(
-      await dialog.getByRole("heading", { name: "Trade analysis" }).count(),
+      await dialog.getByRole("heading", { name: "Explore dataset" }).count(),
       0,
     );
     await page.keyboard.press("Escape");
     await page.unroute("**/templates/notebook");
 
     // Favorites persist across a reload.
-    await button("Favorite Trade analysis, marimo").click();
+    await button("Favorite Explore dataset, marimo").click();
     await page.reload();
     await button("Favorites").click();
-    await card("Trade analysis").waitFor();
+    await card("Explore dataset").waitFor();
     assert.equal(await count(), 1);
     await button("Recently used").click();
     await page
@@ -290,7 +291,7 @@ if __name__ == "__main__":
     await button("All templates").click();
 
     // Duplicate, describe, rename and delete a personal copy.
-    await open("Dataset inspection");
+    await open("Explore dataset");
     await dialog.getByRole("button", { name: "Duplicate" }).click();
     const publish = async () => {
       await button("Review template").click();
@@ -303,14 +304,14 @@ if __name__ == "__main__":
       await dialog.getByLabel("More actions").click();
       await dialog.getByRole("button", { name: action }).click();
     };
-    await manage("dataset-inspection-copy", "Edit details");
+    await manage("exploration-copy", "Edit details");
     await page.getByLabel("Description").fill("Lineage checks I repeat.");
     await page.getByLabel("Category").selectOption("integrity");
     await button("Save details").click();
-    await card("dataset-inspection-copy")
+    await card("exploration-copy")
       .getByText("Lineage checks I repeat.")
       .waitFor();
-    await manage("dataset-inspection-copy", "Rename");
+    await manage("exploration-copy", "Rename");
     await page.getByLabel("New template name").fill("copy");
     await button("Save name").click();
     await manage("copy", "Delete");

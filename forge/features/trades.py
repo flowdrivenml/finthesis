@@ -1,9 +1,8 @@
-"""Explicit conversion from an individual-trade ResearchRows selection to Spectra ticks."""
+"""Explicit conversion from individual trades to Spectra ticks."""
 
+from collections.abc import Iterable
 from decimal import Decimal
 from typing import Any
-
-from forge.lab.research import ResearchRows
 
 
 def _units(value: object, scale: int) -> int:
@@ -17,27 +16,34 @@ def _units(value: object, scale: int) -> int:
 
 
 def individual_trades(
-    rows: ResearchRows, *, price_scale: int, quantity_scale: int, sampling: str, threshold: int
+    batches: Iterable[Any],
+    *,
+    stream: str,
+    price_scale: int,
+    quantity_scale: int,
+    sampling: str,
+    threshold: int,
 ) -> dict[str, Any]:
-    """Use only when the selected feed records individual executions with aggressor side."""
-    if rows.request.kind != "trades" or rows.request.time_field != "event_timestamp_ns":
-        raise ValueError("Spectra requires a trade selection on the event clock.")
+    """Use only when the feed records individual executions with aggressor side.
+
+    ``batches`` are Arrow batches of one stream's trades on the event clock.
+    """
     if any(type(s) is not int or not 0 <= s <= 18 for s in (price_scale, quantity_scale)):
         raise ValueError("Expected decimal scales from 0 to 18.")
     if type(threshold) is not int or not 0 < threshold < 2**64:
         raise ValueError("Expected a positive u64 sampling threshold.")
     trades: list[dict[str, Any]] = []
-    for batch in rows.batches(batch_size=1024):
+    for batch in batches:
         for row in batch.to_pylist():
             if len(trades) >= 65_536:
-                raise ValueError("Narrow the selection to at most 65,536 trades.")
+                raise ValueError("Narrow the trades to at most 65,536.")
             trade = row.get("trade", row)
             if (
-                row.get("stream_id") != rows.request.stream_id
+                row.get("stream_id") != stream
                 or trade is None
                 or trade.get("side") not in ("buy", "sell")
             ):
-                raise ValueError("Expected the selected stream and a known aggressor side.")
+                raise ValueError("Expected one stream and a known aggressor side.")
             trades.append(
                 {
                     "time_ns": row["event_timestamp_ns"],
@@ -48,7 +54,7 @@ def individual_trades(
             )
     return {
         "version": 1,
-        "stream": rows.request.stream_id,
+        "stream": stream,
         "price_scale": price_scale,
         "quantity_scale": quantity_scale,
         "sampling": sampling,

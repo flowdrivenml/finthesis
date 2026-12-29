@@ -26,7 +26,7 @@ A run ID identifies a logical Forge operation. Attempts record executions or res
 
 ## Pipeline stage evidence
 
-Read the [parent pipeline report](../workflows/pipeline.md#progress-and-reports) first. Acquisition can have a child run ID. For a processing stage, follow the retained preparation and Engine result even if the registry has no separate child run. Check verification and registration or indexing before treating a committed output as available.
+Read the parent pipeline report first. Acquisition can have a child run ID. For a processing stage, follow the retained preparation and Engine result even if the registry has no separate child run. Check verification and registration or indexing before treating a committed output as available.
 
 ## Reuse and recovery
 
@@ -52,7 +52,6 @@ Pinned downstream references can need the original path, identity, or digest. A 
 Pipeline stage verification and publication registration or conversion
 indexing precede finalization of the parent execution-history attempt.
 When the final index update fails, inspect the retained report and reconcile
-the exact attempt using `ft runs reconcile --run-id RUN_ID --testing`.
-Apply that same selector with `--apply` after reviewing the result. Forge
+the exact attempt. Forge
 checks the original registry and attempt IDs and the retained report
-fingerprint. Processing artifacts remain unchanged. [Pipeline recovery](../workflows/pipeline.md#processing-and-execution-history)
+fingerprint. Processing artifacts remain unchanged. Pipeline recovery

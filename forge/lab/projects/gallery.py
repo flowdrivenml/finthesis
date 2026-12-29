@@ -90,7 +90,6 @@ def source(item: templates.Notebook) -> bytes:
             item.reference,
             item.fingerprint,
             item.descriptor.resolve({}),
-            None,
         ).encode()
     return item.source
 
@@ -212,7 +211,6 @@ def start(paths: ProjectPaths, options: GalleryOptions) -> GalleryDraft:
                 item.reference,
                 item.fingerprint,
                 item.descriptor.resolve({}),
-                None,
                 bound=[
                     key for key, spec in item.descriptor.parameters.items() if spec.bind_literal
                 ],
@@ -416,7 +414,7 @@ def publish(paths: ProjectPaths, options: GallerySubmission) -> GalleryReview:
         dependencies=dependencies,
         parameters=list(descriptor.parameters),
         candidates=sorted(available),
-        binding="Review new inputs through Datasets → Use in Research."
+        binding="Add data to the new notebook from My data."
         if "research_inputs" in text
         else "No generated dataset binding.",
     )

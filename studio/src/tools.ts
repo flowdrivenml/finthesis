@@ -12,8 +12,6 @@ import {
   Database,
   FlaskConical,
   FolderOpen,
-  Globe2,
-  HardDrive,
   History,
   House,
   Layers,
@@ -21,7 +19,6 @@ import {
   Settings2,
   SlidersHorizontal,
   Stethoscope,
-  Upload,
   SquareTerminal,
   CodeXml,
   Cpu,
@@ -32,7 +29,6 @@ import {
   Brain,
   GraduationCap,
   ScrollText,
-  Workflow,
   type LucideIcon,
 } from "lucide-react";
 import catalogue from "../../forge/studio/apps/catalogue.json" with { type: "json" };
@@ -62,8 +58,6 @@ export type Tool = {
   view: string;
   title?: string;
   defaultPinned: boolean;
-  /** Still works; Data sources will take its place. */
-  replaced?: true;
 };
 
 // Tools with their own Studio page are listed above the apps.
@@ -220,7 +214,7 @@ export const tools: Tool[] = [
     group: "data",
     kind: "page",
     path: "/get-data",
-    aliases: ["/data-sources"],
+    aliases: ["/data-sources", "/workflows"],
     view: "GetData",
     defaultPinned: true,
   },
@@ -232,6 +226,8 @@ export const tools: Tool[] = [
     group: "data",
     kind: "page",
     path: "/my-data",
+    // Where the pages of the old storage were.
+    aliases: ["/datasets", "/schemas", "/add-data", "/storage"],
     view: "MyData",
     defaultPinned: true,
   },
@@ -243,58 +239,9 @@ export const tools: Tool[] = [
     group: "data",
     kind: "page",
     path: "/instruments",
+    aliases: ["/markets", "/catalogue"],
     view: "Instruments",
     defaultPinned: true,
-  },
-  {
-    id: "datasets",
-    name: "Datasets",
-    description: "Browse prepared data",
-    icon: Database,
-    group: "data",
-    kind: "page",
-    path: "/datasets",
-    aliases: ["/schemas"],
-    view: "Datasets",
-    defaultPinned: true,
-    replaced: true,
-  },
-  {
-    id: "markets",
-    name: "Markets",
-    description: "Exchanges and instruments",
-    icon: Globe2,
-    group: "data",
-    kind: "page",
-    path: "/markets",
-    aliases: ["/catalogue"],
-    view: "Inventory",
-    defaultPinned: true,
-    replaced: true,
-  },
-  {
-    id: "workflows",
-    name: "Workflows",
-    description: "Download and prepare data",
-    icon: Workflow,
-    group: "data",
-    kind: "page",
-    path: "/workflows",
-    view: "Operations",
-    defaultPinned: true,
-    replaced: true,
-  },
-  {
-    id: "add-data",
-    name: "Add data",
-    description: "Bring a file you already have",
-    icon: Upload,
-    group: "data",
-    kind: "page",
-    path: "/add-data",
-    view: "AddData",
-    defaultPinned: true,
-    replaced: true,
   },
   {
     id: "mlflow",
@@ -333,17 +280,6 @@ export const tools: Tool[] = [
   },
   ...apps,
   {
-    id: "storage",
-    name: "Storage",
-    description: "Files on this computer",
-    icon: HardDrive,
-    group: "system",
-    kind: "page",
-    path: "/storage",
-    view: "System",
-    defaultPinned: false,
-  },
-  {
     id: "configuration",
     name: "Configuration",
     description: "Settings",
@@ -373,7 +309,7 @@ export const tools: Tool[] = [
     group: "system",
     kind: "page",
     path: "/runs",
-    view: "Operations",
+    view: "RunHistory",
     defaultPinned: false,
   },
 ];

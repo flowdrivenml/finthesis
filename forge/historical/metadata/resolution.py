@@ -6,7 +6,7 @@ from pathlib import Path
 from shlex import join
 from typing import Any
 
-from forge.historical.archives.storage.files import disk
+from forge.archives.files import disk
 from forge.historical.metadata.policy import NAMESPACE, POLICY_VERSION, select_evidence, valid_spec
 from forge.historical.metadata.repository import covers
 from forge.historical.profiles.service import catalogue, discover, discover_at, validate_catalogue

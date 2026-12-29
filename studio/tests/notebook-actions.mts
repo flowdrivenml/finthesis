@@ -85,9 +85,6 @@ try {
     await page.getByRole("link", { name: "Notebooks", exact: true }).waitFor();
     await page.goto(location(first, "review.ipynb"));
     await panel.locator("summary").click();
-    await panel
-      .getByText("No reviewed dataset bindings", { exact: false })
-      .waitFor();
     await button("Duplicate").click();
     await button("Duplicate notebook").click();
     await page.waitForURL(location(first, "review-copy.ipynb"));

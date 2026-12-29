@@ -59,21 +59,6 @@ async def test_no_published_snapshot_is_optional() -> None:
     assert c.execute.await_count == 1
 
 
-def test_prepared_run_jobs_are_visible_to_storage_dependencies(tmp_path: Path) -> None:
-    import json
-
-    from forge.storage.dependencies import prepared_references
-
-    paths = ProjectPaths(root=tmp_path, data_root=tmp_path / "data")
-    jobs = paths.runs_dir / "example/jobs/normalize"
-    jobs.mkdir(parents=True)
-    file = paths.raw_dir / "managed.gz"
-    (jobs / "1.json").write_text(json.dumps({"tasks": [{"input_path": str(file)}]}))
-    refs = prepared_references(paths)
-    assert str(file) in refs.paths
-    assert "Prepared job" in refs.paths[str(file)][0]
-
-
 @pytest.mark.asyncio
 async def test_dry_run_and_publication_share_read_only_planner(
     tmp_path: Path,
@@ -87,7 +72,7 @@ async def test_dry_run_and_publication_share_read_only_planner(
     from typing import cast
     from unittest.mock import AsyncMock, patch
 
-    from forge.historical.archives.config import AcquisitionConfig
+    from forge.archives.config import AcquisitionConfig
     from forge.historical.archives.templates import ACQUISITION_TEMPLATE
     from forge.historical.normalization.batch import BatchPlan, prepare_batch
     from forge.shared.database.sqlite import AsyncConnection, TupleRow

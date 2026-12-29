@@ -20,13 +20,9 @@ fn executes_generated_merge_job() {
 fn cli_preserves_publication_evidence() {
     use std::{fs, path::Path, process::Command};
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    let python = std::env::var_os("FINTHESIS_FORGE_TEST_PYTHON");
     let mut modes = vec!["standalone"];
     #[cfg(feature = "monitor-tui")]
     modes.extend(["merge", "detached-committed"]);
-    if python.is_some() {
-        modes.extend(["forge", "forge-json", "forge-recover", "forge-prepare"]);
-    }
     for mode in modes {
         let root = tempfile::tempdir().unwrap();
         let job = crate::publication::make_job(root.path(), &[111], &[105]);
@@ -39,53 +35,34 @@ fn cli_preserves_publication_evidence() {
         ).unwrap();
 
         let binary = env!("CARGO_BIN_EXE_finthesis-merge");
-        if matches!(mode, "standalone" | "merge" | "detached-committed") {
-            let receipt = root.path().join("engine-result.json");
-            let mut command = if mode == "standalone" {
-                Command::new(binary)
-            } else {
-                let mut driver = Command::new("python3");
-                driver
-                    .arg(project.join("engine/tests/historical/support/monitor.py"))
-                    .arg(mode)
-                    .arg(binary);
-                driver
-            };
-            let result = command
-                .current_dir(project)
-                .arg("--config")
-                .arg(&runtime)
-                .arg("--job")
-                .arg(&source)
-                .arg("--result-file")
-                .arg(&receipt)
-                .output()
-                .unwrap();
-            assert!(result.status.success(), "{result:?}");
-            let envelope: serde_json::Value =
-                serde_json::from_slice(&fs::read(&receipt).unwrap()).unwrap();
-            assert_eq!(envelope["status"], "complete");
-            assert_eq!(envelope["kind"], "merge_result");
-            assert_eq!(envelope["job_id"], job.job_id);
-            assert!(Path::new(envelope["manifest_path"].as_str().unwrap()).is_file());
-            validate_committed_merge(Path::new(envelope["dataset_path"].as_str().unwrap()))
-                .unwrap();
-            continue;
-        }
-        let result = Command::new(python.as_deref().unwrap())
-            .env("PYTHONPATH", project)
-            .arg(project.join("engine/tests/historical/merge/execution/forge_cli.py"))
-            .arg(mode)
-            .arg(env!("CARGO_BIN_EXE_finthesis-merge"))
-            .arg(&source)
+        let receipt = root.path().join("engine-result.json");
+        let mut command = if mode == "standalone" {
+            Command::new(binary)
+        } else {
+            let mut driver = Command::new("python3");
+            driver
+                .arg(project.join("engine/tests/historical/support/monitor.py"))
+                .arg(mode)
+                .arg(binary);
+            driver
+        };
+        let result = command
+            .current_dir(project)
+            .arg("--config")
             .arg(&runtime)
+            .arg("--job")
+            .arg(&source)
+            .arg("--result-file")
+            .arg(&receipt)
             .output()
             .unwrap();
-        assert!(
-            result.status.success(),
-            "{mode}: {}{}",
-            String::from_utf8_lossy(&result.stdout),
-            String::from_utf8_lossy(&result.stderr)
-        );
+        assert!(result.status.success(), "{result:?}");
+        let envelope: serde_json::Value =
+            serde_json::from_slice(&fs::read(&receipt).unwrap()).unwrap();
+        assert_eq!(envelope["status"], "complete");
+        assert_eq!(envelope["kind"], "merge_result");
+        assert_eq!(envelope["job_id"], job.job_id);
+        assert!(Path::new(envelope["manifest_path"].as_str().unwrap()).is_file());
+        validate_committed_merge(Path::new(envelope["dataset_path"].as_str().unwrap())).unwrap();
     }
 }

@@ -1,23 +1,17 @@
 """Run typed Rust subjects through the same bounded API as notebook and CLI consumers."""
 
 import asyncio
-import hashlib
 import json
 import os
 import shutil
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
 
 import pytest
-from docs.content.examples.notebooks import dataset_fixtures
 
 from forge.cli.main import main
 from forge.features import workloads
-from forge.features.trades import individual_trades
-from forge.historical.engine import managed, process
-from forge.lab import Research, StreamRequest, projects
+from forge.historical.engine import managed
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
@@ -77,43 +71,6 @@ def test_backtest_replay_cli(workspace: Path, capsys: pytest.CaptureFixture[str]
     assert "checksum_mismatch" in json.loads(capsys.readouterr().err)["error"]["message"]
 
 
-@pytest.mark.engine
-@pytest.mark.parametrize("relative", ["normalized/101", "merged/501"])
-def test_scoped_spectra(workspace: Path, relative: str) -> None:
-    pytest.importorskip("pyarrow")
-    paths = ProjectPaths.resolve(root=workspace)
-    projects.initialize(paths, "flow")
-    project = Research.open("flow", root=workspace)
-    install(paths, "spectra")
-    with patch.object(dataset_fixtures, "PRICE", Decimal("3456.01")):
-        dataset_fixtures.build(paths.data_root)
-    request = StreamRequest(
-        stream_id="binance.linear.perpetual.ETHUSDT.trades",
-        kind="trades",
-        instrument_id=dataset_fixtures.ID_BASE,
-        instrument_namespace=dataset_fixtures.NAMESPACE,
-        start=dataset_fixtures.START,
-        end=dataset_fixtures.START + 1,
-    )
-    rows = project.select(paths.data_root / "datasets" / relative, request)
-    with pytest.raises(ValueError, match="exactly"):
-        individual_trades(rows, price_scale=1, quantity_scale=3, sampling="ticks", threshold=1)
-    config = individual_trades(rows, price_scale=2, quantity_scale=3, sampling="ticks", threshold=1)
-    receipt = asyncio.run(workloads.run(paths, "spectra", config))
-    report = receipt["report"]
-    assert report["stream"] == request.stream_id
-    assert len(report["bars"]) == 1 and report["partial"] is None
-    bar = report["bars"][0]
-    assert bar["available_ns"] == request.start
-    assert bar["delta"] == 125 and bar["notional"] == 345601 * 125
-    assert (
-        receipt["input_sha256"]
-        == hashlib.sha256(
-            json.dumps(config, separators=(",", ":"), sort_keys=True).encode()
-        ).hexdigest()
-    )
-
-
 def test_refuse_ambiguous_request(workspace: Path) -> None:
     sample = workspace / "request.json"
     for value in (
@@ -146,43 +103,6 @@ async def test_failed_or_wrong_engine(workspace: Path) -> None:
         with pytest.raises(FinThesisError, match=detail):
             await workloads.run(paths, "paper", request, deadline_seconds=0.25)
     assert not list(paths.root.glob("*.log"))
-
-
-@pytest.mark.asyncio
-@pytest.mark.engine
-async def test_workspace_replay_and_cancellation(workspace: Path) -> None:
-    from forge.application.actions import BY_KEY, Values
-    from forge.application.controller import Controller, document
-    from forge.startup.context import build_context
-
-    owner = Controller(build_context(project_root=workspace, testing=True))
-    paths = owner.context.paths
-    action = BY_KEY["research replay"]
-    sample = ROOT / "engine/src/research/execution/examples/paper.json"
-    values: Values = {"target": "paper", "reference": str(sample)}
-
-    install(paths, "paper", program="exec sleep 60")
-    track = process.track_until_exit
-    started = asyncio.Event()
-    tracked: list[asyncio.subprocess.Process] = []
-
-    def observe_launch(child: asyncio.subprocess.Process, waiting: asyncio.Task[int]) -> None:
-        track(child, waiting)
-        tracked.append(child)
-        started.set()
-
-    with patch.object(process, "track_until_exit", side_effect=observe_launch):
-        task = owner.launch(action, values)
-        await asyncio.wait_for(started.wait(), 5)
-        await owner.cancel()
-    assert (await task).state == "interrupted"
-    (child,) = tracked
-    assert child.returncode is not None
-    with pytest.raises(ProcessLookupError):
-        os.kill(child.pid, 0)
-    install(paths, "paper")
-    result = await owner.launch(action, values)
-    assert document(document(result.result).get("report"))["spent"] == 997
 
 
 def test_unrequested_termination_is_a_cli_failure(

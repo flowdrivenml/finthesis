@@ -1,6 +1,5 @@
 """Check generated TOML through the same contracts used by Forge."""
 
-import json
 import tomllib
 from collections.abc import Callable
 from datetime import date, datetime
@@ -11,27 +10,20 @@ import pytest
 import tomlkit
 from tomlkit.exceptions import ConvertError
 
+from forge.archives.config import ArchiveRequest
 from forge.catalog import models as catalogue
-from forge.cli.main import main
-from forge.historical.archives.config import ArchiveRequest, load_acquisition
-from forge.historical.archives.sources.exchanges import validate_request
-from forge.historical.authoring import create_with_requests, request_addition
-from forge.historical.conversion.recipes import Recipe as ConversionRecipe
 from forge.historical.engine.runtime import read_document
 from forge.historical.imports.models import load_import
 from forge.historical.merge.service import load_recipe as load_merge
 from forge.historical.normalization.recipes import load_configuration
 from forge.historical.pipelines.config import load_recipe_file
 from forge.historical.profiles.service import inspect as inspect_profile
-from forge.historical.registration.models import load as load_registration
 from forge.shared.config.loader import load_settings
 from forge.shared.config.models import SettingsModel
-from forge.shared.config.recipe_editing import update_recipe
 from forge.shared.config.toml import dumps
-from forge.shared.paths import ProjectPaths
 
 ROOT = Path(__file__).resolve().parents[4]
-EXAMPLES = ROOT / "docs/content/examples"
+EXAMPLES = ROOT / "forge/tests/examples"
 INTERVAL = {
     "start": datetime.fromisoformat("2026-11-20T00:00:00+00:00"),
     "end": datetime.fromisoformat("2026-11-23T00:00:00+00:00"),
@@ -62,37 +54,6 @@ scope = { kind = "instrument", identifier = "SOLUSDT" }
 """
 
 
-@pytest.mark.parametrize("requests", [(TRADE,), (TRADE, DEPTH)])
-def test_solusdt_authoring(
-    tmp_path: Path, requests: tuple[ArchiveRequest, ...], capsys: pytest.CaptureFixture[str]
-) -> None:
-    (tmp_path / "forge").mkdir()
-    (tmp_path / "forge/pyproject.toml").write_text('[project]\nname = "finthesis"\n')
-    (tmp_path / "engine").mkdir()
-    paths = ProjectPaths(tmp_path, tmp_path / "data")
-    authored = create_with_requests(
-        paths.acquisition_config_dir,
-        "solusdt",
-        requests,
-        pipeline=False,
-        start=INTERVAL["start"].isoformat(),
-        end=INTERVAL["end"].isoformat(),
-    ).path
-    text = authored.read_text()
-    assert text.startswith(ACQUISITION)
-    assert text.count("[[requests]]") == len(requests)
-    assert text.count('data_type = "order_book_l2"') == len(requests) - 1
-    loaded = load_acquisition(authored)
-    assert loaded.requests == list(requests)
-    for request in loaded.requests:
-        validate_request(request)
-    assert dumps(loaded.model_dump(exclude_none=True)) == text
-    assert (
-        main(["--project-root", str(tmp_path), "--json", "acquisition", "validate", "solusdt"]) == 0
-    )
-    assert json.loads(capsys.readouterr().out)["request_count"] == len(requests)
-
-
 def _normalization(path: Path) -> SettingsModel:
     return load_configuration(path, retain=False)
 
@@ -103,12 +64,6 @@ def _merge(path: Path) -> SettingsModel:
 
 def _pipeline(path: Path) -> SettingsModel:
     return load_recipe_file(path, path.read_bytes())
-
-
-def _conversion(path: Path) -> SettingsModel:
-    # Loading a bound recipe also resolves its registry publication. This
-    # structural test deliberately uses a synthetic publication identity.
-    return ConversionRecipe.model_validate(tomllib.loads(path.read_text()))
 
 
 def _catalogue(kind: str) -> Callable[[Path], SettingsModel]:
@@ -180,30 +135,6 @@ def _catalogue(kind: str) -> Callable[[Path], SettingsModel]:
             id="direct-merge",
         ),
         pytest.param(
-            _conversion,
-            {
-                "version": 1,
-                "source": {
-                    "kind": "publication",
-                    "registry_publication_id": 22,
-                    "registry_id": "12345678-1234-1234-1234-123456789abc",
-                    "environment": "testing",
-                    "engine_publication_id": str(2**64 - 1),
-                    "manifest_sha256": "a" * 64,
-                    "processing_job_sha256": "b" * 64,
-                    "publication_checksums_sha256": "c" * 64,
-                    "interval": {"start_ns": 1727683200000000001, "end_ns": 1727769600000000003},
-                },
-                "interval": {"start_ns": 1727683200000000001, "end_ns": 1727769600000000003},
-                "selection": {"whole_publication": True},
-                "conversion": {"target_quote": "USDT", "max_staleness_ns": 9007199254740993},
-                "reference_stream_ids": ["sol-usd-trades", "usd-usdt-trades"],
-                "reference_publication_id": 73,
-            },
-            "[source.interval]",
-            id="conversion",
-        ),
-        pytest.param(
             _pipeline,
             {
                 "version": 1,
@@ -245,12 +176,6 @@ def _catalogue(kind: str) -> Callable[[Path], SettingsModel]:
             },
             "[specifications]",
             id="import",
-        ),
-        pytest.param(
-            load_registration,
-            tomllib.loads((EXAMPLES / "catalogue/registration.toml").read_text()),
-            "[[inputs]]",
-            id="registration",
         ),
         *[
             pytest.param(
@@ -356,41 +281,3 @@ def test_nested_tables_and_exact_scalar_types() -> None:
         dumps({"unsupported": datetime.fromisoformat("2026-11-20T00:00:00+00:00:01")})
     precise = "timestamp = 2026-11-20T00:00:00.123456789Z\n"
     assert dumps({"timestamp": tomlkit.parse(precise).item("timestamp")}) == precise
-
-
-def test_patch_preserves_comments_order_and_timestamp_lexemes() -> None:
-    source = (
-        ("# Keep the research interval.\n" + ACQUISITION)
-        .replace("00:00:00Z", "00:00:00.123456789+00:00", 1)
-        .replace('identifier = "SOLUSDT" }', 'identifier = "SOLUSDT" } # Venue symbol')
-    )
-    before = tomllib.loads(source)
-    after = tomllib.loads(source.replace('"SOLUSDT"', '"BTCUSDT"'))
-    assert update_recipe(source.encode(), before, after) == source.replace('"SOLUSDT"', '"BTCUSDT"')
-    appended, _ = request_addition(source.encode(), (DEPTH,), pipeline=False)
-    assert appended.startswith(source)
-    assert '\n\n[[requests]]\nexchange = "bybit"' in appended
-
-
-def test_legacy_inline_request_edit_and_append() -> None:
-    source = (
-        "version = 1\ninterval = { start = 2026-11-20T00:00:00Z, end = 2026-11-23T00:00:00Z }\n"
-        'requests = [{ exchange = "bybit", instrument_type = "spot", market_category = "spot", '
-        'data_type = "trades", scope = { kind = "instrument", identifier = "SOLUSDT" } }] # Keep\n'
-    )
-    before = tomllib.loads(source)
-    after = tomllib.loads(source.replace('"SOLUSDT"', '"BTCUSDT"'))
-    assert update_recipe(source.encode(), before, after) == source.replace('"SOLUSDT"', '"BTCUSDT"')
-    appended, _ = request_addition(source.encode(), (DEPTH,), pipeline=False)
-    assert appended.endswith("] # Keep\n")
-    assert len(tomllib.loads(appended)["requests"]) == 2
-
-
-def test_patch_edit_and_append_to_existing_requests() -> None:
-    source = ACQUISITION.replace("[[requests]]", "[[requests]] # first request")
-    before = tomllib.loads(source)
-    after = tomllib.loads(source.replace('"SOLUSDT"', '"BTCUSDT"'))
-    after["requests"].append(DEPTH.model_dump(exclude_none=True))
-    updated = update_recipe(source.encode(), before, after)
-    assert updated.startswith(source.replace('"SOLUSDT"', '"BTCUSDT"'))
-    assert tomllib.loads(updated) == after

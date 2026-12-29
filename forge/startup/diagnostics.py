@@ -13,16 +13,14 @@ from typing import Literal, cast
 from forge.historical.engine.managed import TARGETS, inventory
 from forge.shared.config.loader import ConfigurationLoadError
 from forge.shared.config.models import PresentationSettings
-from forge.shared.database.status import REQUIRED_SCHEMAS, DatabaseInspectionError, inspect_database
 from forge.shared.paths import PathConfigurationError, ProjectPaths, resolve_project_root
 from forge.startup.context import load_workspace_settings
 
 Status = Literal["passed", "warning", "failed", "unknown"]
 Readiness = Literal["ready", "ready_with_warnings", "not_ready", "indeterminate"]
-Category = Literal["Environment", "Database", "Rust Engines", "Storage"]
+Category = Literal["Environment", "Rust Engines", "Storage"]
 CATEGORIES: tuple[Category, ...] = (
     "Environment",
-    "Database",
     "Rust Engines",
     "Storage",
 )
@@ -80,140 +78,6 @@ class DiagnosticReport:
             "summary": self.summary,
             "checks": [asdict(check) for check in self.checks],
         }
-
-
-def database_checks(
-    root: Path | None, *, testing: bool, command: str
-) -> tuple[list[Check], dict[str, object]]:
-    purpose = "testing" if testing else "production"
-    inspect = f"Inspect the selected registry.\n{command} database status --{purpose}"
-    migrate = (
-        f"{inspect}\nReview and apply approved migrations.\n{command} database migrate --{purpose}"
-    )
-    labels = {
-        "file": "SQLite file",
-        "identity": "Database identity",
-        "registry": "Forge registry",
-        "schemas": "Required schemas",
-        "history": "Migration history",
-        "migrations": "Migrations",
-    }
-    checks = {
-        name: Check(f"database.{name}", "Database", label, "unknown", "Awaiting prerequisite")
-        for name, label in labels.items()
-    }
-    legacy: dict[str, object] = {
-        "database": "unavailable",
-        "applied_migrations": [],
-        "pending_migrations": [],
-    }
-
-    def record(
-        name: str,
-        status: Status,
-        observed: str,
-        detail: str | None = None,
-        action: str | None = None,
-    ) -> None:
-        checks[name] = Check(
-            f"database.{name}", "Database", labels[name], status, observed, detail, action
-        )
-
-    if root is None:
-        record("file", "unknown", "Workspace unresolved")
-        return list(checks.values()), legacy
-
-    failure: DatabaseInspectionError | None = None
-    try:
-        result = inspect_database(project_root=root, testing=testing)
-    except DatabaseInspectionError as error:
-        failure = error
-        result = error.status
-
-    if failure is None or failure.stage != "file":
-        record(
-            "file",
-            "passed",
-            "Registry file readable"
-            if result and result.initialized
-            else "Registry file requires initialization",
-        )
-    if result is not None:
-        legacy.update(
-            database=f"verified {result.database} / {result.purpose}"
-            if result.initialized
-            else "uninitialized database",
-            applied_migrations=list(result.applied),
-            pending_migrations=list(result.pending),
-        )
-        if result.initialized:
-            record(
-                "identity",
-                "passed",
-                f"{result.database} · {result.purpose}",
-                f"Registry ID {result.database_id}",
-            )
-            record("registry", "passed", "Initialized")
-        else:
-            record("identity", "unknown", "Database name matched · Forge identity absent")
-            clean = failure is None and all(
-                schema in result.missing_schemas for schema in REQUIRED_SCHEMAS
-            )
-            record(
-                "registry",
-                "failed",
-                "Not initialized",
-                "Existing Forge schemas require review." if failure is None and not clean else None,
-                migrate if clean else inspect,
-            )
-
-        if result.initialized and (failure is None or failure.stage == "history"):
-            if result.missing_schemas:
-                if result.pending or failure is not None:
-                    record(
-                        "schemas", "unknown", "Missing schemas", ", ".join(result.missing_schemas)
-                    )
-                else:
-                    record(
-                        "schemas",
-                        "failed",
-                        "Missing schemas",
-                        ", ".join(result.missing_schemas),
-                        inspect,
-                    )
-            else:
-                record("schemas", "passed", "All present")
-
-        if failure is None:
-            if result.initialized:
-                record("history", "passed", f"{len(result.applied)} applied · history matches")
-                if result.pending:
-                    record(
-                        "migrations",
-                        "failed",
-                        f"{len(result.pending)} pending",
-                        "Versions " + ", ".join(map(str, result.pending)),
-                        migrate,
-                    )
-                else:
-                    record("migrations", "passed", "Migrations current")
-            else:
-                record("history", "unknown", "Registry metadata absent")
-                record(
-                    "migrations", "unknown", f"{len(result.pending)} available after initialization"
-                )
-
-    if failure is not None:
-        name = failure.stage
-        observed = {
-            "file": "Registry file inaccessible",
-            "identity": "Could not verify database identity",
-            "registry": "Could not verify registry metadata",
-            "schemas": "Could not inspect required schemas",
-            "history": "Could not validate migration history",
-        }[failure.stage]
-        record(name, "failed", observed, str(failure), inspect)
-    return list(checks.values()), legacy
 
 
 def engine_checks(paths: ProjectPaths | None, command: str) -> tuple[list[Check], object]:
@@ -482,12 +346,11 @@ def doctor(
                     )
                 )
 
-    database, database_fields = database_checks(root, testing=testing, command=command)
     engines, engine_fields = engine_checks(paths, command)
     storage, storage_fields = storage_checks(data_root)
     if any(check.id == "storage.root" for check in checks):
         storage = storage[1:]
-    checks.extend(database + engines + storage)
+    checks.extend(engines + storage)
     return DiagnosticReport(
         checked_at,
         "testing" if testing else "production",
@@ -497,7 +360,6 @@ def doctor(
         {
             "python": python,
             "python_ready": python_ready,
-            **database_fields,
             **storage_fields,
             "engine_readiness": engine_fields,
         },

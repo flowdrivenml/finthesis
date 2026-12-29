@@ -2,7 +2,6 @@
 import type { PinTarget } from "./useLayout";
 
 export function pinPath(pin: PinTarget): string {
-  const [first, ...rest] = pin.key.split("/");
   switch (pin.kind) {
     case "project":
       return "/projects/" + encodeURIComponent(pin.key);
@@ -13,15 +12,11 @@ export function pinPath(pin: PinTarget): string {
         "?show=" +
         encodeURIComponent(pin.key)
       );
+    // Pins made before the old storage was removed.
     case "dataset":
-      return (
-        "/datasets/" + pin.key.split("/").map(encodeURIComponent).join("/")
-      );
+      return "/my-data";
     case "recipe":
-      return (
-        "/workflows?" +
-        new URLSearchParams({ family: first, recipe: rest.join("/") })
-      );
+      return "/get-data";
     case "study":
       return "/studies";
   }

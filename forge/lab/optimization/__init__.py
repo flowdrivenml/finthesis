@@ -8,8 +8,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from forge.datasets.metadata import bounds
 from forge.lab import StreamRequest
+from forge.lab.research import bounds
 
 type Label = Annotated[str, Field(pattern=r"^\S(?:[^\r\n]*\S)?$")]
 # Opaque name and revision. The caller owns the referenced definition.

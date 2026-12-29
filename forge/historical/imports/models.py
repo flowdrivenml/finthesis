@@ -12,7 +12,7 @@ from typing import Literal, Self
 
 from pydantic import AwareDatetime, Field, field_validator, model_validator
 
-from forge.historical.archives.config import AcquisitionInterval
+from forge.archives.config import AcquisitionInterval
 from forge.shared.config.loader import configuration_errors
 from forge.shared.config.models import SettingsModel
 from forge.shared.errors import FinThesisError

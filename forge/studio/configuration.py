@@ -1,7 +1,8 @@
-"""Multi-field reviews using Forge's checked TOML drafts and guarded writers."""
+"""Multi-field reviews of the application settings, saved through guarded writers."""
 
 import hashlib
 import os
+import re
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -14,14 +15,14 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from forge.application.configuration import ApplicationChange, ConfigurationDraft, editable
-from forge.historical.engine.pipeline_runtime import PipelineChange
-from forge.historical.engine.runtime_config import Change
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.startup.context import ApplicationContext
-from forge.studio.operation_recipes import SENSITIVE
 
-type Section = Literal["application", "normalize", "merge", "convert", "pipeline"]
+type Section = Literal["application"]
+SENSITIVE = re.compile(
+    r"(?i)password|credential|authorization|secret|token|\bdsn\b|database_url|api[-_ ]?key|cookie|://[^\s]+@"
+)
 
 APP_FIELDS = {
     "presentation.mode",
@@ -83,7 +84,7 @@ class SettingConfirmation(BaseModel):
 class Pending:
     expires: float
     draft: ConfigurationDraft
-    change: ApplicationChange | Change | PipelineChange
+    change: ApplicationChange
     root: tuple[str, str] | None
 
 
@@ -118,7 +119,7 @@ def data_roots(context: ApplicationContext) -> dict[str, str]:
 
 
 def allowed(draft: ConfigurationDraft, field: dict[str, Any]) -> bool:
-    if draft.component == "application" and field["path"] == "storage.data_root":
+    if field["path"] == "storage.data_root":
         return (
             draft.path == draft.context.paths.settings_file
             and editable(field)
@@ -134,9 +135,7 @@ def allowed(draft: ConfigurationDraft, field: dict[str, Any]) -> bool:
         "milliseconds",
     }:
         return False
-    if draft.component == "application":
-        return draft.path == draft.context.paths.settings_file and field["path"] in APP_FIELDS
-    return field["risk"] in {"ordinary", "resource-sensitive", "integrity-critical"}
+    return draft.path == draft.context.paths.settings_file and field["path"] in APP_FIELDS
 
 
 def display(field: dict[str, Any]) -> str:
@@ -154,15 +153,7 @@ def display(field: dict[str, Any]) -> str:
 
 def describe(draft: ConfigurationDraft, field: dict[str, Any], version: str) -> Setting:
     explicit = field["configured_path"] is not None
-    section = draft.component
-    if section == "application":
-        source = "Application TOML" if explicit else "Default"
-    else:
-        source = (
-            f"{section}.toml"
-            if explicit
-            else ("Inherited" if section == "pipeline" else "Engine default")
-        )
+    source = "Application TOML" if explicit else "Default"
     can_edit = allowed(draft, field)
     locations = (
         data_roots(draft.context) if field["path"] == "storage.data_root" and can_edit else {}
@@ -182,7 +173,7 @@ def describe(draft: ConfigurationDraft, field: dict[str, Any], version: str) -> 
         if field["kind"] == "boolean"
         else [str(item) for item in field.get("choices", [])],
         editable=can_edit,
-        reset=can_edit and explicit and (section == "pipeline" or not field["required"]),
+        reset=can_edit and explicit and not field["required"],
         constraint={
             key: value
             for key, value in field.get("constraint", {}).items()
@@ -204,9 +195,7 @@ def describe(draft: ConfigurationDraft, field: dict[str, Any], version: str) -> 
 
 
 def current(context: ApplicationContext, section: Section) -> tuple[ConfigurationDraft, str]:
-    if section not in ("application", "pipeline"):
-        context.paths.runtime_config(section)
-    draft = ConfigurationDraft(context, section)
+    draft = ConfigurationDraft(context)
     if draft.checked is None or len(draft.initial) > 1_048_576:
         raise HTTPException(409, "Cannot validate this file. Check the TOML and installed Engine.")
     # Include inherited effective settings in the displayed version.
@@ -261,7 +250,7 @@ def router(context: ApplicationContext) -> APIRouter:
                     value = location
                 draft.patch(field, value)
             change = draft.preview()
-            changed = change.changes if isinstance(change, PipelineChange) else change.fields
+            changed = change.fields
             if {item["path"] for item in changed} != set(originals):
                 raise HTTPException(422, "Review only fields with a change. Check linked settings.")
             draft.inspect()
@@ -303,16 +292,12 @@ def router(context: ApplicationContext) -> APIRouter:
             raise HTTPException(409, "Review expired or already used. Refresh before retrying.")
         try:
             draft = entry.draft
-            if isinstance(entry.change, ApplicationChange):
-                with WorkspaceOwnership(context.paths):
-                    if entry.root and data_roots(context).get(entry.root[0]) != entry.root[1]:
-                        raise HTTPException(409, "The authorized data root changed. Review again.")
-                    draft.check_editor_source()
-                    draft.apply(entry.change, acknowledged=False)
-                return {"message": "Application settings saved. Restart Studio to use them."}
-            # Runtime services take their own workspace and managed binary locks.
-            draft.apply(entry.change, acknowledged=request.acknowledge)
-            return {"message": "Runtime settings saved for subsequent operations."}
+            with WorkspaceOwnership(context.paths):
+                if entry.root and data_roots(context).get(entry.root[0]) != entry.root[1]:
+                    raise HTTPException(409, "The authorized data root changed. Review again.")
+                draft.check_editor_source()
+                draft.apply(entry.change)
+            return {"message": "Application settings saved. Restart Studio to use them."}
         except (FinThesisError, OSError, ValueError) as error:
             raise HTTPException(
                 409, "Workspace busy or settings changed. Refresh and review again."

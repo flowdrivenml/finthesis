@@ -93,7 +93,7 @@ export function ProjectDashboard({
           </ol>
         ) : (
           <p className="muted">
-            No notebooks yet. Create one, or choose Use in Research in Datasets.
+            No notebooks yet. Create one, or start from a template.
           </p>
         )}
       </section>
@@ -158,7 +158,7 @@ export function ProjectDashboard({
                 Open project in
               </button>
             )}
-            <button onClick={() => navigate("/datasets")}>
+            <button onClick={() => navigate("/my-data")}>
               Choose data for research
             </button>
             <button aria-expanded={sharing} onClick={() => share(!sharing)}>
@@ -249,7 +249,7 @@ export function ProjectDashboard({
             empty={
               search
                 ? "No matching notebooks."
-                : "Create a notebook or a program with New code, or bind a reviewed stream from Datasets."
+                : "Create a notebook or a program with New code."
             }
             notebooks={files.map((name) => {
               const short = name.slice("notebooks/".length);

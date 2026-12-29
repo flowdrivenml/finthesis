@@ -15,9 +15,9 @@ from pathlib import Path
 import tomlkit
 from tomlkit.items import AoT, Array, InlineTable, Table
 
-from forge.historical.archives.config import AcquisitionConfig, AcquisitionInterval, ArchiveRequest
+from forge.archives.config import AcquisitionConfig, AcquisitionInterval, ArchiveRequest
+from forge.archives.sources.exchanges import validate_request
 from forge.historical.archives.selection import request_key
-from forge.historical.archives.sources.exchanges import validate_request
 from forge.historical.archives.templates import ACQUISITION_TEMPLATE
 from forge.historical.pipelines.config import PipelineRecipe
 from forge.shared.config.library import resolve_config_file

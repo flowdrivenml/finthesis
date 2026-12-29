@@ -14,68 +14,7 @@ A build uses the locked Cargo release profile on Linux or macOS and installs a s
 
 ## Native execution monitor
 
-Use the Rust monitor to follow a computation while it runs. The default CLI prints ordinary progress. To watch the [Bybit Quick Start](../../getting-started/quickstart.md) in the current terminal, use the following command **instead of** the ordinary run. It can download archives and write managed data.
-
-```bash
-ft pipeline run bybit_quickstart --tui
-```
-
-### When to use `--tui`
-
-Choose the command that matches your input. Replace `NAME` with a managed recipe, `REFERENCE` with a supported recipe or prepared input, and `RUN_ID` with the original pipeline ID. Use the same registry as the inputs.
-
-| Command | What to watch |
-| --- | --- |
-| [`ft normalize execute NAME --tui`](normalize.md#execution) | Source processing after persistent preparation |
-| [`ft normalize run REFERENCE --tui`](normalize.md#execution) | Recipe or prepared batch execution |
-| [`ft merge run REFERENCE --tui`](merge.md#execution) | Input checks, timeline processing and partition validation |
-| [`ft convert run REFERENCE --tui`](convert.md#ft-convert-run) | Historical reference processing, conversion and validation |
-| [`ft pipeline run NAME --tui`](pipeline.md#ft-pipeline-run) | The processing stages reached by the pipeline |
-| [`ft pipeline resume RUN_ID --tui`](pipeline.md#ft-pipeline-resume) | Remaining work after checking the retained run |
-
-The flag requires interactive standard input, output and error streams, a terminal other than `TERM=dumb` and [`presentation.mode`](../configuration/application.md) set to `progress`. Omit it for redirected output, automation, `--json`, `--dry-run` and `--stop-after normalize.prepare`. Acquisition, planning and registration have no separate Rust dashboard.
-
-### Detach or cancel
-
-| Where you started | Close the monitor | Request cancellation |
-| --- | --- | --- |
-| CLI with `--tui` | Press `q`. Keep the command terminal open until the command exits. | Press Ctrl+C in the command terminal. |
-| [Studio](../../workflows/studio.md#watch-execution-in-a-terminal) | Press `q` or Ctrl+C in the separate window, or close it. | Use **Background activity** in Studio. |
-| [Python](../../python/execution.md#open-a-native-monitor) | Press `q` or Ctrl+C in the separate window, or close it. | Cancel the owning task and await cleanup. |
-
-Cancellation is cooperative. The Engine may have committed files before receiving the request. Check the [run report](../../workflows/inspection/runs.md) and current publication state before recovery.
-
-### Interpret the display
-
-While a stage runs, use ↑ and ↓ to move through sources or details. Press Enter to switch between overview and detail, then Backspace to return. Normalization and conversion provide keyboard help with `?`. Use Shift and the arrow keys to pan a small terminal. Escape detaches the viewer.
-
-A single window follows the active pipeline. If you keep it open after completion, the top line shows the application outcome. The last Engine frame can show a successful file commit even if later registration failed. Check the [run report](../../workflows/inspection/runs.md) for the next action.
-
-The observer samples progress. Short phases may pass between updates. Source records, physical rows and logical events count different things. A source completing does not establish that its job published successfully. Reuse can avoid a computation entirely.
-
-### Follow one pipeline
-
-These Ghostty captures follow a test run with six local archives and two instruments. They show three stages of one operation. The top line tracks the whole pipeline.
-
-![Normalization showing all six sources settled and one committed job](../../assets/screens/monitor-normalize.png)
-
-**Normalization** has committed one job. Compare the source rows with the committed count. Staging a row alone does not establish that it was written to a verified publication.
-
-![Merge writing Parquet with four of eight partitions done and one active worker](../../assets/screens/monitor-merge.png)
-
-**Merge** has written 240,000 of 360,000 output events. Four partitions have finished. The two-worker cap is a configuration limit, while the active count describes this instant.
-
-![Conversion showing three unavailable valuations, one missing reference and two stale references](../../assets/screens/monitor-convert.png)
-
-**Conversion** published its files with three unavailable valuations. One observation had no reference and two had stale references. The large counters use rounded display units. Use [conversion evidence](../../workflows/conversion.md) for precise accounting and the indexed output reference.
-
-### If no window appears
-
-- The CLI uses the current terminal. Keep all three standard streams attached and use `presentation.mode = "progress"`.
-- Studio and Python need a local desktop to open another terminal. On Linux, check `DISPLAY` or `WAYLAND_DISPLAY`. The default launcher looks for `xdg-terminal-exec`, `x-terminal-emulator`, Konsole, Ghostty, GNOME Terminal or xterm. On macOS, Ghostty can also be found in `/Applications`. An explicit Ghostty or Konsole preference requires that application.
-- If the viewer fails to open, check the owning operation before retrying. Studio keeps the operation status and Python includes launch warnings in `result.warnings`.
-
-Use `ft engine status` to verify the installed targets. The observer uses the managed normalizer even when viewing a merge or conversion. Follow the [installation guide](../../getting-started/installation.md#upgrade-an-existing-installation) to refresh an older build. The retained operation report is the place to check verification, registration and converted output indexing.
+The Engine binaries include a terminal monitor. No `ft` command runs them in this version; the Engine is kept for the next one.
 
 ## Synopsis and arguments
 

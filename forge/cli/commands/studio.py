@@ -131,7 +131,7 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
         report.update(running(context))
         if not ok:
             report["repair"] = (
-                "Run ./install.sh without --minimal and check ft database status in the selected environment."
+                "Run ./install.sh without --minimal."
             )
         if arguments.as_json:
             print(json.dumps(report))

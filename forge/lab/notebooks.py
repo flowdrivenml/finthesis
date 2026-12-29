@@ -1,6 +1,5 @@
 """Local notebook inventory and version-checked file operations. Never execute source."""
 
-import ast
 import hashlib
 import json
 import os
@@ -10,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from forge.lab import covers, editors, environments, handoff, projects
+from forge.lab import covers, editors, environments, projects
 from forge.lab.projects import templates
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -21,7 +20,6 @@ type Action = Literal["rename", "duplicate", "delete", "move"]
 @dataclass(frozen=True)
 class Inspection:
     version: str
-    inputs: tuple[str, ...]
     project_bound: bool
 
 
@@ -32,7 +30,6 @@ def _file(project: projects.Project, file: str) -> Path:
 
 
 def _inspect(source: bytes, file: str, project: projects.Project) -> Inspection:
-    inputs: list[str] = []
     try:
         code = [source.decode()]
     except UnicodeError as exc:
@@ -43,32 +40,15 @@ def _inspect(source: bytes, file: str, project: projects.Project) -> Inspection:
             code = ["".join(c["source"]) for c in doc["cells"] if c.get("cell_type") == "code"]
         except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as exc:
             raise FinThesisError("Check the Jupyter notebook format before modifying it.") from exc
-    bound = False
-    for cell in code:
-        if project.id in cell or "forge.lab.handoff" in cell or "Research.open(" in cell:
-            bound = True
-        if "reopen" not in cell:
-            continue
-        try:
-            tree = ast.parse(cell)
-        except (SyntaxError, RecursionError):
-            continue
-        for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id in ("_reopen", "_forge_reopen")
-                and node.args
-                and isinstance(node.args[0], ast.Constant)
-                and isinstance(node.args[0].value, str)
-            ):
-                bound = True
-                inputs.extend(handoff.describe_inputs(node.args[0].value))
-    return Inspection(hashlib.sha256(source).hexdigest(), tuple(inputs), bound)
+    bound = any(
+        project.id in cell or "forge.lab.handoff" in cell or "Research.open(" in cell
+        for cell in code
+    )
+    return Inspection(hashlib.sha256(source).hexdigest(), bound)
 
 
 def inspect(project: projects.Project, file: str) -> Inspection:
-    """Describe retained references only. Reopening performs the actual evidence checks."""
+    """The notebook's version, and whether it is tied to its project."""
     return _inspect(templates.read_source(_file(project, file)), file, project)
 
 

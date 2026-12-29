@@ -9,10 +9,10 @@ from time import perf_counter_ns
 from typing import Any
 from uuid import uuid4
 
+from forge.archives.files import disk
+from forge.archives.transfer import root_key
 from forge.datasets.registration import Publication, Timings, prepare_publication, register_files
 from forge.historical.archives.selection import ArchiveSelectionError
-from forge.historical.archives.storage.acquire import root_key
-from forge.historical.archives.storage.files import disk
 from forge.historical.normalization.evidence import verify as verify
 from forge.historical.normalization.service import write_job
 from forge.shared.database.connection import (

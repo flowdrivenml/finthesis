@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import LiteralString
 
-from forge.historical.archives.storage.files import contained
+from forge.archives.files import contained
 from forge.historical.metadata.resolution import family, profile_fingerprints, specification
 from forge.historical.normalization.resolution import positive_decimal, require
 from forge.historical.normalization.selection import RegisteredInput

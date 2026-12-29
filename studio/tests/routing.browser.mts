@@ -239,9 +239,6 @@ async function mockApi(page: Page) {
       });
     }
     if (path.endsWith("/marimo/sessions")) return json([]);
-    if (path === "/inventory/status" || path === "/markets/status") {
-      return json({ active: false, stage: null, scopes: [], progress: null });
-    }
     if (path.endsWith("/status")) {
       return json({ state: "stopped", url: null, message: "" });
     }
@@ -252,69 +249,39 @@ async function mockApi(page: Page) {
       return json({ rows: [], next_cursor: null, warnings: [] });
     }
     if (path === "/editor/sessions") return json([]);
-    if (path === "/datasets/summary") {
-      return json({
-        registered: "0",
-        with_history: "0",
-        exchanges: "0",
-        storage: {},
-      });
-    }
-    if (path === "/datasets") {
+    if (path === "/my-data")
+      return json({ items: [], cursor: null, sources: [], types: [] });
+    if (path === "/my-data/rows")
       return json({
         rows: [],
-        total: "0",
-        next: null,
-        summary: { datasets: "0", files: "0", bytes: "0" },
-        facets: {
-          exchange: [],
-          symbol: [],
-          instrument_type: [],
-          market_category: [],
-          data_type: [],
-          stage: [],
-          state: [],
-        },
-        stages: {},
+        bytes: 0,
+        free: 0,
+        leftovers: 0,
+        leftover_bytes: 0,
+        unreadable: [],
       });
-    }
-    if (path === "/inventory/rankings/snapshots") return json([]);
-    if (path === "/inventory/status" || path === "/markets/status") {
-      return json({ active: false, stage: null, scopes: [], progress: null });
-    }
-    if (path.startsWith("/inventory/")) {
-      return json({ rows: [], total: "0", next: null });
-    }
-    if (path === "/operations" || path === "/runs") {
+    if (path === "/run-history") return json({ runs: [] });
+    if (path === "/instruments/markets") return json([]);
+    if (path === "/instruments")
       return json({
         rows: [],
-        runs: [],
-        operations: [],
-        next: null,
-        next_cursor: null,
+        total: 0,
+        left_out: 0,
+        page: 1,
+        pages: 1,
+        exchanges: [],
+        quotes: [],
+        settles: [],
       });
-    }
-    if (path === "/workflows") return json([]);
-    if (path === "/admin/database") {
-      return json({
-        registry: "sqlite",
-        applied: [1, 2],
-        pending: [],
-        missing: [],
-        testing: false,
-      });
-    }
+    if (path === "/instruments/catalogue")
+      return json({ topics: [], sets: [], fields: [] });
+    if (path === "/instruments/fields") return json([]);
+    if (path === "/instruments/coins") return json([]);
+    if (path === "/instruments/mine") return json({ saved: [], here: [] });
+    if (path === "/get-data/queue") return json({ jobs: [] });
+    if (path === "/instruments/refresh")
+      return json({ running: false, exchanges: [] });
     if (path === "/diagnostics") return json({});
-    if (path === "/storage" || path === "/storage/search") {
-      return json({
-        rows: [],
-        items: [],
-        total: "0",
-        total_bytes: 0,
-        bytes: "0",
-        more: false,
-      });
-    }
     if (path === "/configuration") return json([]);
     return json({});
   });
@@ -466,27 +433,24 @@ test("routing decouples valid pages from sidebar visibility and renders positive
   assert.equal(await page.title(), "Home · FinThesis Studio");
 
   await page.goto(url + "/catalogue", { waitUntil: "networkidle" });
-  await page.waitForURL(/\/markets$/);
-  await assertAvailable(page, "/catalogue → /markets");
-  assert.equal(await page.title(), "Markets · FinThesis Studio");
+  await assertAvailable(page, "/catalogue → /instruments");
+  assert.equal(await page.title(), "Instruments · FinThesis Studio");
 
   // 11. Every registered route loads without "Workspace unavailable"
   const registeredRoutes: Array<[string, string]> = [
     ["/", "Home · FinThesis Studio"],
-    ["/datasets", "Datasets · FinThesis Studio"],
-    ["/markets", "Markets · FinThesis Studio"],
+    ["/my-data", "My data · FinThesis Studio"],
+    ["/instruments", "Instruments · FinThesis Studio"],
     ["/projects", "Projects · FinThesis Studio"],
     ["/notebooks", "Notebooks · FinThesis Studio"],
     ["/templates", "Templates · FinThesis Studio"],
     ["/environments", "Environments · FinThesis Studio"],
     ["/runs", "Run history · FinThesis Studio"],
-    ["/workflows", "Workflows · FinThesis Studio"],
     ["/studies", "Studies · FinThesis Studio"],
     ["/results", "Results · FinThesis Studio"],
     ["/tracking", "Tracking · FinThesis Studio"],
     ["/mlflow", "MLflow · FinThesis Studio"],
     ["/optuna", "Optuna · FinThesis Studio"],
-    ["/storage", "Storage · FinThesis Studio"],
     ["/configuration", "Configuration · FinThesis Studio"],
     ["/diagnostics", "Diagnostics · FinThesis Studio"],
   ];

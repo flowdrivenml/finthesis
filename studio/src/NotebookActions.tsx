@@ -231,7 +231,6 @@ function Actions(props: Props) {
     confirm("");
   }
   const action = draft?.action;
-  const inputs = inspection.data?.inputs;
   const active =
     props.status?.state === "ready" ||
     props.status?.state === "starting" ||
@@ -294,7 +293,7 @@ function Actions(props: Props) {
           (inspection.data?.project_bound || !destinations.length) ? (
             <p>
               {inspection.data?.project_bound
-                ? "This notebook refers to its original project. Save a template to review its inputs for another project."
+                ? "This notebook refers to its original project. Save a template to use it in another project."
                 : "Create a second project to move this notebook."}
             </p>
           ) : (
@@ -374,19 +373,6 @@ function Actions(props: Props) {
             </p>
           )}
         </form>
-      )}
-      {inputs && (
-        <details>
-          <summary>Reviewed dataset inputs · {inputs.length}</summary>
-          {inputs.length ? (
-            inputs.map((input, i) => <p key={i}>{input}</p>)
-          ) : (
-            <p>
-              No reviewed dataset bindings found. Code can also load data
-              directly.
-            </p>
-          )}
-        </details>
       )}
     </section>
   );

@@ -467,7 +467,7 @@ export default function History({
           </h2>
           <p className="muted">
             Study history and local snapshots belong to a project. Registered
-            results also depend on the active SQLite registry.
+            results registered before are read from the old registry.
           </p>
           <div className="row">
             {projects.map((item) => (

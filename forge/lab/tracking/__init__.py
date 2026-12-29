@@ -18,7 +18,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from forge.datastore import reads
-from forge.lab import RegisteredSource, Research, ResearchRows, StreamRequest, projects
+from forge.lab import RegisteredSource, Research, StreamRequest, projects
 from forge.lab.tracking import files
 
 type Scalar = str | int | float | Decimal | bool
@@ -238,40 +238,6 @@ def _names(names: Sequence[str]) -> None:
         raise ValueError("Invalid or ambiguous name.")
 
 
-def _path(project: Research, path: Path) -> str:
-    for label, base in (("data", project.paths.data_root), ("root", project.paths.root)):
-        if path.is_relative_to(base) and ".." not in path.parts:
-            return f"{label}/{path.relative_to(base)}"
-    raise ValueError("Select a local input within the checkout or configured data root.")
-
-
-def _input(project: Research, rows: ResearchRows, evidence: dict[str, str]) -> dict[str, object]:
-    request = rows.request
-    source = rows.source
-    record: dict[str, object] = {
-        "request": request.model_dump(mode="json"),
-        "membership": rows.membership,
-    }
-    if isinstance(source, RegisteredSource):
-        record["registered"] = source.model_dump(mode="json")
-        return record
-    record["local"] = _path(project, source)
-    dataset = project.market.open(source, strict=True)
-    stream = dataset.select(
-        stream_id=request.stream_id,
-        kind=request.kind,
-        instrument_id=request.instrument_id,
-        fingerprint=request.fingerprint,
-    )
-    if stream.membership() != rows.membership or dataset.publication_path is None:
-        raise ValueError("Selected input changed before preparation.")
-    for path in (dataset.publication_path / "manifest.json", *stream.files):
-        key = _path(project, path)
-        if key not in evidence:
-            evidence[key] = files.fingerprint(path)
-    return record
-
-
 def _current(project: Research) -> projects.Project:
     return projects.resolve(project.paths, project.project.id)
 
@@ -282,7 +248,6 @@ def prepare(
     *,
     metrics: Mapping[str, Metric],
     parameters: Mapping[str, Scalar] | None = None,
-    inputs: Sequence[ResearchRows] = (),
     artifacts: Mapping[str, Path] | None = None,
     source_files: Sequence[str] = (),
 ) -> Prepared:
@@ -325,7 +290,7 @@ def prepare(
                 k: {"value": _number(v.value), "meaning": v.meaning, "unit": v.unit}
                 for k, v in metrics.items()
             },
-            "inputs": [_input(project, r, evidence) for r in inputs],
+            "inputs": [],
             "evidence_at_preparation": evidence,
             "artifacts": {name: files.fingerprint(path) for name, path in sources},
             **({"data": [read.model_dump(mode="json") for read in used]} if used else {}),

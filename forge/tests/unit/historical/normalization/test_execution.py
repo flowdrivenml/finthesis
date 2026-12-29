@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, Mock
@@ -290,63 +289,6 @@ async def test_interruption_reports_registration_boundary(
     assert receipt["registration_phase"] == "transaction_commit"
 
 
-def test_named_run_prepares_once_and_submits_exact_artifact(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    from forge.cli.commands import normalization
-    from forge.cli.main import main
-
-    for path in ("forge", "engine", "data/.config/workflows/data_engineering/normalization"):
-        (tmp_path / path).mkdir(parents=True)
-    (tmp_path / "forge/pyproject.toml").touch()
-    recipe = tmp_path / "data/.config/workflows/data_engineering/normalization/demo.toml"
-    recipe.write_text("""
-version = 1
-[interval]
-start = 2024-01-01T00:00:00Z
-end = 2024-01-02T00:00:00Z
-[[requests]]
-exchange = "binance"
-market_category = "spot"
-instrument_type = "spot"
-data_type = "trades"
-scope = {kind = "instrument", identifier = "BTCUSDT"}
-""")
-    submission = tmp_path / "frozen-request"
-    calls: list[str] = []
-
-    async def prepare(*args: Any, **kwargs: Any) -> dict[str, str]:
-        calls.append("prepare")
-        submission.write_bytes(b'{"integers":[1727683200000000001]}')
-        return {"status": "prepared", "batch_path": str(submission)}
-
-    def execute(_paths: ProjectPaths, source: Path, **kwargs: Any) -> dict[str, Any]:
-        calls.append("execute")
-        assert source == submission
-        assert source.read_bytes() == b'{"integers":[1727683200000000001]}'
-        assert kwargs == {"allow_partial": True, "recipe": "demo"}
-        return {"status": "partial", "execution_id": "fixture", "registrations": [{}]}
-
-    monkeypatch.setattr(normalization, "cli_execution", Mock(return_value=nullcontext()))
-    monkeypatch.setattr(normalization, "prepare_batch", prepare)
-    monkeypatch.setattr(normalization, "execute", execute)
-    assert (
-        main(
-            [
-                "--project-root",
-                str(tmp_path),
-                "--json",
-                "normalize",
-                "run",
-                "demo",
-                "--testing",
-                "--allow-partial",
-            ]
-        )
-        == 0
-    )
-    assert calls == ["prepare", "execute"]
-    assert json.loads(capsys.readouterr().out)["status"] == "partial"
 
 
 @pytest.mark.asyncio

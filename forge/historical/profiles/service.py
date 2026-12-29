@@ -243,8 +243,8 @@ async def register(
     paths: ProjectPaths, profile_id: str, source: Path, *, expected_sha256: str | None = None
 ) -> dict[str, Any]:
     """Check the selected registry venue before installing a standalone profile."""
+    from forge.archives.files import disk
     from forge.catalog.service import exchange
-    from forge.historical.archives.storage.files import disk
     from forge.shared.database.connection import database_connection, database_dsn
 
     code = identity(profile_id).split(".", 1)[0]

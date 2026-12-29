@@ -1,6 +1,8 @@
 """Research project previews, local trial history and explicitly scoped registry reads."""
 
 import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -12,6 +14,7 @@ from forge.cli.commands import research
 from forge.cli.main import main
 from forge.lab import Research, projects
 from forge.lab.optimization import StudyDefinition
+from forge.shared.database import old_registry
 from forge.shared.database.connection import is_testing
 from forge.shared.paths import ProjectPaths
 from forge.tests.unit.lab.test_studies import study as study
@@ -64,7 +67,7 @@ def test_pinned_trials(study: StudyDefinition, capsys: pytest.CaptureFixture[str
     before = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
     command = ["--project-root", str(project.paths.root), "--json", "research"]
     capsys.readouterr()
-    with patch.object(research, "database_dsn", side_effect=AssertionError):
+    with patch.object(old_registry, "reading", side_effect=AssertionError):
         assert main([*command, "studies", project.project.id]) == 0
         (record,) = json.loads(capsys.readouterr().out)["studies"]
         assert record["digest"] == study.digest and record["backend"]
@@ -97,13 +100,13 @@ def test_registry_scope(workspace: Path, capsys: pytest.CaptureFixture[str]) -> 
     first, second, identity = (str(uuid4()) for _ in range(3))
     command = ["--project-root", str(workspace), "--json", "research"]
 
-    def testing(root: Path) -> str:
+    @asynccontextmanager
+    async def reading(root: Path, **_: object) -> AsyncIterator[object]:
         assert root == workspace and is_testing()
-        return "fixture"
+        yield object()
 
     with (
-        patch.object(research, "database_dsn", side_effect=testing) as dsn,
-        patch.object(research, "database_connection"),
+        patch.object(old_registry, "reading", side_effect=reading) as opened,
         patch.object(research, "registry_id", return_value=identity),
         patch.object(research.registry, "results", return_value=[{"result_id": first}]) as page,
         patch.object(
@@ -115,7 +118,7 @@ def test_registry_scope(workspace: Path, capsys: pytest.CaptureFixture[str]) -> 
     ):
         assert main([*command, "compare", first, "bad", "--testing"]) == 2
         assert main([*command, "results", project.name, "--limit", "101", "--testing"]) == 2
-        dsn.assert_not_called()
+        opened.assert_not_called()
         assert main([*command, "results", project.name, "--offset", "2", "--testing"]) == 0
         results = json.loads(capsys.readouterr().out)
         assert results["registry"] == identity and results["environment"] == "testing"

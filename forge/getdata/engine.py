@@ -17,14 +17,14 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
+from forge.archives.config import AcquisitionInterval
+from forge.archives.files import ArchiveFileError, fingerprint, publish
+from forge.archives.models import DiscoveredArchive
+from forge.archives.sources.base import DiscoveryError
+from forge.archives.sources.exchanges import RATE_CAPS, ExchangeSource
+from forge.archives.transfer import download_filename, transfer
 from forge.datastore import coverage
 from forge.datastore.store import MANIFEST, Store
-from forge.historical.archives.config import AcquisitionInterval
-from forge.historical.archives.models import DiscoveredArchive
-from forge.historical.archives.sources.base import DiscoveryError
-from forge.historical.archives.sources.exchanges import RATE_CAPS, ExchangeSource
-from forge.historical.archives.storage.acquire import download_filename, transfer
-from forge.historical.archives.storage.files import ArchiveFileError, fingerprint, publish
 from forge.shared.config.models import HttpSettings
 from forge.shared.errors import FinThesisError
 from forge.shared.http.client import HttpClient

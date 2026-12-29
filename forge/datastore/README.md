@@ -1,14 +1,14 @@
-# The new data registry
+# The data registry
 
     source -> raw files -> adapter -> canonical Parquet -> anyone reads it
 
 A dataset is a folder with a `dataset.json`, under `data/store/<raw|canonical>/<name>/`
 (`data/store-testing/` for testing). The files are the truth: `datastore.sqlite3`
-beside the current registry only indexes them and `ft data rebuild` makes it again.
-The current registry is only ever read, by `ft data old`.
+only indexes them and `ft data rebuild` makes it again.
+The registry of the removed storage is never written.
 
     ft data add FILE_OR_FOLDER --name NAME --type TYPE --source SOURCE [--copy]
-    ft data list | show NAME | check [NAME] [--full] | remove NAME | rebuild | old
+    ft data list | show NAME | check [NAME] [--full] | remove NAME | rebuild
 
 ```python
 from forge.datastore import data

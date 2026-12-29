@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from forge.historical.archives.storage.files import disk
+from forge.archives.files import disk
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
@@ -116,8 +116,19 @@ class Session:
 
     # Native navigation codes mirror engine/src/tui/frames.rs NAVIGATION.
     NAVIGATION_CODES = {
-        "up": 0, "down": 1, "page_up": 2, "page_down": 3, "home": 4, "end": 5,
-        "tab": 6, "enter": 7, "d": 8, "D": 9, "?": 10, "a": 11, "backspace": 12,
+        "up": 0,
+        "down": 1,
+        "page_up": 2,
+        "page_down": 3,
+        "home": 4,
+        "end": 5,
+        "tab": 6,
+        "enter": 7,
+        "d": 8,
+        "D": 9,
+        "?": 10,
+        "a": 11,
+        "backspace": 12,
     }
 
     def navigate(self, action: str, engine: int) -> bool:
@@ -134,12 +145,14 @@ class Session:
             self.nav_recent.pop(0)
         self.nav_recent.append(code)
         self.nav_sequence += 1
-        payload = json.dumps({
-            "engine": engine,
-            "viewer": self.nav_viewer,
-            "sequence": self.nav_sequence,
-            "recent": self.nav_recent,
-        }).encode()
+        payload = json.dumps(
+            {
+                "engine": engine,
+                "viewer": self.nav_viewer,
+                "sequence": self.nav_sequence,
+                "recent": self.nav_recent,
+            }
+        ).encode()
         try:
             temporary = self.directory / f".navigation.{os.getpid()}"
             temporary.write_bytes(payload)
@@ -373,6 +386,7 @@ async def observe(
         if session.inline:
             await disk(session.close)
         elif started and session.browser:
+
             async def _retain() -> None:
                 await asyncio.sleep(5)
                 _release(retained, session)

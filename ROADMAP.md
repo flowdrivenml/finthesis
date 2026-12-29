@@ -8,22 +8,23 @@ The project focuses on historical market data, market microstructure, financial 
 
 Live market connectivity, static trading instance composition, execution infrastructure and deployment moved to [Latensia](https://github.com/flowdrivenml/latensia). FinThesis retains the offline components needed by the research examples.
 
-On `main`, the installer initializes local SQLite registries. Parquet remains the primary storage format for historical events. The [installation guide](https://flowdrivenml.github.io/finthesis/getting-started/installation/) explains registry selection. Initializing SQLite does **not** import previous PostgreSQL registrations. Keep the original registry and its corresponding files together.
+On `main`, data lives in **Get data**, **My data**, **Instruments** and **Projects**, and Parquet remains the primary storage format for historical events. The old registry (`data/database/finthesis.sqlite3`) is no longer created or read for datasets. An existing one is left as it is.
+
+## Kept for the next version
+
+The old way of storing data was removed: its Studio pages, its `ft` commands and the dataset reader. Two things are kept even though nothing runs them now, because the next version needs them:
+
+- **The Rust Engine** (`engine/`), with its normalize, merge and convert programs. `ft engine` still builds them.
+- **The code that makes the Standard format** (`forge/historical/normalization`, `merge`, `engine` and what they import), with its tests. It still works against the old kind of database, and some of its messages still name removed `ft` commands. Both change when it is connected to My data.
+
+The Python code for quote conversion and for running pipelines was removed. It is in the git history before this change.
 
 ## Completed historical milestones
 
 | Milestone | Status |
 | --- | --- |
-| Local metadata | SQLite replaced PostgreSQL for catalogue, historical processing, orchestration and registered research metadata. Installation initializes and verifies the registry. |
-| Market catalogue and archive acquisition | Operational across Binance, Bybit, OKX, Bitget, and Gate.io, with provider-dependent coverage |
-| External data registration | Operational for supported formats and profiles |
-| Historical normalization and merge | Operational for supported sources and profiles, with canonical event data, specification evidence, and ordered Parquet outputs |
-| Historical pipeline orchestration | Operational from one recipe through archive discovery, managed raw registration, normalization, merge, output verification, and publication registration |
-| Optional quote conversion | Operational on Linux for supported routes and reference inputs, with verified output indexing |
-| Workflow and dataset inspection | CLI and Studio for recipe execution, retained run reports, and publication inspection |
-| Research access | Dataset discovery, exact Arrow reads, and lazy Polars queries for compatible fields |
-
-The [historical pipeline guide](https://flowdrivenml.github.io/finthesis/workflows/pipeline/) describes the operational workflow and its prerequisites.
+| Data | Get data, My data and Instruments in Studio and `ft data`, `ft instruments` |
+| Research access | `forge.datastore.data` reads a dataset by name, exactly and with its days |
 
 ## Existing research capabilities
 
@@ -32,9 +33,9 @@ These local tools remain available on `main`. Experimental examples establish be
 | Area | Existing implementation |
 | --- | --- |
 | Spectra | Experimental [trade bar replay](https://flowdrivenml.github.io/finthesis/research/replay/) and Rust research components for imbalances, candle geometry, price grids, liquidity changes, cross-market prices and causal arrival estimates |
-| Research | [Studio](https://flowdrivenml.github.io/finthesis/workflows/studio/), [marimo](https://flowdrivenml.github.io/finthesis/research/marimo/) and [Jupyter projects](https://flowdrivenml.github.io/finthesis/research/getting-started/), reusable templates, dataset selections, [persistent Optuna studies and explicit registration](https://flowdrivenml.github.io/finthesis/research/studies/) |
+| Research | [Studio](https://flowdrivenml.github.io/finthesis/workflows/studio/), [marimo](https://flowdrivenml.github.io/finthesis/research/marimo/) and [Jupyter projects](https://flowdrivenml.github.io/finthesis/research/getting-started/), reusable templates, [persistent Optuna studies and explicit registration](https://flowdrivenml.github.io/finthesis/research/studies/) |
 | Simulation | [Local replay and simulated execution](https://flowdrivenml.github.io/finthesis/research/replay/) for a bounded spot order fixture with supplied observations |
-| Workspace | [Studio](https://flowdrivenml.github.io/finthesis/development/studio/) for projects, datasets, studies, results, and execution history |
+| Workspace | [Studio](https://flowdrivenml.github.io/finthesis/development/studio/) for projects, data, studies, results, and run history |
 
 ## Development roadmap
 
@@ -53,7 +54,7 @@ the Studio. The browser tests then need their Deribit examples back, and
 
 **Status** · Live separation and SQLite migration complete. Follow-up work remains.
 
-- Review compatibility with earlier historical datasets and registry records.
+- Connect the Standard-format code to My data.
 - Simplify repository structure and dependency management.
 - Refine installation, configuration, CLI and Studio workflows.
 - Extend documentation and regression coverage.

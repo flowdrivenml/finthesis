@@ -48,7 +48,7 @@ export default function PriceChart({
   if (!candles.length)
     return (
       <p>
-        No trade data for {market} around this time. Add trades in Datasets to
+        No trade data for {market} around this time. Add trades in My data to
         see the price.
       </p>
     );

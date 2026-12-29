@@ -36,41 +36,6 @@ test("share one canonical URL per page and omit redirects from discovery", async
   }
 });
 
-test("Markdown alerts render as labeled notes and retain inline links", async ({
-  page,
-}) => {
-  await page.goto("workflows/conversion/");
-  const note = page.locator(".technical-note").first();
-  await expect(note).toContainText("Important");
-  await expect(note).not.toContainText("[!IMPORTANT]");
-  await expect(note.getByRole("link")).toHaveAttribute(
-    "href",
-    "/finthesis/development/convert/",
-  );
-});
-
-test("keyboard users can follow the project and publication examples", async ({
-  page,
-}) => {
-  await page.goto("overview/");
-  await page.getByRole("tab", { name: "Project" }).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tabpanel")).toContainText("await recipe.plan()");
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tabpanel").locator("pre")).toContainText(
-    "market.discover",
-  );
-  await page.keyboard.press("End");
-  await expect(page.getByRole("tabpanel")).toContainText("rows.head(3)");
-  await page
-    .getByRole("link", { name: "Notebook templates", exact: true })
-    .first()
-    .click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "Notebook templates",
-  );
-});
-
 for (const theme of ["dark", "light"]) {
   test("responsive handbook and homepage in " + theme, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem("theme", t), theme);

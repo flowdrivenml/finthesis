@@ -89,20 +89,6 @@ for (const width of [390, 1366]) {
       );
       await expect(page.locator("td:has(:target)")).toBeInViewport();
       await expect(page.locator("pre").first()).toContainText("ft config show");
-      await page.goto("research/notebooks/");
-      const fixture = await page.request.get(
-        "examples/notebooks/dataset_fixtures.py",
-      );
-      expect(await fixture.body()).toEqual(
-        readFileSync("content/examples/notebooks/dataset_fixtures.py"),
-      );
-      const download = page.waitForEvent("download");
-      await page
-        .getByRole("link", { name: "dataset inspection notebook" })
-        .click();
-      expect((await download).suggestedFilename()).toBe(
-        "dataset_inspection.ipynb",
-      );
     });
     test("render all graphs, state diagrams and sequences", async ({
       page,
@@ -173,28 +159,3 @@ for (const width of [390, 1366]) {
     });
   });
 }
-
-test("Python workflows lead to all ten executable notebook sources", async ({
-  page,
-  request,
-}) => {
-  await page.goto("./python/");
-  await expect(page.getByRole("heading", { level: 1 }).locator("a")).toHaveText(
-    "Python workflows",
-  );
-  await page
-    .getByRole("link", { name: "example notebooks", exact: true })
-    .click();
-  const links = page.locator('a[href*="/notebooks/workflows/"][href$=".py"]');
-  await expect(links).toHaveCount(10);
-  for (const url of await links.evaluateAll((items: HTMLAnchorElement[]) =>
-    items.map((item) => item.href),
-  )) {
-    expect(new URL(url).pathname).toContain(
-      "/finthesis/examples/notebooks/workflows/",
-    );
-    const response = await request.get(url);
-    expect(response.ok()).toBe(true);
-    expect(await response.text()).toContain("import marimo");
-  }
-});

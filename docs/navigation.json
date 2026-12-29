@@ -9,44 +9,10 @@
     "workflows/studio"
   ],
   "Guides": [
+    "workflows/data",
     "workflows/news",
     "workflows/github-login",
     "workflows/import",
-    "workflows",
-    "workflows/explorer",
-    "workflows/pipeline",
-    {
-      "Get data": [
-        "workflows/acquisition",
-        "workflows/acquisition/historical-data",
-        "workflows/acquisition/add-data",
-        "workflows/acquisition/external-data",
-        "workflows/acquisition/forge",
-        "workflows/acquisition/managing-acquisitions",
-        "workflows/storage",
-        "workflows/catalogue",
-        "workflows/catalogue/exchanges-and-instruments",
-        "workflows/catalogue/specifications",
-        "workflows/markets",
-        "workflows/markets/instrument-discovery",
-        "workflows/markets/market-statistics",
-        "workflows/markets/rankings"
-      ]
-    },
-    {
-      "Prepare data": [
-        "workflows/normalization",
-        "workflows/normalization/author-profile",
-        "workflows/merge",
-        "workflows/conversion"
-      ]
-    },
-    {
-      "Inspect data": [
-        "workflows/inspection/runs",
-        "workflows/inspection/datasets"
-      ]
-    },
     {
       "Research": [
         "research",
@@ -57,37 +23,9 @@
         "research/marimo",
         "research/notebooks",
         "research/studies",
-        "research/reviewed-selection",
-        "research/discovery",
         "research/papers",
         "research/study",
-        "research/inspection",
-        "research/streams",
-        "research/partitions",
-        "research/querying",
-        "research/arrow-polars",
-        "research/python-api",
         "research/replay"
-      ]
-    },
-    {
-      "Python workflows": [
-        "python",
-        "python/sources",
-        "python/processing",
-        "python/execution",
-        "python/notebooks",
-        "python/api"
-      ]
-    },
-    {
-      "Examples": [
-        "examples",
-        "examples/bybit/manual-normalization",
-        "examples/catalogue",
-        "examples/catalogue/merge",
-        "examples/bring-your-own-data",
-        "examples/bring-your-own-data/databento"
       ]
     }
   ],
@@ -114,44 +52,17 @@
   "Reference": [
     "reference",
     "reference/shortcuts",
-    "reference/acquisition-sources",
-    "reference/registration",
     {
-      "CLI": [
-        "reference/cli",
-        "reference/cli/sorting",
-        "reference/cli/forge",
-        "reference/cli/acquisition",
-        "reference/cli/storage",
-        "reference/cli/runs",
-        "reference/cli/catalog",
-        "reference/cli/maintenance",
-        "reference/cli/engine",
-        "reference/cli/registration",
-        "reference/cli/normalize",
-        "reference/cli/merge",
-        "reference/cli/convert",
-        "reference/cli/pipeline",
-        "reference/cli/datasets",
-        "reference/cli/markets"
-      ],
+      "CLI": ["reference/cli", "reference/cli/forge", "reference/cli/engine"],
       "Configuration": [
         "reference/configuration",
         "reference/configuration/application",
-        "reference/configuration/explorer",
         "reference/runtime",
         "reference/configuration/pipeline-runtime",
-        "reference/configuration/acquisition",
-        "reference/configuration/catalogue",
-        "reference/configuration/normalization",
         "reference/configuration/normalization-runtime",
-        "reference/configuration/merge",
         "reference/configuration/merge-runtime",
-        "reference/configuration/conversion",
         "reference/configuration/conversion-runtime",
-        "reference/configuration/profile-fields",
-        "reference/configuration/pipeline",
-        "reference/configuration/markets"
+        "reference/configuration/profile-fields"
       ],
       "Data formats": [
         "reference/data-formats/publications",
@@ -171,9 +82,6 @@
         "development/setup",
         "development/first-contribution",
         "development/architecture",
-        "development/forge",
-        "development/metadata-resolution",
-        "development/registration-benchmark",
         "development/normalize",
         "development/merge",
         "development/convert",
@@ -184,7 +92,6 @@
         "development/sources",
         "development/orchestration",
         "development/testing",
-        "development/debugging",
         "development/performance",
         "development/compatibility",
         "development/releases",
@@ -194,14 +101,8 @@
     "releases"
   ],
   "Fix a problem": [
-    "fix/file-will-not-import",
     "fix/gaps-in-a-recording",
     "fix/notebook-will-not-open",
-    "fix/news-source-stopped",
-    "maintenance",
-    "maintenance/database",
-    "maintenance/publications",
-    "maintenance/conversion",
-    "workflows/normalization/profile-troubleshooting"
+    "fix/news-source-stopped"
   ]
 }

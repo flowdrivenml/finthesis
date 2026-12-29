@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import Field, model_validator
 
-from forge.historical.archives.config import AcquisitionInterval, ArchiveSource
+from forge.archives.config import AcquisitionInterval, ArchiveSource
 from forge.shared.config.models import SettingsModel
 
 

@@ -40,13 +40,6 @@ export const libraries = [
   { id: "ccxt", name: "CCXT", tag: "100+ exchanges" },
 ] as const;
 
-/** How each working type is chosen in the existing acquisition flow. */
-export const acquire: Partial<Record<DataType, string>> = {
-  trades: "data=trades",
-  order_book: "data=order_book_l2",
-  option_trades: "data=trades&category=option",
-};
-
 /** The data types a registry row holds. */
 export function held(row: {
   data_type?: string | null;

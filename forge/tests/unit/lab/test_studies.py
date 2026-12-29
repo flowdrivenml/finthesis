@@ -446,7 +446,7 @@ def test_registration_time_observation(study: StudyDefinition) -> None:
 
     from forge.lab.optimization import Selection
     from forge.lab.optimization.sessions import open_study
-    from forge.lab.tracking.registry import observe_trial
+    from forge.tests.old_results import observe_trial
 
     project = Research.open(str(study.project_id))
     memory = study.model_copy(update={"storage": "memory@1"})
@@ -589,7 +589,7 @@ def test_queued_slots_and_terminal_states(study: StudyDefinition) -> None:
     from optuna.trial import TrialState
 
     from forge.lab.optimization.sessions import open_study
-    from forge.lab.tracking.registry import observe_trial
+    from forge.tests.old_results import observe_trial
 
     project = Research.open(str(study.project_id))
     definition = study.model_copy(update={"trial_ceiling": 5})

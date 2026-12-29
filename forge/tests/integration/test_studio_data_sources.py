@@ -10,9 +10,6 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from forge.getdata import more
-from forge.historical.archives.sources.capabilities import source_capabilities
-from forge.historical.archives.sources.exchanges import HISTORICAL_EXCHANGES
 from forge.lab import environments as env
 from forge.lab import projects
 from forge.lab.environments import selection
@@ -20,78 +17,6 @@ from forge.lab.environments.inventory import Package
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext, build_context
 from forge.studio import data_sources, layout
-
-
-@pytest.mark.usefixtures("deribit_on")
-def test_works_means_the_downloader_accepts_it() -> None:
-    supported: dict[str, set[str]] = {}
-    for row in source_capabilities():
-        name = {"trades": "trades", "order_book_l2": "order_book"}[row.data_type]
-        if row.instrument_type == "option":
-            if name != "trades":
-                continue  # Option order books are listed under order books.
-            name = "option_trades"
-        supported.setdefault(row.exchange, set()).add(name)
-    catalogue = data_sources.catalogue()
-    listed = {
-        source.id: {item.type for item in source.data if item.status == "works" and not item.via}
-        for source in catalogue.sources
-    }
-    # What finthesis-adapters downloads, not the historical downloader.
-    adapted = [
-        (source.id, item.type, item.status)
-        for source in catalogue.sources
-        for item in source.data
-        if item.via == "adapter"
-    ]
-    assert [(source, data) for source, data, status in adapted if status == "works"] == [
-        ("binance", "bars"),
-        ("bybit", "bars"),
-        ("bybit", "mark_index"),
-        ("bybit", "funding"),
-        ("bybit", "open_interest"),
-        ("bybit", "long_short_ratio"),
-        ("bybit", "option_volatility"),
-        ("okx", "order_book_400"),
-        ("okx", "bars"),
-        ("okx", "funding"),
-    ]
-    # Sources with their own Get data page: exactly what is built.
-    pages = {
-        source.id: {item.type for item in source.data if item.via == "get-data"}
-        for source in catalogue.sources
-    }
-    assert {key: value for key, value in pages.items() if value} == {
-        "cryptohftdata": {"trades", "order_book", "funding", "open_interest", "liquidations"},
-        "lighter": {"trades", "open_interest", "mark_prices"},
-        "kraken": {"trades"},
-        "hyperliquid": {"trades", "snapshots", "funding", "open_interest"},
-        "massive": {"trades", "bars"},
-        "kalshi": {"trades", "bars"},
-        "databento": {"trades", "order_book", "order_book_l3", "bars"},
-        "deribit": {"option_trades", "trades", "bars", "funding"},
-    }
-    assert all(
-        item.status == "works"
-        for source in catalogue.sources
-        for item in source.data
-        if item.via == "get-data"
-    )
-    assert set(more.SOURCES) == {key for key, value in pages.items() if value}
-    assert {key: value for key, value in listed.items() if value} == supported
-    assert set(supported) == set(HISTORICAL_EXCHANGES)
-    for source in catalogue.sources:
-        assert all(item.type in catalogue.types for item in source.data)
-        assert bool(source.tag) == (not listed[source.id] and not pages[source.id])
-    assert sum(len(group.sources) for group in catalogue.openbb) == 17
-    # CCXT's own names; "gate" is its name for Gate.io.
-    assert {s.id: s.ccxt.id for s in catalogue.sources if s.ccxt} == {
-        **{
-            name: name
-            for name in ("binance bybit okx bitget deribit kraken lighter hyperliquid".split())
-        },
-        "gateio": "gate",
-    }
 
 
 @pytest.fixture

@@ -6,11 +6,11 @@ from uuid import uuid4
 
 import pytest
 
-from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest, ArchiveScope
+from forge.archives.config import AcquisitionInterval, ArchiveRequest, ArchiveScope
+from forge.archives.models import DiscoveredArchive
+from forge.archives.sources.base import DiscoveryError
 from forge.historical.archives.discovery import discover, scan_archives
-from forge.historical.archives.models import DiscoveredArchive
 from forge.historical.archives.scans import find_fresh_discovery
-from forge.historical.archives.sources.base import DiscoveryError
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]

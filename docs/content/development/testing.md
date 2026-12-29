@@ -38,9 +38,9 @@ FINTHESIS_TEST_CONVERT_BINARY="$PWD/target/debug/finthesis-convert" \
 Use pytest `-k` to filter names or give an exact `path::test_name`. Check the test count, skips, and exit status. For a changed Python source, run the configured Ruff linter and formatter and strict Pyright on the affected paths. For example:
 
 ```bash
-uv run --project forge --locked --group dev ruff check forge/historical/archives/sources
-uv run --project forge --locked --group dev ruff format --check forge/historical/archives/sources
-uv run --project forge --locked --group dev pyright -p forge/pyproject.toml forge/historical/archives/sources
+uv run --project forge --locked --group dev ruff check forge/archives/sources
+uv run --project forge --locked --group dev ruff format --check forge/archives/sources
+uv run --project forge --locked --group dev pyright -p forge/pyproject.toml forge/archives/sources
 ```
 
 Pyright's configuration targets Python 3.12 and names the repository-root `.venv`. If your project environment lives elsewhere, use Pyright's `--pythonpath` to point to that environment's interpreter, such as `forge/.venv/bin/python`.
@@ -78,7 +78,7 @@ After building Studio, run `node --test tests/monitor.browser.mts` from `studio/
 
 ## Testing database and artifacts
 
-Registry operations can write real files. Follow the [testing registry setup](setup.md#set-up-the-testing-registry-when-needed) and inspect each fixture’s paths and cleanup policy. Use only a verified testing identity.
+Registry operations can write real files. Follow the testing registry setup and inspect each fixture’s paths and cleanup policy. Use only a verified testing identity.
 
 The Forge workflow fixture requires `FINTHESIS_FORGE_INTEGRATION=1`, a managed normalizer, historical runtime settings and profiles. Its ordinary cases use pytest temporary roots. The optional Databento BYOD case has external JSONL prerequisites and retains isolated output under `data/tests/historical/normalize/`. Other integration fixtures have their own cleanup scope. [Workflow fixture and tests](https://github.com/flowdrivenml/finthesis/blob/main/forge/tests/integration/forge_workflow/test_workflow.py) · [BYOD example](../examples/bring-your-own-data/databento/index.md)
 
@@ -100,11 +100,11 @@ A depth snapshot opens a book at a known state. Suppose it contains bid 100 with
 | --- | --- |
 | Forge provider listings | Keep sanitized responses next to the tests in `forge/tests/unit/historical/archives/fixtures/`. Reproduce relevant URI and calendar evidence with a mock transport. Preserve positive and negative cases and omit private credentials or signed links. |
 | Synthetic Rust records and publications | Use the nearby support builders or temporary fixtures in `engine/tests/historical/`. Express expected values independently and retain the reason for unusual timestamps, decimals, sequences or boundaries. |
-| Python inspection | `docs/content/examples/notebooks/dataset_fixtures.py` constructs small Parquet and manifest examples. Temporary tests verify discovery and exact values without a registry. |
+| Python inspection | `forge/tests/dataset_fixtures.py` constructs small Parquet and manifest examples. Temporary tests verify discovery and exact values without a registry. |
 | Recorded historical workloads | The maintained normalization batch is `engine/tests/historical/fixtures/normalize.json`. The merge fixture is alongside it. Conversion also has committed job fixtures under `engine/tests/historical/convert/fixtures/jobs/`. The documents identify dependencies. Large raw and publication bytes are separate local inputs. |
 | Generated output | Keep recordings and generated data outside Git. Use a fresh output root for each run and preserve persistent historical regression evidence. Derive new expectations from source records and the contract before updating snapshots, counts or hashes. |
 
-Missing recorded input is a prerequisite failure or an explicit skip under the suite's configured rules. A fixture change should explain why its previous expectation changed and which consumer or invariant it exercises. [Historical verifier](https://github.com/flowdrivenml/finthesis/blob/main/scripts/engine/testing/README.md) · [Notebook fixture builder](https://github.com/flowdrivenml/finthesis/blob/main/docs/content/examples/notebooks/dataset_fixtures.py)
+Missing recorded input is a prerequisite failure or an explicit skip under the suite's configured rules. A fixture change should explain why its previous expectation changed and which consumer or invariant it exercises. [Historical verifier](https://github.com/flowdrivenml/finthesis/blob/main/scripts/engine/testing/README.md) · Notebook fixture builder
 
 ## Conversion verification
 

@@ -28,7 +28,7 @@ To offer a limited set of existing storage directories in Studio, start it with 
 
 The CLI [native execution monitor](../cli/engine.md#native-execution-monitor) requires `presentation.mode = "progress"`. Request it explicitly with `--tui` on a supported command.
 
-[Studio’s monitor preferences](../../workflows/studio.md#watch-execution-in-a-terminal) are saved separately in its private per-user state directory. Each checkout has separate testing and production preferences. They do not change the command line, workflow recipes, Python defaults or Engine runtime TOML.
+Studio’s monitor preferences are saved separately in its private per-user state directory. Each checkout has separate testing and production preferences. They do not change the command line, workflow recipes, Python defaults or Engine runtime TOML.
 
 ## Inspect effective values
 
@@ -39,4 +39,4 @@ ft config show
 ft --json config show
 ```
 
-Provider-specific rate limits can further constrain HTTP work. Registry files follow [workspace and environment selection](../../getting-started/installation.md#select-a-sqlite-registry). Engine resources use [historical runtime settings](../runtime.md). [Settings model](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/config/models.py) · [Path resolver](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/paths.py)
+Provider-specific rate limits can further constrain HTTP work. Registry files follow workspace and environment selection. Engine resources use [historical runtime settings](../runtime.md). [Settings model](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/config/models.py) · [Path resolver](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/paths.py)

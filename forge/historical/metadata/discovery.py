@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from forge.historical.archives.storage.files import contained
+from forge.archives.files import contained
 from forge.historical.engine.managed import resolve, supervised
 from forge.historical.metadata.policy import NAMESPACE
 from forge.historical.normalization.service import write_job

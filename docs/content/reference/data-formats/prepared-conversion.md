@@ -67,7 +67,7 @@ Bindings reconcile the source manifest's dataset, stream identity, rank and kind
 
 Read the CLI report’s `status` and `compatibility` together. A dry run computes specifications with prospective paths and creates no saved jobs. A generated submission retains `convert.json`, individual `job-*.json` files, a preparation report, the base `convert.toml` snapshot and applicable catalog and recipe snapshots. The collection pins the selected registry, source evidence, job files and managed executable. Rust validates individual jobs and can emit a route plan. `generated` with `validated` records successful validation of saved jobs. A blocker can prevent generation or keep generated work at `not_validated`. When every job can be reused, preparation can return a retained reuse result instead.
 
-`convert.json` is a Forge collection. Run one retained individual job via its collection context, or use the standalone Engine with the individual JSON. The Engine does not open the Forge collection as a job. Execution evidence records the submitted job and conversion output separately. See [prepare result fields](../cli/convert.md#preparation-result) and [Forge orchestration evidence](prepared-forge.md).
+`convert.json` is a Forge collection. Run one retained individual job via its collection context, or use the standalone Engine with the individual JSON. The Engine does not open the Forge collection as a job. Execution evidence records the submitted job and conversion output separately. See prepare result fields and [Forge orchestration evidence](prepared-forge.md).
 
 ```bash
 finthesis-convert --job /absolute/path/to/job-123.json --validate

@@ -338,7 +338,7 @@ export function ProjectsPage({ workspace }: { workspace: Workspace }) {
         <ul className="pj-grid">{shown.slice(3).map(card)}</ul>
       )}
       <Scratchpad pad={pad} workspace={workspace} />
-      <ResearchTools project={selected} navigate={navigate} />
+      <ResearchTools project={selected} />
       {params.has("new") && (
         <Dialog.Root open>
           <Dialog.Portal>

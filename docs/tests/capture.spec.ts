@@ -42,7 +42,7 @@ test("Studio and managed editor captures load from the exported site", async ({
   page,
 }) => {
   for (const [path, names] of [
-    ["workflows/studio/", ["studio-home", "studio-creator", "studio-dataset"]],
+    ["workflows/studio/", ["studio-home", "studio-creator"]],
     ["research/templates/", ["studio-templates"]],
     ["research/environments/", ["studio-environments"]],
     ["research/notebooks/", ["lab-stream"]],

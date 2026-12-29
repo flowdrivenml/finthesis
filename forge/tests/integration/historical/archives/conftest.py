@@ -7,8 +7,8 @@ from uuid import uuid4
 import pytest
 import pytest_asyncio
 
-from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
-from forge.historical.archives.models import DiscoveredArchive
+from forge.archives.config import AcquisitionInterval, ArchiveRequest
+from forge.archives.models import DiscoveredArchive
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.database.testing import testing_connection
 

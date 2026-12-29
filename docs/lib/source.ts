@@ -14,19 +14,6 @@ const labels: Record<string, string> = {
   introduction: "Using FinThesis",
   releases: "Releases",
   "getting-started": "Choose a starting point",
-  workflows: "Workflow guide",
-  "workflows/inspection/runs": "Runs",
-  "workflows/inspection/datasets": "Datasets",
-  "workflows/acquisition": "Acquisition",
-  "workflows/acquisition/forge": "Manual registration",
-  "workflows/markets/instrument-discovery": "Instrument discovery",
-  "workflows/markets/market-statistics": "Market statistics",
-  "workflows/markets/rankings": "Rankings",
-  "workflows/normalization": "Normalization",
-  "workflows/normalization/author-profile": "Write a profile",
-  "workflows/normalization/profile-troubleshooting": "Troubleshoot profiles",
-  "workflows/merge": "Merge",
-  "workflows/conversion": "Conversion",
   concepts: "Overview",
   "concepts/execution": "Execution and recovery",
   "concepts/data-model": "Data model",
@@ -37,26 +24,15 @@ const labels: Record<string, string> = {
   research: "Research overview",
   "research/marimo": "marimo notebooks",
   "research/getting-started": "Python setup",
-  "research/reviewed-selection": "Reviewed selections",
+  "workflows/data": "Your data",
   "research/replay": "Local replay",
   reference: "Reference guide",
   "reference/cli": "Command index",
-  "reference/registration": "Raw registration",
   "reference/configuration/profile-fields": "Profile fields",
-  "reference/configuration/markets": "Market policies",
   "reference/configuration/normalization-runtime": "Normalization runtime",
   "reference/configuration/merge-runtime": "Merge runtime",
   "reference/cli/forge": "Workspace commands",
-  "reference/cli/registration": "Registration commands",
-  "reference/cli/maintenance": "Maintenance commands",
   "reference/data-formats/prepared-forge": "Run evidence",
-  examples: "Example gallery",
-  "examples/bybit/manual-normalization": "Manual Bybit pipeline",
-  "examples/bring-your-own-data": "Bring your own data",
-  "examples/catalogue": "Synthetic recordings",
-  "examples/catalogue/merge": "Merge synthetic trades",
-  maintenance: "Troubleshooting",
-  "maintenance/database": "SQLite backups",
   "development/studio": "Studio architecture",
   "development/sources": "Add data sources",
   "development/orchestration": "Extend orchestration",
@@ -64,22 +40,12 @@ const labels: Record<string, string> = {
 };
 
 const descriptions: Record<string, string> = {
-  examples:
-    "Explore historical data recipes, register external recordings, and run a synthetic trade and depth example.",
   "concepts/glossary":
     "Look up FinThesis terminology for archives, jobs, runs, publications, registry records and market data.",
   "getting-started/installation":
-    "Install FinThesis on Linux or macOS, check SQLite, initialize the market catalogue and set up inspection tools.",
-  "research/inspection":
-    "Inspect a publication’s schema, files and stream metadata in Python before reading market events.",
-  "workflows/markets/instrument-discovery":
-    "Synchronize a market catalogue and identify instruments by exchange, product and symbol.",
-  "workflows/markets/market-statistics":
-    "Refresh market statistics and interpret the units, timestamps and limits of each observation.",
+    "Install FinThesis on Linux or macOS, set up Studio and check that it works.",
   "reference/cli":
-    "Browse Forge commands by task, from configuring a project to inspecting historical runs and Parquet datasets.",
-  "workflows/inspection/runs":
-    "Find a Bybit pipeline run, check execution, verification and registration, and trace the result to its Parquet files.",
+    "Browse Forge commands by task, from configuring a project to adding and listing datasets.",
 };
 
 // Use the introductory prose, skipping anchors, metadata and fenced examples.
