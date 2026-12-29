@@ -111,7 +111,7 @@ Rust, SQL, Python scripts and your own commands run beside notebooks today. Not 
 - **A profiling page.** `perf` and Hotspot are listed in **Apps**.
 - **Editor plugins.**
 - **Windows and macOS.** Running and stopping programs rely on Linux.
-- **Remember this.** After a fixed mistake, opening **Add to study** with the code and the reason. Practice joined the main branch while this was being built, so it is not connected yet.
+- **Remember this.** After a fixed mistake, opening **Add to study** with the code and the reason. Practice and programs in projects are not connected yet.
 
 ## Community
 
