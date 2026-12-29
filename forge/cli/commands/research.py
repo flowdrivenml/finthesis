@@ -16,7 +16,8 @@ from forge.lab import Research, editors, environments, projects, tracking
 from forge.lab.optimization import baselines
 from forge.lab.projects import bundles, templates
 from forge.lab.tracking import registry
-from forge.shared.database.connection import database_connection, database_dsn, registry_id
+from forge.shared.database import old_registry
+from forge.shared.database.connection import registry_id
 from forge.shared.errors import FinThesisError
 from forge.shared.presentation.redaction import redact_fields
 from forge.shared.presentation.template import requirements
@@ -136,7 +137,9 @@ async def _registered(
         else _identity(arguments.result)
     )
     other = _identity(arguments.other) if action == "compare" else None
-    async with database_connection(database_dsn(context.paths.root)) as connection:
+    async with old_registry.reading(context.paths.root, testing=context.testing) as connection:
+        if connection is None:
+            raise FinThesisError("There are no registered results on this computer.")
         payload.update(
             registry=await registry_id(connection),
             environment="testing" if context.testing else "production",

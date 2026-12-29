@@ -13,11 +13,8 @@ test("pins open by stable identity", () => {
     pinPath(pin("notebook", "notebooks/a b.py")),
     "/notebooks/p?show=notebooks%2Fa%20b.py",
   );
-  assert.equal(
-    pinPath(pin("recipe", "merge/nightly")),
-    "/workflows?family=merge&recipe=nightly",
-  );
-  assert.equal(pinPath(pin("dataset", "Merged/abc")), "/datasets/Merged/abc");
+  assert.equal(pinPath(pin("recipe", "merge/nightly")), "/get-data");
+  assert.equal(pinPath(pin("dataset", "Merged/abc")), "/my-data");
 });
 
 test("recent work is short and newest first", () => {

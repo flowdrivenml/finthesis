@@ -1,13 +1,11 @@
 """The My data page: the datasets of the data registry on this computer.
 
-It works from ``forge/datastore`` alone. The old registry is only asked, apart from
-the list, whether it holds anything. Listing never reads a data file.
+It works from ``forge/datastore`` alone. Listing never reads a data file.
 Only an opened dataset shows its first rows, and only those rows are read.
 """
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import re
@@ -51,8 +49,6 @@ from forge.studio.my_rows import MyRows, rows
 
 PAGE = 50
 PREVIEW = 20
-OLD_STAGES = ("Merged", "Converted", "Normalized", "Raw")
-OLD_WAIT_SECONDS = 3.0
 IMPORT = "from forge.datastore import data"
 
 
@@ -245,23 +241,6 @@ def page(
         sources=sorted({item.source for item in every}),
         types=sorted({item.type for item in every}),
     )
-
-
-async def older(context: ApplicationContext) -> bool:
-    """Whether the old registry holds datasets. No, when it cannot say so quickly."""
-    from forge.datasets import workspace_inventory
-
-    async def any_row() -> bool:
-        for stage in OLD_STAGES:
-            rows, _ = await workspace_inventory.stage_page(context.paths, stage, 0)
-            if rows:
-                return True
-        return False
-
-    try:
-        return await asyncio.wait_for(any_row(), OLD_WAIT_SECONDS)
-    except (FinThesisError, sqlite3.Error, OSError, TimeoutError):
-        return False
 
 
 def column_names(path: Path) -> tuple[str, ...]:
@@ -620,10 +599,6 @@ def router(
     @api.get("/rows")
     def every_row() -> MyRows:
         return rows(context.paths, chosen.reader)
-
-    @api.get("/older")
-    async def has_older() -> bool:
-        return await older(context)
 
     @api.get("/notebooks")
     def every_notebook() -> list[MyNotebook]:

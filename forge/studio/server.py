@@ -216,8 +216,6 @@ async def serve(
     if resume.get("notice"):
         recovery.set_notice(context, resume["notice"])
     folder = private_directory(context)
-    # Before anything reads the registry: create or update it where that is safe.
-    await asyncio.to_thread(recovery.prepare, context)
     owner = identity(context)
     try:
         lock = acquire_file_lock(folder / "owner")

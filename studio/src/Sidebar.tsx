@@ -85,17 +85,11 @@ export default function Sidebar(props: Props) {
         !layout.loading &&
         sections.map((section) => {
           const items = known(section.tools);
-          const old = items.find((item) => item.replaced);
           return items.length ? (
             <section key={section.id}>
               <div className="eyebrow">{section.name}</div>
               {items.map((item) => (
                 <Fragment key={item.id}>
-                  {item === old && (
-                    <div className="sb-old">
-                      Current tools <small>Will be replaced</small>
-                    </div>
-                  )}
                   {item.id === "discover" ? (
                     <Flyout scope={props.scope} navigate={navigate}>
                       {link(item)}

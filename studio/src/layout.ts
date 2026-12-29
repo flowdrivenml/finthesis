@@ -34,7 +34,7 @@ export const presets: {
     name: "Minimal",
     about: "Notebooks and data only",
     sections: () =>
-      build({ research: ["home", "notebooks"], data: ["datasets"] }),
+      build({ research: ["home", "notebooks"], data: ["my-data"] }),
   },
   {
     id: "quant",
@@ -58,7 +58,7 @@ export const presets: {
     sections: () =>
       build({
         research: ["home", "notebooks", "projects", "environments", "toolbox"],
-        data: ["datasets", "workflows"],
+        data: ["data-sources", "my-data"],
         system: ["configuration", "diagnostics", "runs"],
       }),
   },

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ExternalLink, RefreshCw, Search } from "lucide-react";
 import { api, post, type Workspace } from "./api";
-import { ErrorNotice } from "./OperationControls";
+import { ErrorNotice } from "./ErrorNotice";
 import { editorTab } from "./notebooks";
 import { PinButton } from "./PinButton";
 import { formatRelativeTime } from "./format";

@@ -1,0 +1,49 @@
+.op-warning {
+  color: var(--choice);
+  padding: 5px 12px;
+  border-left: 2px solid currentColor;
+}
+
+.op-inline .op-progress {
+  height: 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--surface-2, transparent);
+}
+
+.op-inline .op-progress > div {
+  height: 100%;
+  background: var(--up);
+  transition: width 0.3s ease;
+}
+
+.op-inline .op-progress.indeterminate > div {
+  width: 30%;
+  animation: op-indeterminate 1.2s ease-in-out infinite alternate;
+}
+
+.op-inline .op-output {
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.staged-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.execute-actions .submit-inline .op-inline {
+  flex-basis: 100%;
+}
+
+.op-warning-row td {
+  background: color-mix(in srgb, var(--down-text) 8%, transparent);
+}

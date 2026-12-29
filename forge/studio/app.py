@@ -15,44 +15,39 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StatusError
 
-from forge.application.controller import Controller
 from forge.lab.discovery import Discovery
 from forge.lab.news.service import News
 from forge.lab.papers.service import Papers
 from forge.practice.service import Practice
-from forge.shared.database.connection import database_environment, pinned_registry
-from forge.shared.database.status import DatabaseInspectionError, inspect_database
+from forge.shared.database import old_registry
+from forge.shared.database.connection import database_environment
 from forge.shared.errors import FinThesisError
 from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
 from forge.studio import (
     adapters,
-    add_data,
     alpaca,
     community,
     connect,
     data_sources,
     databento,
-    datasets,
     discovery,
     environments,
     get_data,
     history,
-    imports,
     instruments,
     lab,
     layout,
     marimo_server,
     my_data,
     my_dataset,
-    operations,
     order,
     practice,
-    profile_routes,
     programs,
     project_import,
     recovery,
     research,
+    run_history,
     study,
     system,
     template_preferences,
@@ -89,19 +84,6 @@ def problem(status: int, detail: str, field: str | None = None) -> JSONResponse:
     )
 
 
-def registry(context: ApplicationContext) -> str | None:
-    try:
-        state = inspect_database(project_root=context.paths.root, testing=context.testing)
-    except DatabaseInspectionError:
-        # Studio must still start, to say what is wrong and offer what fixes it.
-        return None
-    return (
-        state.database_id
-        if state.initialized and not state.pending and not state.missing_schemas
-        else None
-    )
-
-
 def create_app(
     context: ApplicationContext,
     session: Session,
@@ -114,7 +96,8 @@ def create_app(
 ) -> FastAPI:
     info = Context(
         environment="testing" if context.testing else "production",
-        registry=registry(context),
+        # Only what the Studio pages file choices under. Nothing needs it.
+        registry=old_registry.identity(context.paths.root, testing=context.testing),
         version=version("finthesis"),
         browser=browser,
         instance=secrets.token_hex(8),
@@ -164,14 +147,11 @@ def create_app(
             await asyncio.to_thread(orders.shutdown)
             await asyncio.to_thread(fetching.shutdown)
             await asyncio.to_thread(mine.works.shutdown)
-            try:
-                await operations.shutdown(context)
-            finally:
-                await asyncio.gather(
-                    lab.shutdown(context),
-                    marimo_server.shutdown(context),
-                    asyncio.to_thread(tracker.shutdown),
-                )
+            await asyncio.gather(
+                lab.shutdown(context),
+                marimo_server.shutdown(context),
+                asyncio.to_thread(tracker.shutdown),
+            )
 
     app = FastAPI(
         title="FinThesis Studio",
@@ -230,9 +210,7 @@ def create_app(
                     size = headers.get("content-length", "")
                     limit = (
                         # Streamed to disk, never held in memory.
-                        add_data.UPLOAD_LIMIT
-                        if path == API + "/add/upload"
-                        else project_import.UPLOAD_LIMIT
+                        project_import.UPLOAD_LIMIT
                         if path == API + "/imports/upload"
                         # A person's own history, moved in as one file.
                         else 32 * 1024**2
@@ -240,7 +218,6 @@ def create_app(
                         else 8 * 1024**2
                         if path
                         in {
-                            API + "/research/replay",
                             API + "/templates/review",
                             API + "/templates/publish",
                         }
@@ -251,42 +228,7 @@ def create_app(
                             413, f"Request exceeds the {limit // 1024**2} MiB Studio limit."
                         )
             try:
-                with database_environment(testing=context.testing), pinned_registry(info.registry):
-                    if (
-                        path.startswith(API + "/")
-                        and path
-                        not in (
-                            API + "/context",
-                            API + "/diagnostics",
-                            API + "/environment",
-                            API + "/admin/database",
-                            API + "/admin/migrate/preview",
-                            API + "/admin/migrate/confirm",
-                        )
-                        and not path.startswith(API + "/recovery")
-                        and not (
-                            # These read files of their own and need no registry.
-                            path.startswith(
-                                tuple(
-                                    API + p
-                                    for p in (
-                                        "/instruments",
-                                        "/my-data",
-                                        "/get-data/queue",
-                                        "/community",
-                                    )
-                                )
-                            )
-                        )
-                    ):
-                        if (
-                            not info.registry
-                            or await asyncio.to_thread(registry, context) != info.registry
-                        ):
-                            return problem(
-                                409,
-                                "Registry unavailable or changed. Check ft database status and restart Studio.",
-                            )
+                with database_environment(testing=context.testing):
                     response = await call_next(request)
             except FinThesisError as exc:
                 response = problem(409, message(str(exc)))
@@ -335,28 +277,22 @@ def create_app(
             raise FinThesisError("Choose the other environment to open a separate Studio session.")
         return await switch()
 
-    controller = Controller(context)
     refreshes = instruments.Refreshes(context)
     importing = project_import.Jobs()
-    adding: dict[str, add_data.Job] = {}
 
     def jobs() -> list[str]:
         running = (
-            (controller.active(), "An operation in Runs"),
             (downloads.job.state == "running", "A data download"),
             (fetching.busy(), "A download in Get data"),
             (bool(mine.works.running()), "Work in My data"),
             (refreshes.job.running, "An instrument refresh"),
             (importing.running(), "A project import"),
-            (any(j.status == "running" for j in adding.values()), "A file being added"),
             ((job := apps.jobs.current()) is not None and job.state == "running", "An app install"),
         )
         return [label for busy, label in running if busy]
 
     work = recovery.Work(context, jobs)
     app.include_router(recovery.router(info, context, restarter, restarted=restarted), prefix=API)
-    app.include_router(operations.router(context, controller), prefix=API)
-    app.include_router(datasets.router(context), prefix=API)
     app.include_router(data_sources.router(context), prefix=API)
     app.include_router(instruments.router(context, refreshes, brokerage), prefix=API)
     app.include_router(my_data.router(context, project_data, mine), prefix=API)
@@ -384,9 +320,7 @@ def create_app(
     app.include_router(marimo_server.router(context), prefix=API)
     app.include_router(system.router(context), prefix=API)
     app.include_router(history.router(context), prefix=API)
-    app.include_router(imports.router(context), prefix=API)
-    app.include_router(add_data.router(context, adding), prefix=API)
-    app.include_router(profile_routes.router(context), prefix=API)
+    app.include_router(run_history.router(context), prefix=API)
     app.include_router(tracking.router(context, tracker), prefix=API)
     app.mount("/assets", StaticFiles(directory=assets / "assets", check_dir=False), name="assets")
 
@@ -397,7 +331,7 @@ def create_app(
         if path in ("mark.svg", "favicon.svg") and (assets / path).is_file():
             return FileResponse(assets / path)
         if "." in path.rsplit("/", 1)[-1] and not path.startswith(
-            ("datasets/", "projects/", "runs/", "data-sources/mine/")
+            ("datasets/", "projects/", "runs/", "data-sources/mine/", "markets/")
         ):
             return problem(404, "Unknown asset.")
         return FileResponse(assets / "index.html")

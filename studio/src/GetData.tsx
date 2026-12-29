@@ -764,10 +764,10 @@ function Page(workspace: Workspace) {
                   <p>
                     No exchange here publishes these files.{" "}
                     <a
-                      href="/add-data"
+                      href="/my-data?add=own"
                       onClick={(e) => {
                         e.preventDefault();
-                        navigate("/add-data");
+                        navigate("/my-data?add=own");
                       }}
                     >
                       Add your own files

@@ -12,7 +12,6 @@ export type Workspace = PageProps & {
   select: (id: string) => void;
 };
 
-export const CONFLICT = "finthesis:conflict";
 export class ApiError extends Error {
   readonly status: number;
 
@@ -33,15 +32,14 @@ export async function request<T>(path: string, init: RequestInit): Promise<T> {
     const problem = await response.json().catch(() => null);
     // The shell asks what is wrong with the database, and says it once.
     if (response.status === 409)
-      globalThis.dispatchEvent?.(new Event(CONFLICT));
-    throw new ApiError(
-      typeof problem?.detail === "string"
-        ? problem.detail
-        : "Request failed (" +
-            response.status +
-            "). Check your selection and retry.",
-      response.status,
-    );
+      throw new ApiError(
+        typeof problem?.detail === "string"
+          ? problem.detail
+          : "Request failed (" +
+              response.status +
+              "). Check your selection and retry.",
+        response.status,
+      );
   }
   return response.status === 204 ? (undefined as T) : response.json();
 }

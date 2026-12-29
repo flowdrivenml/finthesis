@@ -13,7 +13,7 @@ from forge.datastore.store import Store
 from forge.lab import Research, tracking
 from forge.lab.optimization import baselines
 from forge.lab.tracking import registry
-from forge.shared.database.connection import database_connection, database_dsn
+from forge.shared.database import old_registry
 from forge.shared.errors import FinThesisError
 from forge.shared.presentation.redaction import sensitive_field
 from forge.shared.presentation.runs import safe_text
@@ -267,8 +267,10 @@ def router(context: ApplicationContext) -> APIRouter:
 
     @api.post("/results/{result}/same-files")
     async def registered_files(project: UUID, result: UUID) -> SameFiles:
-        async with database_connection(database_dsn(paths.root)) as connection:
+        async with old_registry.reading(paths.root, testing=context.testing) as connection:
             try:
+                if connection is None:
+                    raise KeyError(result)
                 record = await registry.detail(connection, result)
             except (ValueError, KeyError) as error:
                 raise HTTPException(409, "Refresh the list.") from error
@@ -286,8 +288,12 @@ def router(context: ApplicationContext) -> APIRouter:
     @api.get("/results")
     async def results(project: UUID, offset: Offset = 0) -> HistoryPage:
         await asyncio.to_thread(resolve, project)
-        async with database_connection(database_dsn(paths.root)) as connection:
-            page = await registry.results(connection, project, limit=LIMIT + 1, offset=offset)
+        async with old_registry.reading(paths.root, testing=context.testing) as connection:
+            page = (
+                await registry.results(connection, project, limit=LIMIT + 1, offset=offset)
+                if connection
+                else []
+            )
         return HistoryPage(
             rows=[
                 dict(
@@ -311,8 +317,10 @@ def router(context: ApplicationContext) -> APIRouter:
             payload = record["payload"]
             return _with_data(_evidence(payload, record["digest"]), Store(paths), payload)
 
-        async with database_connection(database_dsn(paths.root)) as connection:
+        async with old_registry.reading(paths.root, testing=context.testing) as connection:
             try:
+                if connection is None:
+                    raise KeyError(result)
                 if other is None:
                     return Results(first=evidence(await registry.detail(connection, result)))
                 if result == other:

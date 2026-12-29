@@ -12,10 +12,11 @@ import {
   LayoutTemplate,
   Plus,
   FileInput,
-  Workflow,
+  ListTree,
   ChartNoAxesCombined,
 } from "lucide-react";
 import { api, type Workspace } from "./api";
+import { myDataPath } from "./tools";
 import type { components } from "./schema";
 import { label } from "./notebooks";
 import { useEnvironments } from "./Environments";
@@ -42,25 +43,9 @@ export default function Overview({
       api<Schema["SessionInfo"][]>("/editor/sessions", signal),
     refetchInterval: 5000,
   });
-  const datasets = useQuery({
-    queryKey: ["datasets", scope, "home"],
-    queryFn: ({ signal }) =>
-      api<Schema["Page"]>("/datasets?stage=Merged", signal),
-  });
-  const operations = useQuery({
-    queryKey: ["operations"],
-    queryFn: ({ signal }) =>
-      api<{
-        operations: {
-          id: string;
-          action: string;
-          reference: string;
-          state: string;
-          active: boolean;
-          error?: string;
-        }[];
-      }>("/operations", signal),
-    refetchInterval: 5000,
+  const mine = useQuery({
+    queryKey: ["my-data", "home"],
+    queryFn: ({ signal }) => api<Schema["MyPage"]>("/my-data", signal),
   });
   const files = notebookList(projects);
   const latest = projects.toSorted(
@@ -102,21 +87,9 @@ export default function Overview({
     },
   });
   const targets = [
-    [
-      "Acquire",
-      "Exchange archives",
-      Download,
-      "/workflows?family=acquisition",
-      "cyan",
-    ],
-    [
-      "Register",
-      "Local recordings",
-      FileInput,
-      "/workflows?family=registration",
-      "violet",
-    ],
-    ["Prepare", "Historical workflows", Workflow, "/workflows", "gold"],
+    ["Get data", "Download from exchanges", Download, "/get-data", "cyan"],
+    ["Add files", "Data you have", FileInput, "/my-data?add=own", "violet"],
+    ["Instruments", "What can be traded", ListTree, "/instruments", "gold"],
     [
       "Investigate",
       "Research studies",
@@ -137,7 +110,7 @@ export default function Overview({
         <p>
           {files.length
             ? "Open a notebook or start a new investigation."
-            : "Create a project to keep your notebooks, data selections and Python environment together."}
+            : "Create a project to keep your notebooks, data and Python environment together."}
         </p>
         <div className="row">
           <button className="primary" onClick={create}>
@@ -155,38 +128,6 @@ export default function Overview({
         </div>
         <ImportBox navigate={navigate} />
       </section>
-      {operations.data &&
-        (operations.data.operations.some((op) => op.active) ||
-          operations.data.operations.some((op) => op.error)) && (
-          <div className="panel pad stack">
-            <div className="between">
-              <h2>Operations</h2>
-              <button className="quiet" onClick={() => navigate("/runs")}>
-                Run history <ArrowRight />
-              </button>
-            </div>
-            {operations.data.operations
-              .filter((op) => op.active || op.error)
-              .slice(0, 4)
-              .map((op) => (
-                <button
-                  key={op.id}
-                  className="home-item"
-                  onClick={() =>
-                    navigate("/runs?operation=" + encodeURIComponent(op.id))
-                  }
-                >
-                  <span>
-                    <strong>
-                      {op.action} · {op.reference}
-                    </strong>
-                    <small>{op.error ?? op.state}</small>
-                  </span>
-                  <ChevronRight />
-                </button>
-              ))}
-          </div>
-        )}
       {!!sessions.data?.length && (
         <div className="panel pad row">
           <span className="active-dot" />
@@ -264,8 +205,8 @@ export default function Overview({
             <div className="home-empty">
               <h3>Start with a notebook</h3>
               <p>
-                Choose a blank page, a guided template or a stream from a
-                registered publication.
+                Choose a blank page or a guided template, then add data to it
+                from My data.
               </p>
               <button className="quiet" onClick={create}>
                 Create a notebook <ArrowRight />
@@ -319,48 +260,37 @@ export default function Overview({
         <section className="panel">
           <div className="between pad">
             <h2>
-              <Database /> Research datasets
+              <Database /> My data
             </h2>
-            <button className="quiet" onClick={() => navigate("/datasets")}>
-              All stages <ArrowRight />
+            <button className="quiet" onClick={() => navigate("/my-data")}>
+              All data <ArrowRight />
             </button>
           </div>
-          {datasets.error && <p role="alert">{datasets.error.message}</p>}
-          {datasets.data?.rows.slice(0, 3).map((row) => (
+          {mine.error && <p role="alert">{mine.error.message}</p>}
+          {mine.data?.items.slice(0, 3).map((item) => (
             <button
-              key={row.key}
+              key={item.kind + "/" + item.name}
               className="home-item"
               onClick={() =>
-                navigate("/datasets/Merged/" + encodeURIComponent(row.key))
+                navigate(myDataPath({ open: item.kind + "/" + item.name }))
               }
             >
               <span>
-                <strong>
-                  {row.synthetic ? "Legacy sample · " : ""}Merged publication{" "}
-                  {row.publication}
-                </strong>
+                <strong>{item.name}</strong>
                 <small>
-                  {row.start ?? "Check coverage"} · {row.file_count} file
-                  {row.file_count === "1" ? "" : "s"}
+                  {item.type} · {item.source}
+                  {item.start ? " · from " + item.start.slice(0, 10) : ""}
                 </small>
               </span>
               <ChevronRight />
             </button>
           ))}
-          {datasets.data && !datasets.data.rows.length && (
+          {mine.data && !mine.data.items.length && (
             <div className="home-empty">
-              <h3>No merged publications yet</h3>
-              <p>
-                Use your own recordings or prepare a Bybit BTCUSDT timeline from
-                trades and order book updates.
-              </p>
-              <button
-                className="quiet"
-                onClick={() =>
-                  navigate("/workflows?family=pipeline&recipe=bybit_quickstart")
-                }
-              >
-                Review the Bybit recipe <ArrowRight />
+              <h3>No data yet</h3>
+              <p>Download it from an exchange, or add files you have.</p>
+              <button className="quiet" onClick={() => navigate("/get-data")}>
+                Get data <ArrowRight />
               </button>
             </div>
           )}

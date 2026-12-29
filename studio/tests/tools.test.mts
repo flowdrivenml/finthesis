@@ -57,9 +57,18 @@ test("nothing links to the removed page", () => {
 test("existing and older URLs still resolve", () => {
   assert.equal(resolvePage("/")?.page, "home");
   assert.equal(resolvePage("/overview")?.page, "home");
-  assert.equal(resolvePage("/catalogue/x")?.page, "markets");
+  assert.equal(resolvePage("/catalogue/x")?.page, "instruments");
+  assert.equal(resolvePage("/markets")?.page, "instruments");
   assert.equal(resolvePage("/studies")?.active, "projects");
   assert.equal(resolvePage("/tracking")?.active, "mlflow");
-  assert.equal(resolvePage("/schemas")?.page, "datasets");
+  for (const path of [
+    "/schemas",
+    "/datasets/Merged/x",
+    "/add-data",
+    "/storage",
+  ])
+    assert.equal(resolvePage(path)?.page, "my-data", path);
+  assert.equal(resolvePage("/workflows")?.page, "data-sources");
+  assert.equal(resolvePage("/runs")?.view, "RunHistory");
   assert.equal(resolvePage("/nothing"), undefined);
 });

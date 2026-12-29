@@ -5,7 +5,7 @@
 A dataset is a folder with a `dataset.json`, under `data/store/<raw|canonical>/<name>/`
 (`data/store-testing/` for testing). The files are the truth: `datastore.sqlite3`
 beside the current registry only indexes them and `ft data rebuild` makes it again.
-The current registry is only ever read, by `ft data old`.
+The old registry is never written.
 
     ft data add FILE_OR_FOLDER --name NAME --type TYPE --source SOURCE [--copy]
     ft data list | show NAME | check [NAME] [--full] | remove NAME | rebuild | old

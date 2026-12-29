@@ -158,7 +158,7 @@ export function ProjectDashboard({
                 Open project in
               </button>
             )}
-            <button onClick={() => navigate("/datasets")}>
+            <button onClick={() => navigate("/my-data")}>
               Choose data for research
             </button>
             <button aria-expanded={sharing} onClick={() => share(!sharing)}>

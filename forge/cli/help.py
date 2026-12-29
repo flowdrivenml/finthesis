@@ -8,8 +8,7 @@ import argparse
 import io
 from collections.abc import Iterable
 from dataclasses import dataclass
-from difflib import get_close_matches
-from typing import NoReturn, Protocol, TextIO, TypeVar, cast, overload
+from typing import Protocol, TextIO, TypeVar, cast, overload
 
 from rich.cells import cell_len
 from rich.console import Console
@@ -68,20 +67,6 @@ class HelpParser(argparse.ArgumentParser):
     _root: HelpParser | None = None
     _help_namespace: object | None = None
 
-    def error(self, message: str) -> NoReturn:
-        missing = message.removeprefix("the following arguments are required: ")
-        if (
-            self.help_path == ("convert", "new")
-            and missing != message
-            and "NAME" in missing.split(", ")
-        ):
-            message = (
-                "The new conversion recipe needs a name. Example: "
-                "ft convert new getting_started_usdt --from-merge getting_started "
-                "--target-quote USDT --testing"
-            )
-        super().error(message)
-
     def bind_help(
         self,
         root: HelpParser | None = None,
@@ -116,20 +101,6 @@ class HelpParser(argparse.ArgumentParser):
     ) -> tuple[object, list[str]]:
         selected = argparse.Namespace() if namespace is None else namespace
         if self._root is not None:
-            if self.help_path == ("convert", "new") and args is not None:
-                tokens = list(args)
-                for token in tokens:
-                    if token in {"--", "--help", "-h"}:
-                        break
-                    option = token.partition("=")[0]
-                    if not option.startswith("--") or option in self._option_string_actions:
-                        continue
-                    matches = get_close_matches(
-                        option, self._option_string_actions, n=1, cutoff=0.8
-                    )
-                    if matches:
-                        self.error(f"unrecognized option {option}. Did you mean {matches[0]}?")
-                args = tokens
             return super().parse_known_args(args, selected)
         previous = self._help_namespace
         self._help_namespace = selected
@@ -309,7 +280,7 @@ def render(parser: HelpParser, console: Console) -> None:
     summary = (
         SUMMARIES.get(path, parser.help_summary or parser.description or "")
         if path
-        else "Financial Data Engineering · Quantitative Research · Algorithmic Trading"
+        else "Market Data · Quantitative Research · Algorithmic Trading"
     )
     if summary:
         console.print(Text(summary))
@@ -360,15 +331,3 @@ def render(parser: HelpParser, console: Console) -> None:
         )
     if documentation := DOCUMENTATION.get(path):
         documentation_link(console, documentation)
-    if not path:
-        _heading(console, "DATABASE ENVIRONMENTS")
-        _lines(
-            console,
-            (
-                "Production is the default for database-backed commands. Where offered,",
-                "use --testing or --production to select one environment explicitly.",
-                "",
-                "  ft database status",
-                "  ft database status --testing",
-            ),
-        )

@@ -59,20 +59,6 @@ def category_summary(category: Category, checks: list[Check]) -> str:
             )
             or "Workspace prerequisites require attention"
         )
-    if category == "Database":
-        return (
-            " · ".join(
-                passed[key]
-                for key in (
-                    "database.file",
-                    "database.identity",
-                    "database.registry",
-                    "database.migrations",
-                )
-                if key in passed
-            )
-            or "SQLite readiness could not be established"
-        )
     return (
         " · ".join(
             filter(

@@ -1,18 +1,16 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FolderPlus } from "lucide-react";
-import { api, post, type Workspace, type Project } from "./api";
+import { post, type Workspace, type Project } from "./api";
 import type { components } from "./schema";
 import { EnvironmentSelect, useEnvironments } from "./Environments";
 import { NotebookFields, useDraft } from "./NotebookFields";
 import { editorTab, parameters, label, type Editor } from "./notebooks";
-import { interval } from "./time";
 import { bundleTitle, projectNamePattern, storedName } from "./names";
 import { FromBundle } from "./projects/FromBundle";
 import { useBundles, useStarters } from "./projects/Starters";
 
 type Schema = components["schemas"];
-type Plan = { review: Schema["Review"]; proposal: Schema["Proposal"] };
 export function ProjectSettings({
   project,
   open,
@@ -86,31 +84,9 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
   );
   const starter = starters.data?.find((s) => s.key === source);
   const bundle = bundles.data?.find((b) => b.reference === source);
-  const [stage, setStage] = useState("");
-  const [key, setKey] = useState("");
-  const [stream, setStream] = useState("");
-  const [start, from] = useState("");
-  const [end, to] = useState("");
-  const [search, find] = useState("");
   const [created, retain] = useState<Project>();
-  const [plan, review] = useState<Plan>();
   const [file, save] = useState("");
   const [status, report] = useState("");
-  const datasets = useQuery({
-    queryKey: ["initial", stage, search],
-    enabled: !!stage && initial,
-    queryFn: ({ signal }) =>
-      api<Schema["Page"]>(
-        "/datasets?stage=" + stage + "&search=" + encodeURIComponent(search),
-        signal,
-      ),
-  });
-  const detail = useQuery({
-    queryKey: ["initial-dataset", key],
-    enabled: !!key && initial,
-    queryFn: ({ signal }) =>
-      api<Schema["Detail"]>("/datasets/" + encodeURIComponent(key), signal),
-  });
   function finish(project: Project, path?: string) {
     select(project.id);
     navigate(
@@ -157,36 +133,11 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
         editor,
         parameters: parameters(draft.template, draft.params),
       };
-      if (stage && !plan) {
-        report("Checking the selected data…");
-        const proposal = {
-          python_environment: "",
-          ...body,
-          project: project.id,
-          key,
-          stream,
-          time_field: "event_timestamp_ns" as const,
-          ...interval(start, end),
-        };
-        review({
-          proposal,
-          review: await post<Schema["Review"]>(
-            "/research/selections/preview",
-            proposal,
-          ),
-        });
-        return;
-      }
       report("Preparing the notebook…");
-      const result = plan
-        ? await post<Schema["Review"]>("/research/selections/confirm", {
-            ...plan.proposal,
-            digest: plan.review.digest,
-          })
-        : await post<{ notebook: string }>(
-            "/projects/" + project.id + "/notebooks",
-            body,
-          );
+      const result = await post<{ notebook: string }>(
+        "/projects/" + project.id + "/notebooks",
+        body,
+      );
       save(result.notebook);
       await client.invalidateQueries({ queryKey: ["projects"] });
       report("Starting " + label[editor] + "…");
@@ -257,9 +208,7 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
       className="panel pad stack project-create"
       onSubmit={(e) => {
         e.preventDefault();
-        create.mutate(
-          initial && !starter && (!stage || plan) ? editorTab() : null,
-        );
+        create.mutate(initial && !starter ? editorTab() : null);
       }}
     >
       <div className="between">
@@ -276,40 +225,6 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
       </div>
       {file ? (
         <p role="status">Saved {file}. Open it from your project.</p>
-      ) : plan ? (
-        <div className="stack">
-          <h3>Review initial dataset</h3>
-          <dl className="facts">
-            {Object.entries({
-              Destination: plan.review.destination,
-              Template: plan.review.template,
-              Python: plan.review.python_environment,
-              Registry: plan.review.environment + " · " + plan.review.registry,
-              Streams: plan.review.inputs.join(", "),
-              Time:
-                "event_timestamp_ns [" +
-                (plan.review.start ?? "unbounded") +
-                ", " +
-                (plan.review.end ?? "unbounded") +
-                ")",
-            }).map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <button
-            type="button"
-            disabled={create.isPending}
-            onClick={() => {
-              review(undefined);
-              create.reset();
-            }}
-          >
-            Edit selection
-          </button>
-        </div>
       ) : (
         <>
           {startFrom}
@@ -427,113 +342,11 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
                   showEditor={false}
                 />
               </div>
-              <label>
-                Initial dataset
-                <select
-                  value={stage}
-                  onChange={(e) => {
-                    setStage(e.target.value);
-                    setKey("");
-                    setStream("");
-                  }}
-                >
-                  <option value="">No data binding</option>
-                  {["Normalized", "Merged", "Converted"].map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              </label>
-              {stage && (
-                <>
-                  <div className="project-fields">
-                    <label>
-                      Search datasets
-                      <input
-                        type="search"
-                        value={search}
-                        onChange={(e) => {
-                          find(e.target.value);
-                          setKey("");
-                          setStream("");
-                        }}
-                      />
-                    </label>
-                    <label>
-                      Dataset
-                      <select
-                        required
-                        value={key}
-                        onChange={(e) => {
-                          setKey(e.target.value);
-                          setStream("");
-                        }}
-                      >
-                        <option value="">Select a dataset</option>
-                        {datasets.data?.rows.map((r) => (
-                          <option key={r.key} value={r.key}>
-                            {r.output_ref ?? "Publication " + r.publication} ·{" "}
-                            {r.start ?? r.key}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  {datasets.data && !datasets.data.rows.length && (
-                    <p>
-                      No matching data. Create a notebook without a binding or
-                      prepare a dataset in Workflows.
-                    </p>
-                  )}
-                  {!!key && (
-                    <label>
-                      Stream
-                      <select
-                        value={stream}
-                        onChange={(e) => setStream(e.target.value)}
-                        required
-                      >
-                        <option value="">Select a stream</option>
-                        {detail.data?.streams?.map((s) => (
-                          <option key={s.key} value={s.key}>
-                            {s.exchange} · {s.symbol ?? s.stream_id} · {s.kind}{" "}
-                            · {s.stream_id}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  {detail.data?.reason && (
-                    <p role="alert">{detail.data.reason}</p>
-                  )}
-                  <div className="project-fields">
-                    <label>
-                      Start · inclusive
-                      <input
-                        value={start}
-                        onChange={(e) => from(e.target.value)}
-                        placeholder="UTC or Unix nanoseconds"
-                      />
-                    </label>
-                    <label>
-                      End · exclusive
-                      <input
-                        value={end}
-                        onChange={(e) => to(e.target.value)}
-                        placeholder="UTC or Unix nanoseconds"
-                      />
-                    </label>
-                  </div>
-                  <small>
-                    Leave both bounds empty for the full selected stream. Review
-                    the binding before creating your notebook.
-                  </small>
-                </>
-              )}
             </fieldset>
           )}
         </>
       )}
-      {[create.error, datasets.error, detail.error, draft.templates.error].map(
+      {[create.error, draft.templates.error].map(
         (err) =>
           err && (
             <p key={err.message} role="alert">
@@ -547,18 +360,13 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
           <button
             className="primary"
             disabled={
-              create.isPending ||
-              (!starter && initial && (!draft.template || (!!stage && !stream)))
+              create.isPending || (!starter && initial && !draft.template)
             }
           >
             <FolderPlus />
             {!initial || starter
               ? "Create project"
-              : stage && !plan
-                ? created
-                  ? "Review data"
-                  : "Create project & review data"
-                : "Create & open in " + label[editor]}
+              : "Create & open in " + label[editor]}
           </button>
         </div>
       )}
