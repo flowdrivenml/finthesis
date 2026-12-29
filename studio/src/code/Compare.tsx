@@ -71,6 +71,9 @@ function Verdict({ found }: { found: Schema["Compared"] }) {
             </p>
           ))}
           <p>{speed.said}</p>
+          <p className="muted">
+            Times are of the whole program, starting it included.
+          </p>
         </div>
       )}
     </div>

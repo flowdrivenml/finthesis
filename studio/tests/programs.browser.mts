@@ -170,7 +170,9 @@ try {
       await compare.getByRole("button", { name: "Compare" }).click();
     };
     await pick(7, 8);
-    await compare.getByRole("heading", { name: "Same answer" }).waitFor();
+    await compare
+      .getByRole("heading", { name: "Same answer", exact: true })
+      .waitFor();
     await compare.getByText("All 100 rows were compared.").waitFor();
     await compare
       .getByText("Tolerance 0.000000001", { exact: false })
