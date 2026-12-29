@@ -73,6 +73,7 @@ class _File(_Saved):
     merges: list[_Merge] = []
     notes: list[_Note] = []
     by_hand: list[str] = []
+    in_anki: list[str] = []
 
 
 def _rows(db: sqlite3.Connection, query: str) -> list[dict[str, Any]]:
@@ -100,6 +101,7 @@ def export(db: sqlite3.Connection, notes: Notes) -> str:
         "merges": _rows(db, "SELECT source, target, at FROM merge"),
         "notes": [n.__dict__ for n in reversed(notes.all())],
         "by_hand": [day for (day,) in db.execute("SELECT day FROM hand ORDER BY day")],
+        "in_anki": [card for (card,) in db.execute("SELECT card FROM anki ORDER BY card")],
     }
     return json.dumps(whole, ensure_ascii=False, indent=2) + "\n"
 
@@ -202,6 +204,8 @@ def take(db: sqlite3.Connection, found: _File) -> PracticeImported:
             and not db.execute("SELECT 1 FROM merge WHERE source=?", (target,)).fetchone()
         ):
             db.execute("INSERT OR IGNORE INTO merge VALUES (?, ?, ?)", (source, target, merge.at))
+    for card in found.in_anki:
+        db.execute("INSERT OR IGNORE INTO anki VALUES (?, '')", (card_of(card)[:80],))
     for day in found.by_hand:
         db.execute("INSERT OR IGNORE INTO hand VALUES (?)", (day[:10],))
     # A new set for today, since what is there to ask has changed.

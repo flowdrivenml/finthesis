@@ -119,6 +119,7 @@ class PracticeIdea(PracticeRow):
     history: list[PracticeAnswer]
     claimed: bool  # said to be known, and not asked since
     cards: int
+    in_anki: int = 0
 
 
 class PracticeIdeaFields(BaseModel):
@@ -179,6 +180,7 @@ class PracticeMine(BaseModel):
     subject: str
     state: State
     paused: bool
+    in_anki: bool = False
 
 
 class PracticeMyCards(BaseModel):
@@ -317,3 +319,20 @@ class PracticeHelp(BaseModel):
     added: int = 0
     tokens_in: int = 0
     tokens_out: int = 0
+
+
+class PracticeAnki(BaseModel):
+    cards: list[PracticeSubjectCard]  # asked in Anki now
+
+
+class PracticeSend(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    subjects: list[str] = Field(default_factory=list[str], max_length=20)
+    ideas: list[str] = Field(default_factory=list[str], max_length=100)
+    cards: list[str] = Field(default_factory=list[str], max_length=100)
+    own: bool = False
+
+
+class PracticeBroughtBack(BaseModel):
+    answers: int
+    missing: int  # sent, but not in Anki

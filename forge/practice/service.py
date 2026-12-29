@@ -22,11 +22,13 @@ from typing import Any, cast
 
 from fsrs import Card as Memory
 
-from . import cards, inbox, notes, numbers, schedule, states, transfer
+from . import anki, cards, inbox, notes, numbers, schedule, states, transfer
 from .cards import SUBJECTS, Card
 from .errors import PracticeError
 from .models import (
+    PracticeAnki,
     PracticeAnswer,
+    PracticeBroughtBack,
     PracticeCardFields,
     PracticeChoice,
     PracticeExplained,
@@ -65,6 +67,7 @@ NEW_A_DAY = 2
 PAGE = 200
 _OWN = "own-"
 _EFFECTIVE = "id NOT IN (SELECT answer FROM undone)"
+IN_ANKI = "This card is in Anki now. Take it back to be asked here."
 
 
 class Moved(PracticeError):
@@ -123,6 +126,7 @@ class _View:
             for i in deck.ideas.values()
         }
         self.removed: set[str] = set()
+        self.sent: set[str] = {c for (c,) in db.execute("SELECT card FROM anki")}
         for identity, text, added in db.execute("SELECT id, data, added FROM idea ORDER BY rowid"):
             data: dict[str, Any] = json.loads(text)
             idea = self.ideas.get(identity) or _Idea(identity, "", "math", False)
@@ -228,7 +232,8 @@ class Practice:
 
     def _replay(self, db: sqlite3.Connection, card: str) -> None:
         rows = db.execute(
-            f"SELECT day, rating FROM answer WHERE card=? AND {_EFFECTIVE} ORDER BY id", (card,)
+            f"SELECT day, rating FROM answer WHERE card=? AND {_EFFECTIVE} ORDER BY day, id",
+            (card,),
         )
         memory = schedule.replay((date.fromisoformat(d), r) for d, r in rows)
         if memory:
@@ -257,7 +262,8 @@ class Practice:
         return Memory.from_json(row[0]) if row else None
 
     def _turn(self, db: sqlite3.Connection, card: str) -> int:
-        return db.execute("SELECT COUNT(*) FROM answer WHERE card=?", (card,)).fetchone()[0]
+        found = db.execute("SELECT COALESCE(MAX(turn) + 1, 0) FROM answer WHERE card=?", (card,))
+        return found.fetchone()[0]
 
     # The question
 
@@ -362,6 +368,8 @@ class Practice:
         with self.store.open(write=True) as db:
             view = _View(db, self.deck)
             card = view.card(card_id)
+            if card.id in view.sent:
+                raise PracticeError(IN_ANKI)
             if turn != self._turn(db, card.id):
                 raise Moved("This question was already answered.")
             if db.execute(
@@ -433,7 +441,7 @@ class Practice:
         """The last answer, when it is from today and not undone yet."""
         row = db.execute(
             "SELECT id, card, day, id IN (SELECT answer FROM undone) FROM answer "
-            "ORDER BY id DESC LIMIT 1"
+            "WHERE via='' ORDER BY id DESC LIMIT 1"
         ).fetchone()
         if not row or row[3] or row[2] != self._today().isoformat():
             return None
@@ -451,7 +459,8 @@ class Practice:
         """Cards answered today, in order: the last rating, and whether it was new."""
         done: dict[str, tuple[Rating, bool]] = {}
         for card, rating, turn in db.execute(
-            f"SELECT card, rating, turn FROM answer WHERE day=? AND {_EFFECTIVE} ORDER BY id",
+            "SELECT card, rating, turn FROM answer "
+            f"WHERE day=? AND via='' AND {_EFFECTIVE} ORDER BY id",
             (self._today().isoformat(),),
         ):
             done[card] = (rating, done[card][1] if card in done else turn == 0)
@@ -469,7 +478,7 @@ class Practice:
         fresh: list[Card] = []
         for number, card in enumerate(askable):
             idea = view.idea(card.idea)
-            if idea.subject in off or card.id in done or self._paused(view, card):
+            if idea.subject in off or card.id in done or self._elsewhere(view, card):
                 continue
             if memory := memories.get(card.id):
                 day = schedule.due_day(memory)
@@ -514,7 +523,10 @@ class Practice:
         picked = [c.id for c in chosen_due[: max(0, room - len(new))] + new]
         return list(done) + picked
 
-    def _paused(self, view: _View, card: Card) -> bool:
+    def _elsewhere(self, view: _View, card: Card) -> bool:
+        """Paused, or asked in Anki now."""
+        if card.id in view.sent:
+            return True
         return card.id.startswith(_OWN) and bool(view.ideas[card.idea].data.get("paused"))
 
     def _exists(self, view: _View, card: str) -> bool:
@@ -542,7 +554,7 @@ class Practice:
             current: Card | None = None
             for identity in self._plan(view):
                 card = view.card(identity)
-                if identity not in done and self._paused(view, card):
+                if identity not in done and self._elsewhere(view, card):
                     continue
                 idea = view.idea(card.idea)
                 rating = done[identity][0] if identity in done else None
@@ -596,7 +608,7 @@ class Practice:
             view = _View(db, self.deck)
             done = self._done_today(db)
             return sum(
-                card not in done and not self._paused(view, view.card(card))
+                card not in done and not self._elsewhere(view, view.card(card))
                 for card in self._plan(view)
             )
 
@@ -605,9 +617,14 @@ class Practice:
         with self.store.open(write=True) as db:
             view = _View(db, self.deck)
             if card:
+                if card in view.sent:
+                    raise PracticeError(IN_ANKI)
                 return self._question(view, view.card(card))
             wanted = view.idea(idea).id
             mine = [c for c in view.cards() if view.resolve(c.idea) == wanted]
+            if mine and all(c.id in view.sent for c in mine):
+                raise PracticeError(IN_ANKI)
+            mine = [c for c in mine if c.id not in view.sent]
             memories = self._memories(db)
             today = self._today()
             # One never asked first, then the one most likely forgotten.
@@ -626,7 +643,7 @@ class Practice:
         answers: dict[str, list[states.Answered]] = {}
         asked: dict[str, set[str]] = {}
         for card, idea, day, rating, at in view.db.execute(
-            f"SELECT card, idea, day, rating, at FROM answer WHERE {_EFFECTIVE} ORDER BY id"
+            f"SELECT card, idea, day, rating, at FROM answer WHERE {_EFFECTIVE} ORDER BY day, id"
         ):
             target = view.resolve(idea)
             answers.setdefault(target, []).append(
@@ -736,7 +753,7 @@ class Practice:
             ).fetchall()
             answered = db.execute(
                 f"SELECT day, rating, at FROM answer WHERE idea IN ({marks}) AND {_EFFECTIVE} "
-                "ORDER BY id DESC",
+                "ORDER BY day DESC, id DESC",
                 ids,
             ).fetchall()
             last = answered[0][2] if answered else ""
@@ -768,6 +785,9 @@ class Practice:
                 history=[PracticeAnswer(day=d, rating=r) for d, r, _ in answered[:20]],
                 claimed=any(k == "claim" and at > last for k, _, _, at in events),
                 cards=sum(view.resolve(c.idea) == idea.id for c in view.cards()),
+                in_anki=sum(
+                    view.resolve(c.idea) == idea.id and c.id in view.sent for c in view.cards()
+                ),
             )
 
     def _event(self, db: sqlite3.Connection, idea: str, kind: str, text: str) -> None:
@@ -865,6 +885,7 @@ class Practice:
                         subject=idea.subject,
                         state=found.state if found else "met",
                         paused=bool(idea.data.get("paused")),
+                        in_anki=card.id in view.sent,
                     )
                 )
             return PracticeMyCards(
@@ -1147,7 +1168,7 @@ class Practice:
                 done = self._done_today(db)
                 for identity in self._plan(view):
                     card = view.card(identity)
-                    if identity not in done and not self._paused(view, card):
+                    if identity not in done and not self._elsewhere(view, card):
                         subject = view.idea(card.idea).subject
                         counts[subject] = counts.get(subject, 0) + 1
         return {
@@ -1175,6 +1196,113 @@ class Practice:
                             {"subject": idea.subject, "title": idea.name, "forgotten": times}
                         )
         return {"often_forgotten": found[:most]}
+
+    # Anki, for the phone: a card sent there is asked only there
+
+    def send_to_anki(
+        self, *, subjects: list[str], ideas: list[str], own: bool, cards_: list[str]
+    ) -> int:
+        """Choose what goes. Returns how many cards are newly asked in Anki."""
+        with self.store.open(write=True) as db:
+            view = _View(db, self.deck)
+            wanted = {view.idea(i).id for i in ideas}
+            added = 0
+            for card in view.cards():
+                if self._elsewhere(view, card):
+                    continue
+                idea = view.idea(card.idea)
+                if (
+                    idea.subject in subjects
+                    or idea.id in wanted
+                    or card.id in cards_
+                    or (own and card.id.startswith(_OWN))
+                ):
+                    added += db.execute(
+                        "INSERT OR IGNORE INTO anki VALUES (?, ?)", (card.id, self._stamp())
+                    ).rowcount
+            return added
+
+    def anki_cards(self) -> PracticeAnki:
+        with self.store.open() as db:
+            view = _View(db, self.deck)
+            found = [c for c in view.cards() if c.id in view.sent]
+            return PracticeAnki(
+                cards=[
+                    PracticeSubjectCard(
+                        card=c.id,
+                        name=view.idea(c.idea).name,
+                        kind=c.kind,
+                        question="" if c.kind == "word" else re.sub(r"\{\w+\}", "…", c.question),
+                    )
+                    for c in found
+                ]
+            )
+
+    def anki_file(self) -> bytes:
+        """Every card that is in Anki now, so that importing again updates them all."""
+        with self.store.open() as db:
+            view = _View(db, self.deck)
+            made: list[anki.Note] = []
+            for card in view.cards():
+                if card.id in view.sent:
+                    idea = view.idea(card.idea)
+                    made += anki.notes(card, idea.name, idea.subject)
+        if not made:
+            raise PracticeError("Choose what to send first.")
+        return anki.package(made)
+
+    def take_back(self, card: str = "") -> None:
+        """Ask it here again. It stays in Anki until the person removes it there."""
+        with self.store.open(write=True) as db:
+            if card:
+                db.execute("DELETE FROM anki WHERE card=?", (card,))
+            else:
+                db.execute("DELETE FROM anki")
+            db.execute("DELETE FROM plan WHERE day=?", (self._today().isoformat(),))
+
+    def bring_back(self, source: anki.Anki) -> PracticeBroughtBack:
+        """Only the reviews of cards that are in Anki now. The same one counts once."""
+        with self.store.open() as db:
+            sent = {c for (c,) in db.execute("SELECT card FROM anki")}
+        if not sent:
+            raise PracticeError("No card is in Anki.")
+        reviews, there = source.reviews(sent)
+        result = PracticeBroughtBack(answers=0, missing=len(sent - there))
+        zone = self.clock().tzinfo
+        with self.store.open(write=True) as db:
+            view = _View(db, self.deck)
+            changed: set[str] = set()
+            for review in reviews:
+                if review.card not in view.sent:
+                    continue
+                try:
+                    card = view.card(review.card)
+                except PracticeError:
+                    continue
+                # One a day for each card: the first press, which shows what was remembered.
+                day = review.at.astimezone(zone).date().isoformat()
+                if db.execute(
+                    "SELECT 1 FROM answer WHERE card=? AND day=? AND via='anki'", (card.id, day)
+                ).fetchone():
+                    continue
+                db.execute(
+                    "INSERT INTO answer"
+                    " (card, idea, turn, at, day, response, correct, gave_up, rating, via)"
+                    " VALUES (?, ?, ?, ?, ?, '', NULL, 0, ?, 'anki')",
+                    (
+                        card.id,
+                        card.idea,
+                        self._turn(db, card.id),
+                        review.at.isoformat(timespec="microseconds"),
+                        day,
+                        review.rating,
+                    ),
+                )
+                changed.add(card.id)
+                result.answers += 1
+            for identity in changed:
+                self._replay(db, identity)
+        return result
 
     # Out and in
 

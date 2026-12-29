@@ -110,7 +110,6 @@ test(
           .getByRole("navigation", { name: "Practice" })
           .getByRole("button", { name })
           .click();
-      const menu = page.getByRole("dialog", { name: "Selected text" });
 
       await tab("Helpers");
       await page

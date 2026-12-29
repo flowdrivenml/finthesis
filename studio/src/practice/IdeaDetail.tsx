@@ -32,6 +32,7 @@ export default function IdeaDetail({
   const path = (action = "") =>
     "/practice/ideas/" + encodeURIComponent(found.data?.id ?? id) + action;
   const claim = useChange(() => [path("/claim")]);
+  const send = useChange(() => ["/practice/anki/send", { ideas: [id] }]);
   const save = useChange((body: object) => [path(), body]);
   const apply = useChange((body: object) => [path("/use"), body]);
   const merge = useChange(
@@ -67,17 +68,21 @@ export default function IdeaDetail({
         </p>
         <p className="muted">{why(idea)}</p>
         {idea.claimed && <p className="muted">{t.claimed}</p>}
+        {!!idea.in_anki && <p className="muted">{t.inAnkiNow(idea.in_anki)}</p>}
       </div>
       <div className="row">
         <button
           className="primary"
-          disabled={!idea.cards}
+          disabled={idea.cards === (idea.in_anki ?? 0)}
           onClick={() => go({ tab: "", of: idea.id, from: "known" })}
         >
           {t.askNow}
         </button>
         {idea.state !== "known" && idea.state !== "used" && !idea.claimed && (
           <button onClick={() => claim.mutate()}>{t.claim}</button>
+        )}
+        {idea.cards > (idea.in_anki ?? 0) && (
+          <button onClick={() => send.mutate()}>{t.ankiSend}</button>
         )}
       </div>
       {error && <p role="alert">{error.message}</p>}

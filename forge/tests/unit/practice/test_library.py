@@ -277,6 +277,7 @@ def test_a_file_from_stage_one_gains_the_new_column(practice: Practice, clock: C
     with sqlite3.connect(practice.store.path) as db:
         db.execute("ALTER TABLE answer DROP COLUMN via")
         db.execute("DROP TABLE waiting")
+        db.execute("DROP TABLE anki")
         db.execute("PRAGMA user_version = 1")
     fresh = Practice(practice.store.path.parent, clock=clock)
     assert len(fresh.idea("spread").history) == 1

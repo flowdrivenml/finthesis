@@ -18,7 +18,7 @@ from tempfile import TemporaryDirectory
 
 from .errors import PracticeError
 
-VERSION = 3
+VERSION = 4
 # Each step takes a file from the version before it. Never edit a shipped step.
 _STEPS: dict[int, str] = {
     1: """
@@ -56,6 +56,9 @@ _STEPS: dict[int, str] = {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         data TEXT NOT NULL, origin TEXT NOT NULL, at TEXT NOT NULL
     )
+    """,
+    4: """
+    CREATE TABLE anki (card TEXT PRIMARY KEY, at TEXT NOT NULL)
     """,
 }
 

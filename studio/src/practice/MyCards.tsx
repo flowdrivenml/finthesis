@@ -17,6 +17,7 @@ import {
   type Notes,
   type Subjects,
 } from "./model";
+import AnkiPanel from "./AnkiPanel";
 import Inbox from "./Inbox";
 import StudyForm from "./StudyForm";
 import { stateName, t } from "./texts";
@@ -56,6 +57,7 @@ export default function MyCards({ go }: { go: Go }) {
       </section>
       <div className="stack">
         <NoteList go={go} />
+        <AnkiPanel />
         <Move />
       </div>
     </div>
@@ -163,6 +165,10 @@ function Own({ card, go }: { card: Mine; go: Go }) {
     { paused: !card.paused },
   ]);
   const remove = useChange(() => ["/practice/ideas/" + card.id + "/remove"]);
+  const takeBack = useChange(() => [
+    "/practice/anki/take-back",
+    { card: card.card },
+  ]);
   if (editing)
     return (
       <li>
@@ -174,7 +180,11 @@ function Own({ card, go }: { card: Mine; go: Go }) {
       <div className="between">
         <strong>{card.question || card.name}</strong>
         <span className={"pr-" + card.state}>
-          {card.paused ? t.paused : stateName[card.state]}
+          {card.in_anki
+            ? t.inAnki
+            : card.paused
+              ? t.paused
+              : stateName[card.state]}
         </span>
       </div>
       <span className="muted pr-text">{card.answer || t.noAnswerYet}</span>
@@ -184,9 +194,15 @@ function Own({ card, go }: { card: Mine; go: Go }) {
         </a>
       )}
       <div className="row">
-        <button onClick={() => go({ tab: "", card: card.card, from: "mine" })}>
-          {t.askNow}
-        </button>
+        {card.in_anki ? (
+          <button onClick={() => takeBack.mutate()}>{t.takeBack}</button>
+        ) : (
+          <button
+            onClick={() => go({ tab: "", card: card.card, from: "mine" })}
+          >
+            {t.askNow}
+          </button>
+        )}
         <button onClick={() => edit(true)}>{t.edit}</button>
         <button disabled={pause.isPending} onClick={() => pause.mutate()}>
           {card.paused ? t.resume : t.pause}

@@ -5135,6 +5135,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/practice/anki": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Anki Cards */
+        get: operations["anki_cards_api_v1_practice_anki_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/anki/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send */
+        post: operations["send_api_v1_practice_anki_send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/anki/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Anki File */
+        get: operations["anki_file_api_v1_practice_anki_file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/anki/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take Back */
+        post: operations["take_back_api_v1_practice_anki_take_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/anki/bring-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring Back */
+        post: operations["bring_back_api_v1_practice_anki_bring_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/practice/export": {
         parameters: {
             query?: never;
@@ -12969,6 +13054,11 @@ export interface components {
             /** Id */
             id: string;
         };
+        /** PracticeAnki */
+        PracticeAnki: {
+            /** Cards */
+            cards: components["schemas"]["PracticeSubjectCard"][];
+        };
         /** PracticeAnswer */
         PracticeAnswer: {
             /** Day */
@@ -13013,6 +13103,13 @@ export interface components {
              * @default
              */
             text: string;
+        };
+        /** PracticeBroughtBack */
+        PracticeBroughtBack: {
+            /** Answers */
+            answers: number;
+            /** Missing */
+            missing: number;
         };
         /** PracticeCardFields */
         PracticeCardFields: {
@@ -13278,6 +13375,11 @@ export interface components {
             claimed: boolean;
             /** Cards */
             cards: number;
+            /**
+             * In Anki
+             * @default 0
+             */
+            in_anki: number;
         };
         /**
          * PracticeIdeaFields
@@ -13413,6 +13515,11 @@ export interface components {
             state: components["schemas"]["forge__practice__states__State"];
             /** Paused */
             paused: boolean;
+            /**
+             * In Anki
+             * @default false
+             */
+            in_anki: boolean;
         };
         /** PracticeModel */
         PracticeModel: {
@@ -13589,6 +13696,20 @@ export interface components {
             /** Subject */
             subject: string;
             state: components["schemas"]["forge__practice__states__State"];
+        };
+        /** PracticeSend */
+        PracticeSend: {
+            /** Subjects */
+            subjects?: string[];
+            /** Ideas */
+            ideas?: string[];
+            /** Cards */
+            cards?: string[];
+            /**
+             * Own
+             * @default false
+             */
+            own: boolean;
         };
         /** PracticeStudied */
         PracticeStudied: {
@@ -26010,6 +26131,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    anki_cards_api_v1_practice_anki_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeAnki"];
+                };
+            };
+        };
+    };
+    send_api_v1_practice_anki_send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeSend"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    anki_file_api_v1_practice_anki_file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    take_back_api_v1_practice_anki_take_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_back_api_v1_practice_anki_bring_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeBroughtBack"];
                 };
             };
         };

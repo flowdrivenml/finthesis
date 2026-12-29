@@ -140,6 +140,19 @@ The following areas represent longer-term development objectives. Their implemen
 - Extend existing study and result comparisons across research projects.
 - Interactive visualization and reporting.
 
+## Practice
+
+Practice keeps a map of what you know, worked out only from your own answers. These are not built.
+
+- **Notion.** For reading and writing notes, not for practising. Decided: notes go there and back over your own connection, and a line marked "learn this" becomes an idea. Open: which side wins when both changed.
+- **Phone.** Decided: Anki first. An app of its own only if that is not enough.
+- **Other systems.** Try it on Windows, macOS, Linux, iPhone and Android. The rules about states and dates do not depend on the page, so another app could use them.
+- **More languages** for Studio. The texts of Practice stand in one file.
+- **Looking in your notebooks**, to suggest "you use `argmin` in three notebooks, do you want to check it?". Decided: only after a click, only as a suggestion, never changing a state. Open: how to tell real use from a name that merely appears.
+- **Reading a formula from a picture** of a paper. Today it can be pasted as LaTeX.
+- **Sharing cards** with other people.
+- **A server for coding agents** (MCP). Today they use `ft practice`, which cannot answer, grade or keep a card.
+
 ## Development principles
 
 1. Preserve financial identity, data integrity, and chronological consistency throughout the research pipeline.

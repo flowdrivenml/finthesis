@@ -80,7 +80,7 @@ also = ["bare except"]
 id = "bugs-look-ahead"
 idea = "look-ahead"
 kind = "mistake"
-question = "This test looks into the future. Which line does it? Click it."
+question = "This test looks into the future. Which line does it?"
 answer = "Line 3."
 lines = ["ret = close / close.shift(1) - 1", "signal = (ret > 0).astype(int)", "profit = signal * ret"]
 right = 2

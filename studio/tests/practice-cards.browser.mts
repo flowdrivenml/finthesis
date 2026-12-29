@@ -168,6 +168,26 @@ test(
       await nav.getByRole("link", { name: "Practice", exact: true }).click();
       await tab("My cards");
 
+      // To Anki: a file to import, asked only there, and taken back.
+      const phone = page.getByRole("region", { name: "Anki, for your phone" });
+      await phone.getByRole("checkbox", { name: "Your own cards" }).check();
+      await phone.getByRole("button", { name: "Send to Anki" }).click();
+      await phone.getByText(/cards? (is|are) in Anki/).waitFor();
+      await page.getByText("In Anki", { exact: true }).first().waitFor();
+      const [deck] = await Promise.all([
+        page.waitForEvent("download"),
+        phone.getByRole("link", { name: "Download the file for Anki" }).click(),
+      ]);
+      const bytes = await readFile(await deck.path());
+      assert.equal(bytes.subarray(0, 2).toString(), "PK");
+      await phone.scrollIntoViewIfNeeded();
+      await shot("anki");
+      await phone.getByText("Cards in Anki").click();
+      await phone.getByRole("button", { name: "Take all back" }).click();
+      await phone
+        .getByRole("link", { name: "Download the file for Anki" })
+        .waitFor({ state: "detached" });
+
       // Out to a file, and the same file back in adds nothing.
       const [download] = await Promise.all([
         page.waitForEvent("download"),

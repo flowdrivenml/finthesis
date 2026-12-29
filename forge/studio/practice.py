@@ -9,9 +9,12 @@ from collections.abc import Callable
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from forge.practice.anki import Anki
 from forge.practice.errors import PracticeError
 from forge.practice.helpers import Action, Helpers
 from forge.practice.models import (
+    PracticeAnki,
+    PracticeBroughtBack,
     PracticeCardFields,
     PracticeExplained,
     PracticeHelp,
@@ -28,6 +31,7 @@ from forge.practice.models import (
     PracticeNoteFields,
     PracticeNotes,
     PracticeQuestion,
+    PracticeSend,
     PracticeStudied,
     PracticeStudy,
     PracticeSubjects,
@@ -102,9 +106,12 @@ class PracticeKey(_Body):
     key: str
 
 
-def router(practice: Practice, helpers: Helpers | None = None) -> APIRouter:
+def router(
+    practice: Practice, helpers: Helpers | None = None, anki: Anki | None = None
+) -> APIRouter:
     api = APIRouter(prefix="/practice")
     chosen = helpers or Helpers(practice)
+    phone = anki or Anki()
 
     def safely[Result](work: Callable[[], Result]) -> Result:
         # Not 409: Studio reads that as a question about the database.
@@ -289,6 +296,34 @@ def router(practice: Practice, helpers: Helpers | None = None) -> APIRouter:
         return safely(
             lambda: chosen.ask(body.action, card=body.card, turn=body.turn, text=body.text)
         )
+
+    @api.get("/anki")
+    def anki_cards() -> PracticeAnki:
+        return safely(practice.anki_cards)
+
+    @api.post("/anki/send")
+    def send(body: PracticeSend) -> int:
+        return safely(
+            lambda: practice.send_to_anki(
+                subjects=body.subjects, ideas=body.ideas, own=body.own, cards_=body.cards
+            )
+        )
+
+    @api.get("/anki/file")
+    def anki_file() -> Response:
+        return Response(
+            safely(practice.anki_file),
+            media_type="application/octet-stream",
+            headers={"Content-Disposition": 'attachment; filename="finthesis-practice.apkg"'},
+        )
+
+    @api.post("/anki/take-back")
+    def take_back(body: PracticeAsk) -> None:
+        safely(lambda: practice.take_back(body.card))
+
+    @api.post("/anki/bring-back")
+    def bring_back() -> PracticeBroughtBack:
+        return safely(lambda: practice.bring_back(phone))
 
     @api.get("/export")
     def export() -> Response:

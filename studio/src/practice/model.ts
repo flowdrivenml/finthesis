@@ -25,6 +25,8 @@ export type Suggested = Schema["PracticeSuggested"];
 export type Helpers = Schema["PracticeHelpers"];
 export type Models = Schema["PracticeModels"];
 export type Help = Schema["PracticeHelp"];
+export type AnkiCards = Schema["PracticeAnki"];
+export type BroughtBack = Schema["PracticeBroughtBack"];
 export type Go = (changes: Record<string, string>) => void;
 
 /** A change, after which everything Practice shows is read again. */

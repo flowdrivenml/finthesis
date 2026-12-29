@@ -351,6 +351,48 @@ export const t = {
   copyPrompt: "Copy a prompt",
   copied: "Copied.",
   copyFailed: "Could not copy. Select the text above instead.",
+
+  anki: "Anki, for your phone",
+  ankiNote:
+    "Optional. A card you send to Anki is asked only there, so it is never asked twice.",
+  ankiChoose: "What to send",
+  ankiOwn: "Your own cards",
+  ankiSend: "Send to Anki",
+  inAnki: "In Anki",
+  inAnkiCount: (count: number) =>
+    count === 1 ? "1 card is in Anki." : `${count} cards are in Anki.`,
+  ankiFile: "Download the file for Anki",
+  ankiImport:
+    "Open it in Anki. A new file later updates the same cards and does not double them. A question with new numbers each time is there as three fixed examples.",
+  ankiAnswers: "Bring answers back",
+  ankiAnswersNote:
+    "Sync your phone with Anki on this computer, keep Anki open, then press the button. It needs the AnkiConnect add-on. Add-ons are other people’s programs: decide for yourself. Studio does not install it, only reads your FinThesis cards, and never asks for your AnkiWeb password.",
+  ankiAddOn: "The AnkiConnect add-on on AnkiWeb",
+  ankiBring: "Bring answers back",
+  ankiBrought: (answers: number, missing: number) =>
+    [
+      answers === 1
+        ? "1 new answer came back."
+        : `${answers} new answers came back.`,
+      ...(missing
+        ? [
+            missing === 1
+              ? "1 card is not in Anki."
+              : `${missing} cards are not in Anki.`,
+          ]
+        : []),
+    ].join(" "),
+  ankiButtons:
+    "Again counts as Forgot, Hard as Hard, Good and Easy as Knew it. Of several presses on one day, only the first counts.",
+  ankiList: "Cards in Anki",
+  ankiRemove:
+    "A card you take back is asked here again. Remove it in Anki too, or it is asked in both places.",
+  takeBack: "Take back",
+  takeAllBack: "Take all back",
+  inAnkiNow: (count: number) =>
+    count === 1
+      ? "1 of its questions is in Anki. Manage it under “My cards”."
+      : `${count} of its questions are in Anki. Manage them under “My cards”.`,
 } as const;
 
 export const gigabytes = (bytes: number) =>
