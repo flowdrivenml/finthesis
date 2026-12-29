@@ -100,7 +100,7 @@ Rust, SQL, Python scripts and your own commands run beside notebooks today. Not 
 - **A profiling page.** `perf` and Hotspot are listed in **Apps**.
 - **Editor plugins.**
 - **Windows and macOS.** Running and stopping programs rely on Linux.
-- **Remember this.** Adding a fixed mistake to what you practise waits for that feature to be part of the main branch.
+- **Remember this.** After a fixed mistake, opening **Add to study** with the code and the reason. Practice joined the main branch while this was being built, so it is not connected yet.
 
 ## Future research directions
 
