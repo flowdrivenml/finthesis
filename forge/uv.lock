@@ -1080,6 +1080,7 @@ studio = [
     { name = "altair" },
     { name = "duckdb" },
     { name = "fastapi" },
+    { name = "fsrs" },
     { name = "ipykernel" },
     { name = "jupyterlab" },
     { name = "jupyterlab-code-formatter" },
@@ -1134,6 +1135,7 @@ requires-dist = [
     { name = "fastapi", marker = "extra == 'studio'", specifier = ">=0.120,<1" },
     { name = "finthesis", extras = ["lab"], marker = "extra == 'studio'" },
     { name = "finthesis", extras = ["tracking"], marker = "extra == 'studio'" },
+    { name = "fsrs", marker = "extra == 'studio'", specifier = ">=6.3,<7" },
     { name = "httpx" },
     { name = "ipykernel", marker = "extra == 'lab'", specifier = ">=7.4.0" },
     { name = "ipykernel", marker = "extra == 'research-runtime'", specifier = ">=7.4.0" },
@@ -1373,6 +1375,18 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/89/76/c615883b7b521ead2944bb3480398cbb07e12b7b4e4d073d3752eb721558/frozenlist-1.8.0-cp314-cp314t-win_amd64.whl", hash = "sha256:06be8f67f39c8b1dc671f5d83aaefd3358ae5cdcf8314552c57e7ed3e6475bdd", size = 49451, upload-time = "2025-10-06T05:37:53.425Z" },
     { url = "https://files.pythonhosted.org/packages/e0/a3/5982da14e113d07b325230f95060e2169f5311b1017ea8af2a29b374c289/frozenlist-1.8.0-cp314-cp314t-win_arm64.whl", hash = "sha256:102e6314ca4da683dca92e3b1355490fed5f313b768500084fbe6371fddfdb79", size = 42507, upload-time = "2025-10-06T05:37:54.513Z" },
     { url = "https://files.pythonhosted.org/packages/9a/9a/e35b4a917281c0b8419d4207f4334c8e8c5dbf4f3f5f9ada73958d937dcc/frozenlist-1.8.0-py3-none-any.whl", hash = "sha256:0c18a16eab41e82c295618a77502e17b195883241c563b00f0aa5106fc4eaa0d", size = 13409, upload-time = "2025-10-06T05:38:16.721Z" },
+]
+
+[[package]]
+name = "fsrs"
+version = "6.3.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e7/9c/3e13e3ada6a137d308652fb21b9d759c0ca1c1c878f5777cad1e40015134/fsrs-6.3.5.tar.gz", hash = "sha256:36b325b4933bc889d39700da04297abbad0745422c33581964d7a391f969c8b7", size = 34494, upload-time = "2026-12-28T11:52:12.945Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ea/c9/7531bd861c0ace78f3c6a843eb17b1ef205329413528aa3301105db9f7c7/fsrs-6.3.5-py3-none-any.whl", hash = "sha256:00a8b8e8e78f48e7c7d7c00c4ecb605979f09f9aafeb4923ee92d426dc89bdd9", size = 23100, upload-time = "2026-12-28T11:52:11.785Z" },
 ]
 
 [[package]]

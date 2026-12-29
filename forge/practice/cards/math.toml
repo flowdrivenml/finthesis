@@ -1,0 +1,127 @@
+version = 1
+
+[[idea]]
+id = "scientific-notation"
+name = "Scientific notation"
+also = ["e notation"]
+
+[[idea]]
+id = "basis-point"
+name = "Basis point"
+also = ["bp", "bps"]
+
+[[idea]]
+id = "mean-bar"
+name = "Mean (x with a bar)"
+also = ["x bar", "x̄", "average"]
+
+[[idea]]
+id = "sum-sign"
+name = "Sum sign"
+also = ["Σ", "sigma"]
+
+[[idea]]
+id = "argmin"
+name = "argmin"
+also = ["arg min"]
+first = ["sum-sign"]
+
+[[card]]
+id = "math-sci-percent"
+idea = "scientific-notation"
+kind = "number"
+question = "How much is {x} in percent?"
+answer = "{percent}%, or {decimal} as a plain number."
+maker = "sci-percent"
+more = "The number after e- says how many places the point moves left. For percent, move it two places back."
+
+[[card]]
+id = "math-sci-plain"
+idea = "scientific-notation"
+kind = "number"
+question = "Write {x} as a plain number."
+answer = "{plain}"
+maker = "sci-plain"
+more = "e6 moves the point six places right. e-4 moves it four places left."
+
+[[card]]
+id = "math-bps"
+idea = "basis-point"
+kind = "number"
+question = "How much is {n} basis points in percent?"
+answer = "{percent}%"
+maker = "bps-percent"
+more = "One basis point is 0.01%. Mixing up 0.01 and 0.01% is a factor of a hundred."
+
+[[card]]
+id = "math-mean"
+idea = "mean-bar"
+kind = "formula"
+question = "What does this formula say?"
+answer = "Add up all the values and divide by how many there are. x̄ is their average."
+formula = '\bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i'
+more = "The bar is about the data you have. It is not the true mean of everything that could have happened."
+[[card.part]]
+tex = '\bar{x}'
+say = "x bar"
+means = "The average of the values of x in your data."
+[[card.part]]
+tex = "="
+say = "equals"
+means = "The left side is worked out as the right side says."
+[[card.part]]
+tex = '\frac{1}{n}'
+say = "one over n"
+means = "Divide by n, the number of values."
+[[card.part]]
+tex = '\sum_{i=1}^{n}'
+say = "sum from i equals 1 to n"
+means = "Add up what follows, for i from 1 to n."
+[[card.part]]
+tex = "x_i"
+say = "x i"
+means = "The value number i."
+
+[[card]]
+id = "math-sum-code"
+idea = "sum-sign"
+kind = "code"
+question = "Which line adds up the squared misses?"
+answer = "((y - X @ b) ** 2).sum()"
+formula = '\sum_{i=1}^{n} \left(y_i - x_i^{\top} b\right)^2'
+options = ["((y - X @ b) ** 2).sum()", "((y - X @ b).sum()) ** 2", "np.abs(y - X @ b).sum()"]
+right = 0
+more = "The square is inside the sum, so square first. Adding first lets +5 and −5 cancel."
+
+[[card]]
+id = "math-argmin"
+idea = "argmin"
+kind = "formula"
+question = "What does this formula say?"
+answer = "Find the β whose predictions miss the real values by the least, when every miss is squared and added up. This is ordinary least squares."
+formula = '\hat{\beta} = \operatorname*{arg\,min}_{\beta} \sum_{i=1}^{n} \left(y_i - x_i^{\top}\beta\right)^2'
+more = "argmin gives back the β that makes the sum smallest, not the smallest sum itself. Here β means regression weights."
+[[card.part]]
+tex = '\hat{\beta}'
+say = "beta hat"
+means = "The estimate of β. The hat means worked out from data."
+[[card.part]]
+tex = '\operatorname*{arg\,min}_{\beta}'
+say = "arg min over beta"
+means = "The β for which what follows is smallest."
+[[card.part]]
+tex = '\sum_{i=1}^{n}'
+say = "sum from i equals 1 to n"
+means = "Add up what follows for every row, from 1 to n."
+[[card.part]]
+tex = "y_i"
+say = "y i"
+means = "What really happened in row i."
+[[card.part]]
+tex = 'x_i^{\top}\beta'
+say = "x i transposed times beta"
+means = "The prediction for row i: the numbers known for that row, each times its weight, added up."
+[[card.part]]
+tex = '(\cdot)^2'
+say = "squared"
+means = "Square each miss, so big ones count more and signs do not cancel."

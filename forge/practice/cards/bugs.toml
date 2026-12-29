@@ -1,0 +1,16 @@
+version = 1
+
+[[idea]]
+id = "look-ahead"
+name = "Looking into the future"
+also = ["look-ahead bias", "lookahead"]
+
+[[card]]
+id = "bugs-look-ahead"
+idea = "look-ahead"
+kind = "mistake"
+question = "This test looks into the future. Which line does it? Click it."
+answer = "The third line earns today's return with a signal that needs today's close."
+lines = ["ret = close / close.shift(1) - 1", "signal = (ret > 0).astype(int)", "profit = signal * ret"]
+right = 2
+more = "Use signal.shift(1) * ret, so you act on what you knew the day before."

@@ -1,0 +1,161 @@
+"""What Practice shows. Plain data, with no page and no server in it."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from .cards import Kind, Part
+from .states import Rating, Reason, State
+
+type MetKind = Literal["", "paper", "article", "notebook", "card set", "agent"]
+
+
+class PracticeChoice(BaseModel):
+    rating: Rating
+    days: int
+    date: str
+
+
+class PracticeReveal(BaseModel):
+    response: str
+    gave_up: bool
+    correct: bool | None  # None: the person compares and judges
+    answer: str
+    more: str = ""
+    right: int = -1
+    source: str = ""
+    source_name: str = ""
+    choices: list[PracticeChoice]
+
+
+class PracticeQuestion(BaseModel):
+    card: str
+    turn: int
+    idea: str
+    name: str
+    subject: str
+    kind: Kind
+    # Empty for the person's own idea without a question of its own.
+    question: str
+    formula: str = ""
+    parts: list[Part] = []
+    code: str = ""
+    options: list[str] = []
+    lines: list[str] = []
+    unit: str = ""
+    reverse: bool = False  # a word card asked from its meaning
+    new: bool
+    reveal: PracticeReveal | None = None
+
+
+class PracticeItem(BaseModel):
+    card: str
+    idea: str
+    name: str
+    kind: Kind
+    done: bool
+    rating: Rating | None = None
+    days: int = 0  # until it returns
+
+
+class PracticeHand(BaseModel):
+    task: str
+    done: bool
+
+
+class PracticeToday(BaseModel):
+    day: str
+    items: list[PracticeItem]
+    question: PracticeQuestion | None
+    hand: PracticeHand
+    can_undo: bool
+
+
+class PracticeWhy(BaseModel):
+    reason: Reason
+    times: int
+    span_days: int
+    ago_days: int
+
+
+class PracticeRow(BaseModel):
+    id: str
+    name: str
+    subject: str
+    state: State
+
+
+class PracticeIdeas(BaseModel):
+    ideas: list[PracticeRow]
+    total: int  # that match, though only a page of them is sent
+    counts: dict[str, int]  # by state, before the state filter
+
+
+class PracticeUse(BaseModel):
+    kind: Literal["example", "used"]
+    text: str
+    day: str
+
+
+class PracticeAnswer(BaseModel):
+    day: str
+    rating: Rating
+
+
+class PracticeIdea(PracticeRow):
+    why: PracticeWhy
+    builtin: bool
+    also: list[str]
+    words: str
+    met_kind: MetKind
+    met: str
+    link: str
+    question: str
+    first: list[PracticeRow]
+    merged: list[PracticeRow]
+    uses: list[PracticeUse]
+    history: list[PracticeAnswer]
+    claimed: bool  # said to be known, and not asked since
+    cards: int
+
+
+class PracticeIdeaFields(BaseModel):
+    """What the person writes about an idea. A missing field stays as it was."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    subject: str | None = None
+    also: list[str] | None = Field(default=None, max_length=10)
+    words: str | None = Field(default=None, max_length=2000)
+    met_kind: MetKind | None = None
+    met: str | None = Field(default=None, max_length=200)
+    link: str | None = Field(default=None, max_length=500, pattern=r"^(https?://\S*)?$")
+    question: str | None = Field(default=None, max_length=300)
+    first: list[str] | None = Field(default=None, max_length=10)
+
+
+class PracticeSubjectCard(BaseModel):
+    card: str
+    name: str
+    kind: Kind
+
+
+class PracticeSubject(BaseModel):
+    id: str
+    name: str
+    on: bool
+    known: int
+    shaky: int  # learning or fading
+    new: int
+    cards: list[PracticeSubjectCard]
+
+
+class PracticeSubjects(BaseModel):
+    subjects: list[PracticeSubject]
+    badge: bool  # the quiet number in the sidebar
+
+
+class PracticeWaiting(BaseModel):
+    waiting: int

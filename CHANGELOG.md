@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Practice** in Studio asks a few questions a day and keeps a map of what you know, worked out only from your own answers. It needs no account, model or internet, and stays on this computer.
 - **My data** is a page of its own in Studio. It shows what you downloaded or added yourself, by market, kind, source or project, with the days you have and the days that are missing. Get only missing days, look for newer ones, find moved files, and delete some days, one format or everything. FinThesis deletes only files that it downloaded or made. Older datasets stay under **Datasets**.
 - **Instruments** has a quick button on every row to get its data, a panel with what there is and what you have, saved instruments, and data for several at once. The size and dates are shown before anything is downloaded.
 - **What’s inside** says in plain words what a source's files are before you download them: the package, what one row is, every column with its unit, the time, and known traps. After **Check the size** it also says how many rows to expect and whether your memory is enough.

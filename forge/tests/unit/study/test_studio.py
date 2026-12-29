@@ -21,9 +21,9 @@ def test_a_saved_sidebar_gets_study_once_beside_papers() -> None:
     saved = Layout(sections=[SidebarSection(id="mine", name="Mine", tools=["papers", "news"])])
     seen = {"data-sources", "my-data", "instruments"}
     assert offer(saved, seen).sections == [
-        SidebarSection(id="mine", name="Mine", tools=["papers", "study", "news"])
+        SidebarSection(id="mine", name="Mine", tools=["papers", "study", "practice", "news"])
     ]
-    assert offer(saved, seen | {"study"}) == saved
+    assert offer(saved, seen | {"study", "practice"}) == saved
     assert saved.sections is not None and saved.sections[0].tools == ["papers", "news"]
 
 

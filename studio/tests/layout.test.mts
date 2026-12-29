@@ -33,6 +33,7 @@ test("the default sidebar matches the agreed tools", () => {
           "discover",
           "papers",
           "study",
+          "practice",
           "news",
         ],
       ],

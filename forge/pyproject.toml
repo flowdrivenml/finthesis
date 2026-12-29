@@ -34,7 +34,7 @@ tracking = ["finthesis[tracking]"]
 
 
 [project.optional-dependencies]
-studio = ["finthesis[lab]", "finthesis[tracking]", "fastapi>=0.120,<1", "uvicorn>=0.34,<1", "websockets>=14", "keyring>=25"]
+studio = ["finthesis[lab]", "finthesis[tracking]", "fastapi>=0.120,<1", "uvicorn>=0.34,<1", "websockets>=14", "keyring>=25", "fsrs>=6.3,<7"]
 research-runtime = [
     "marimo[lsp]>=0.26.1,<0.27",
     "ipykernel>=7.4.0",
@@ -99,6 +99,7 @@ only-include = [
   "features",
   "instruments", "getdata",
   "study",
+  "practice",
   "lab",
   "cli",
   "studio",

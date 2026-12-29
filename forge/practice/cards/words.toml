@@ -1,0 +1,25 @@
+version = 1
+
+[[idea]]
+id = "robust-to"
+name = "robust to"
+
+[[idea]]
+id = "conditional-on"
+name = "conditional on"
+
+[[card]]
+id = "words-robust"
+idea = "robust-to"
+kind = "word"
+question = "robust to"
+answer = "Still holds when that thing changes, or is not much disturbed by it."
+more = "“Results are robust to outliers.” It does not say the result is right, only that this change does not overturn it."
+
+[[card]]
+id = "words-conditional"
+idea = "conditional-on"
+kind = "word"
+question = "conditional on"
+answer = "Given that something is known or true: looking only at those cases."
+more = "“The mean return conditional on high volume.” Conditional on A does not mean caused by A."

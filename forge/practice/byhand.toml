@@ -1,0 +1,12 @@
+version = 1
+# One small task a day, about 15 minutes, done without an agent. Nobody checks.
+tasks = [
+  "Write a function that finds the biggest drop from a high in a list of prices. No agent, 15 minutes.",
+  "Work out on paper the mean and standard deviation of 2, 4, 4, 4, 5, 5, 7, 9. Then check with code.",
+  "Write a function that turns a list of prices into simple returns, without any library.",
+  "Draw how an order book changes when a market buy order is bigger than the best ask.",
+  "Read one formula in a paper and write it out in words, one part at a time.",
+  "Write a SQL query that counts the trades in each day of a table. No agent.",
+  "Explain to yourself, out loud, what your last backtest assumed about fees.",
+  "Write a loop that keeps a moving average of the last 20 values without adding them all again.",
+]

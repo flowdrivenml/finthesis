@@ -20,5 +20,10 @@ export default defineConfig({
       },
     },
   ],
-  build: { outDir: "../forge/studio/assets", emptyOutDir: true },
+  build: {
+    outDir: "../forge/studio/assets",
+    emptyOutDir: true,
+    // Studio's content policy loads fonts from files only, never from data URLs.
+    assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
+  },
 });

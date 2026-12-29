@@ -1,0 +1,20 @@
+version = 1
+
+[[idea]]
+id = "cumulative-product"
+name = "Running product"
+also = ["cumprod"]
+
+[[card]]
+id = "code-cumprod"
+idea = "cumulative-product"
+kind = "code"
+question = "What does this code give?"
+answer = "The growth of 1 unit of money after each period."
+code = '''
+r = np.array([0.10, -0.10, 0.05])
+wealth = np.cumprod(1 + r)
+'''
+options = ["The growth of 1 unit of money after each period", "The sum of the returns up to each period", "The average return up to each period"]
+right = 0
+more = "Returns multiply. Up 10% then down 10% leaves you 1% lower, not where you started."

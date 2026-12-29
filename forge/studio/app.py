@@ -19,6 +19,7 @@ from forge.application.controller import Controller
 from forge.lab.discovery import Discovery
 from forge.lab.news.service import News
 from forge.lab.papers.service import Papers
+from forge.practice.service import Practice
 from forge.shared.database.connection import database_environment, pinned_registry
 from forge.shared.database.status import DatabaseInspectionError, inspect_database
 from forge.shared.errors import FinThesisError
@@ -43,6 +44,7 @@ from forge.studio import (
     my_dataset,
     operations,
     order,
+    practice,
     profile_routes,
     project_import,
     recovery,
@@ -353,6 +355,7 @@ def create_app(
     app.include_router(news_routes.router(news, context), prefix=API)
     app.include_router(paper_routes.router(papers, context), prefix=API)
     app.include_router(study.router(papers, context), prefix=API)
+    app.include_router(practice.router(Practice()), prefix=API)
     app.include_router(environments.router(context), prefix=API)
     app.include_router(templates.router(context), prefix=API)
     app.include_router(template_preferences.router(context), prefix=API)

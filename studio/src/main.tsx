@@ -42,7 +42,7 @@ import { HelpMenu } from "./HelpMenu";
 import { Report } from "./Report";
 
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
-  "./{AddData,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,Apps,Papers,News,DataSources,GetData,MyData,Instruments,Study}.tsx",
+  "./{AddData,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,Apps,Papers,News,DataSources,GetData,MyData,Instruments,Study,Practice}.tsx",
 );
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),
@@ -380,6 +380,7 @@ function Studio({ context }: { context: Context }) {
                       "news",
                       "instruments",
                       "study",
+                      "practice",
                       "my-data",
                     ].includes(page)
                       ? page

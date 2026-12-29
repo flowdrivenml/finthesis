@@ -18,6 +18,7 @@ import PinnedNav from "./PinnedNav";
 import DataSourcesMenu from "./DataSourcesMenu";
 import Flyout from "./discover/Flyout";
 import SidebarExtras from "./SidebarExtras";
+import PracticeCount from "./practice/Count";
 import "./Sidebar.css";
 
 type Props = {
@@ -65,6 +66,7 @@ export default function Sidebar(props: Props) {
     >
       <Icon />
       <span>{name}</span>
+      {id === "practice" && <PracticeCount />}
     </a>
   );
   const drop = (section: string, before?: string) => ({

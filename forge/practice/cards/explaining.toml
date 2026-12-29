@@ -1,0 +1,14 @@
+version = 1
+
+[[idea]]
+id = "explain-correlation"
+name = "Explaining correlation"
+also = ["correlation"]
+
+[[card]]
+id = "explaining-correlation"
+idea = "explain-correlation"
+kind = "say"
+question = "Tell a friend, in two sentences, what a correlation of −0.8 between two things means."
+answer = "When one of them is above its usual level, the other tends to be below its own, and the points lie fairly close to a falling straight line. It does not show that either one causes the other."
+more = "Check yourself: did you avoid the words “negatively correlated”? They only repeat the question."

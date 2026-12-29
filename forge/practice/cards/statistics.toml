@@ -1,0 +1,32 @@
+version = 1
+
+[[idea]]
+id = "p-value"
+name = "p-value"
+also = ["p value"]
+
+[[idea]]
+id = "standard-error"
+name = "Standard error"
+also = ["SE"]
+
+[[card]]
+id = "stat-p-value"
+idea = "p-value"
+kind = "say"
+question = "A study reports p = 0.03. What does that mean?"
+answer = "If there were no real effect (the null hypothesis), a result at least this far from it would still appear about 3 times in 100."
+more = "It does not mean a 97% chance that the idea is true."
+source = "https://www.itl.nist.gov/div898/handbook/prc/section1/prc131.htm"
+source_name = "NIST handbook: tests of hypotheses"
+
+[[card]]
+id = "stat-standard-error"
+idea = "standard-error"
+kind = "number"
+question = "A sample of {n} values has a standard deviation of {s}. What is the standard error of its mean?"
+answer = "{s} divided by the square root of {n}, which is {root}. That gives {se}."
+maker = "standard-error"
+more = "The standard error shrinks as the sample grows. The standard deviation of the values does not. This assumes the values are independent."
+source = "https://en.wikipedia.org/wiki/Standard_error"
+source_name = "Wikipedia: Standard error"

@@ -1,0 +1,14 @@
+version = 1
+
+[[idea]]
+id = "columnar-file"
+name = "Column files"
+also = ["Parquet", "columnar storage"]
+
+[[card]]
+id = "computers-parquet"
+idea = "columnar-file"
+kind = "say"
+question = "Why can reading one column from a Parquet file be much faster than from a CSV file?"
+answer = "Parquet keeps each column's values together, so a reader can skip the other columns. In a CSV the columns are mixed row by row, so the whole file is read and parsed."
+more = "The gain is small when you need every column."

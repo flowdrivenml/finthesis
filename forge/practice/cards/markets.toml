@@ -1,0 +1,28 @@
+version = 1
+
+[[idea]]
+id = "funding-rate"
+name = "Funding rate"
+also = ["funding"]
+
+[[idea]]
+id = "spread"
+name = "Bid-ask spread"
+also = ["spread"]
+
+[[card]]
+id = "markets-funding"
+idea = "funding-rate"
+kind = "number"
+question = "You hold a long perpetual position worth ${size}. The funding rate is +{rate}%. How many dollars do you pay at this funding time?"
+answer = "${size} × {rate}% = ${paid}. With a positive rate, longs pay shorts."
+maker = "funding"
+more = "Funding is charged on the whole position, not on your margin. With leverage it is a much bigger share of your money."
+
+[[card]]
+id = "markets-spread"
+idea = "spread"
+kind = "say"
+question = "What is the bid-ask spread, and why does it cost you money?"
+answer = "It is the gap between the best price someone will sell at and the best price someone will buy at. Buy at once and sell at once, and you lose the gap."
+more = "This is a cost even when the fee is zero."
