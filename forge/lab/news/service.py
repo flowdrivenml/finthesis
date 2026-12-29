@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from forge.lab.papers import fetch
 from forge.lab.papers import own as download
 from forge.shared.errors import FinThesisError
+from forge.shared.switched_off import is_off
 
 from . import binance, fred, own, sec
 from .keys import Keys
@@ -110,7 +111,7 @@ class News:
         listen: Callable[..., None] = binance.listen,
     ) -> None:
         self.store = Store(data)
-        self.sources = sources
+        self.sources = tuple(source for source in sources if not is_off(source.id))
         self.clock = clock
         self.keys = keys or Keys()
         self.lookup = lookup
@@ -171,6 +172,8 @@ class News:
         limit: int = PAGE,
     ) -> NewsPage:
         items = self.store.items(source=source, kind=kind, text=text)
+        # What was saved from a source before it was switched off is not shown.
+        items = [item for item in items if not is_off(item.source)]
         if market:
             items = [item for item in items if market in item.markets]
         if project:

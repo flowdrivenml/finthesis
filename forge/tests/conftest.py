@@ -2,6 +2,8 @@
 
 import pytest
 
+from forge.shared import switched_off
+
 
 @pytest.fixture(autouse=True)
 def isolated_tracking(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -17,3 +19,12 @@ def own_reads() -> None:
 
     reads._session.clear()  # pyright: ignore[reportPrivateUsage]
     reads._said.clear()  # pyright: ignore[reportPrivateUsage]
+
+
+@pytest.fixture
+def deribit_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """For tests of the Deribit code, which is kept while Deribit is switched off.
+
+    Only on pretend answers. ``test_switched_off.py`` checks that it stays off.
+    """
+    monkeypatch.setattr(switched_off, "OFF", {})

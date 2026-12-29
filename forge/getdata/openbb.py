@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from forge.lab import environments as env
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
+from forge.shared.switched_off import is_off
 
 from .catalogue import DataTopic, DataTopicSource
 
@@ -195,6 +196,7 @@ def search(found: tuple[OpenbbCall, ...], text: str, limit: int = 30) -> list[Op
     words = text.lower().split()
     if not words:
         return []
+    found = tuple(c for c in found if not is_off(c.call.split(".")[0]))
     return [c for c in found if all(w in f"{c.call} {c.about}".lower() for w in words)][:limit]
 
 

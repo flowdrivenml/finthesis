@@ -8,6 +8,8 @@ import ast
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from forge.getdata import catalogue, notebook
 from forge.getdata.more import SOURCES
 from forge.getdata.targets import ALL_NAMES, DataTarget, SourceTarget
@@ -87,6 +89,7 @@ def _targets() -> list[tuple[DataTarget | SourceTarget, str]]:
     return found
 
 
+@pytest.mark.usefixtures("deribit_on")
 def test_every_sources_cell_hands_its_folder_to_such_a_reader() -> None:
     targets = _targets()
     # A source without a case here would not be checked.

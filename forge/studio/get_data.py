@@ -28,6 +28,7 @@ from forge.shared.database.connection import database_environment
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
+from forge.shared.switched_off import is_off
 from forge.startup.context import ApplicationContext
 from forge.studio import more_sources
 
@@ -479,7 +480,12 @@ def openbb_notebook(context: ApplicationContext, body: OpenbbNotebook) -> Openbb
         raise FinThesisError(f"These calls need OpenBB {openbb.NEEDS}.0 or later, not {version}.")
     if body.call:
         found = next(
-            (c for c in openbb.calls(paths, body.environment) if c.call == body.call), None
+            (
+                c
+                for c in openbb.calls(paths, body.environment)
+                if c.call == body.call and not is_off(c.call.split(".")[0])
+            ),
+            None,
         )
         if not found:
             raise FinThesisError("Your OpenBB has no such call.")

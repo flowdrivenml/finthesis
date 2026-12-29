@@ -23,6 +23,7 @@ from forge.getdata.jobs import Queue
 from forge.getdata.more import SOURCES, rules
 from forge.getdata.more.base import Rules
 from forge.shared.errors import FinThesisError
+from forge.shared.switched_off import is_off
 from forge.studio.alpaca import Alpaca, system_vault
 from forge.studio.data_sources import FILE as SOURCE_LIST
 
@@ -91,7 +92,8 @@ def free_crypto() -> int:
     """Counted from the real list, so the line stays true."""
     listed = cast("dict[str, Any]", json.loads(SOURCE_LIST.read_bytes()))
     return sum(
-        source["access"] == "free"
+        not is_off(source["id"])
+        and source["access"] == "free"
         and source["id"] != "kalshi"
         and any(d["status"] == "works" for d in source["data"])
         for source in listed["sources"]

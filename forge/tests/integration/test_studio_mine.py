@@ -17,6 +17,9 @@ from forge.tests.integration.test_studio_my_rows import context, put
 from forge.tests.unit.instruments import exchange_answers
 from forge.tests.unit.instruments.list_samples import SEVEN, parquet
 
+# Deribit is one of the examples here, so it is switched on for these pretend answers.
+pytestmark = pytest.mark.usefixtures("deribit_on")
+
 __all__ = ["context"]
 
 

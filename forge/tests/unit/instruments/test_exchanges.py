@@ -175,6 +175,7 @@ async def test_hyperliquid_dex_names_that_fail_keep_the_rest(tmp_path: Path) -> 
     }
 
 
+@pytest.mark.usefixtures("deribit_on")
 @pytest.mark.asyncio
 async def test_deribit(tmp_path: Path) -> None:
     found = await fetched(tmp_path, "deribit")

@@ -14,6 +14,7 @@ import pytest
 from forge.getdata import engine, notebook
 from forge.getdata.more import deribit
 from forge.getdata.targets import SourceTarget
+from forge.shared import switched_off
 from forge.shared.errors import FinThesisError
 from forge.tests.unit.getdata.more_sources import context, paths_of, run
 
@@ -31,6 +32,12 @@ def target(symbol: str, kind: str = "perpetual", venue: str = "btc_futures") -> 
             "quote": "USD",
         }
     )
+
+
+@pytest.fixture(autouse=True)
+def switched_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The code is kept while Deribit is off, so it is still checked, on pretend answers."""
+    monkeypatch.setattr(switched_off, "OFF", {})
 
 
 def ms(day: date, second: int = 0) -> int:

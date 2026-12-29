@@ -1,5 +1,8 @@
 /** Data sources, from the one list in `forge/studio/data_sources.json`. */
 import list from "../../forge/studio/data_sources.json" with { type: "json" };
+import switchedOff from "../../forge/shared/switched_off.json" with { type: "json" };
+
+const off = (name: string) => name.toLowerCase() in switchedOff;
 
 export type DataType = keyof typeof list.types;
 export type Source = {
@@ -21,9 +24,15 @@ export type Source = {
 
 export const types: Record<DataType, { name: string; about: string }> =
   list.types;
-export const sources = list.sources as Source[];
-export const openbb = list.openbb;
-export const ccxt = list.ccxt;
+export const sources = (list.sources as Source[]).filter((s) => !off(s.id));
+export const openbb = list.openbb.map((group) => ({
+  ...group,
+  sources: group.sources.filter((s) => !off(s.name)),
+}));
+export const ccxt = {
+  ...list.ccxt,
+  exchanges: list.ccxt.exchanges.filter((e) => !off(e.id)),
+};
 export const openbbCount = openbb.reduce((n, g) => n + g.sources.length, 0);
 /** Libraries with many sources of their own. Each has one shared page. */
 export const libraries = [

@@ -22,6 +22,7 @@ from forge.startup.context import ApplicationContext, build_context
 from forge.studio import data_sources, layout
 
 
+@pytest.mark.usefixtures("deribit_on")
 def test_works_means_the_downloader_accepts_it() -> None:
     supported: dict[str, set[str]] = {}
     for row in source_capabilities():

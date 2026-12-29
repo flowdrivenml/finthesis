@@ -20,6 +20,7 @@ from forge.instruments.model import (
     Row,
 )
 from forge.instruments.values import array, obj, same
+from forge.shared.switched_off import is_off
 
 _META = "finthesis"
 # A section that loses more than this many, and more than this share, keeps its old list.
@@ -60,7 +61,11 @@ def chosen(data_root: Path) -> Chosen:
     names = [
         name
         for name in array(saved.get("exchanges"))
-        if isinstance(name, str) and name.isascii() and name.isalnum() and name not in EXCHANGES
+        if isinstance(name, str)
+        and name.isascii()
+        and name.isalnum()
+        and name not in EXCHANGES
+        and not is_off(name)
     ]
     return Chosen(environment if isinstance(environment, str) else None, names)
 
@@ -74,7 +79,11 @@ def choose(
 ) -> Chosen:
     """Add or remove CCXT exchanges. Removing one leaves its file."""
     current = chosen(data_root)
-    kept = [name for name in dict.fromkeys((*current.exchanges, *add)) if name not in remove]
+    kept = [
+        name
+        for name in dict.fromkeys((*current.exchanges, *add))
+        if name not in remove and not is_off(name)
+    ]
     result = Chosen(environment or current.environment, kept)
     target = _chosen_file(data_root)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -86,7 +95,7 @@ def choose(
 
 def shown(data_root: Path) -> dict[str, str]:
     """Every exchange on show and its name: our own, then those chosen through CCXT."""
-    found = dict(EXCHANGES)
+    found = {name: said for name, said in EXCHANGES.items() if not is_off(name)}
     for name in chosen(data_root).exchanges:
         found[name] = label(data_root, name)
     return found

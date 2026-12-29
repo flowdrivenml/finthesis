@@ -8,6 +8,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from forge.shared.switched_off import is_off
+
 from .targets import ALL_NAMES
 
 
@@ -79,8 +81,25 @@ class GetCatalogue(BaseModel):
     topics: list[DataTopic] = Field(validation_alias="topic")
 
 
-@lru_cache(maxsize=1)
 def load() -> GetCatalogue:
+    """What can be got, without what is switched off."""
+    found = _load()
+    kinds = [
+        kind.model_copy(update={"sources": [s for s in kind.sources if not is_off(s.id)]})
+        for kind in found.kinds
+    ]
+    topics = [
+        topic.model_copy(
+            update={"sources": [s for s in topic.sources if not is_off(s.call.split(".")[0])]}
+        )
+        for topic in found.topics
+    ]
+    topics = [topic for topic in topics if topic.sources]
+    return found.model_copy(update={"kinds": kinds, "topics": topics})
+
+
+@lru_cache(maxsize=1)
+def _load() -> GetCatalogue:
     text = Path(__file__).with_name("get_data.toml").read_text("utf-8")
     found = GetCatalogue.model_validate(tomllib.loads(text))
     for kind in found.kinds:

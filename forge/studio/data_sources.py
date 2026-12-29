@@ -24,6 +24,7 @@ from forge.lab.editors import Editor
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
+from forge.shared.switched_off import is_off
 from forge.startup.context import ApplicationContext
 
 FILE = Path(__file__).with_name("data_sources.json")
@@ -140,8 +141,25 @@ class Catalogue(Strict):
 
 
 @lru_cache(maxsize=1)
-def catalogue() -> Catalogue:
+def _catalogue() -> Catalogue:
     return Catalogue.model_validate_json(FILE.read_bytes())
+
+
+def catalogue() -> Catalogue:
+    """The list, without what is switched off."""
+    found = _catalogue()
+    groups = [
+        group.model_copy(update={"sources": [s for s in group.sources if not is_off(s.name)]})
+        for group in found.openbb
+    ]
+    exchanges = [e for e in found.ccxt.exchanges if not is_off(e.id)]
+    return found.model_copy(
+        update={
+            "sources": [s for s in found.sources if not is_off(s.id)],
+            "openbb": groups,
+            "ccxt": found.ccxt.model_copy(update={"exchanges": exchanges}),
+        }
+    )
 
 
 class LibraryNotebook(Strict):
@@ -180,7 +198,8 @@ def ccxt_exchanges(paths: ProjectPaths, environment: str) -> list[str]:
                 ):
                     value: object = ast.literal_eval(node.value)
                     if isinstance(value, list):
-                        return [str(item) for item in cast(list[object], value)]
+                        names = [str(item) for item in cast(list[object], value)]
+                        return [name for name in names if not is_off(name)]
     return []
 
 

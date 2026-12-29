@@ -27,6 +27,9 @@ from forge.tests.integration.test_studio_my_rows import context, put
 from forge.tests.unit.getdata.test_engine import TODAY, Binance, no_waiting
 from forge.tests.unit.instruments import exchange_answers
 
+# Deribit is one of the examples here, so it is switched on for these pretend answers.
+pytestmark = pytest.mark.usefixtures("deribit_on")
+
 __all__ = ["context", "no_waiting"]
 
 SPOT = OrderItem(exchange="binance", section="spot", symbol="BTCUSDT")
