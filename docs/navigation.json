@@ -179,6 +179,7 @@
         "development/convert",
         "development/operations",
         "development/studio",
+        "development/community",
         "development/extending",
         "development/sources",
         "development/orchestration",

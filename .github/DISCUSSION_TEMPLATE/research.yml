@@ -1,0 +1,52 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        - Share the recipe, never the data.
+        - No "buy this", no signals, no links to paid groups.
+        - An idea that failed is a good post.
+        - Nobody here gives financial advice.
+  - type: dropdown
+    id: topic
+    attributes:
+      label: Topic
+      options:
+        - Crypto
+        - Stocks
+        - Futures
+        - Options
+        - Funding and liquidations
+        - Order books
+        - Strategy testing
+        - Machine learning
+        - Risk
+        - Data problems
+    validations:
+      required: true
+  - type: textarea
+    id: did
+    attributes:
+      label: "What you did"
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: "What came out"
+      description: "An idea that failed is a good post"
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: "Data"
+      description: "Which source, market and dates. Never attach the data itself."
+    validations:
+      required: false
+  - type: input
+    id: code
+    attributes:
+      label: "Your project on GitHub"
+      description: "Optional. Add the topic finthesis to the repository, so others can find it."
+    validations:
+      required: false

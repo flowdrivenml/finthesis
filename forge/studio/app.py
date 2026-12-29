@@ -29,6 +29,7 @@ from forge.studio import (
     adapters,
     add_data,
     alpaca,
+    community,
     connect,
     data_sources,
     databento,
@@ -267,7 +268,13 @@ def create_app(
                             # These read files of their own and need no registry.
                             path.startswith(
                                 tuple(
-                                    API + p for p in ("/instruments", "/my-data", "/get-data/queue")
+                                    API + p
+                                    for p in (
+                                        "/instruments",
+                                        "/my-data",
+                                        "/get-data/queue",
+                                        "/community",
+                                    )
                                 )
                             )
                         )
@@ -366,6 +373,7 @@ def create_app(
     app.include_router(paper_routes.router(papers, context), prefix=API)
     app.include_router(study.router(papers, context), prefix=API)
     app.include_router(practice.router(Practice()), prefix=API)
+    app.include_router(community.router(context), prefix=API)
     app.include_router(environments.router(context), prefix=API)
     app.include_router(templates.router(context), prefix=API)
     app.include_router(template_preferences.router(context), prefix=API)

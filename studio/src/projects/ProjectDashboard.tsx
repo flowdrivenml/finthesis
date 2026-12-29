@@ -16,7 +16,9 @@ import { ProjectSettings } from "../ProjectCreator";
 import { ImportTemplate } from "../ResearchTools";
 import { ProjectRules } from "../SourceRules";
 import { Imported } from "./Imported";
+import { Others, OthersSetting } from "./Others";
 import { Sessions, useMarimoSessions } from "./Sessions";
+import { ShareResearch } from "./ShareResearch";
 
 const tabs = {
   files: "Project files",
@@ -46,6 +48,7 @@ export function ProjectDashboard({
     asked in tabs ? asked : file || params.has("code") ? "code" : home;
   const [creating, create] = useState(params.has("new"));
   const [coding, code] = useState(params.has("code"));
+  const [sharing, share] = useState(false);
   const [search, filter] = useState(file.split("/").pop() ?? "");
   const environments = useEnvironments();
   const lab = useLab(project.id);
@@ -158,6 +161,9 @@ export function ProjectDashboard({
             <button onClick={() => navigate("/datasets")}>
               Choose data for research
             </button>
+            <button aria-expanded={sharing} onClick={() => share(!sharing)}>
+              Share this research
+            </button>
             <button onClick={() => create(true)}>
               <Plus />
               New notebook
@@ -189,6 +195,16 @@ export function ProjectDashboard({
           }}
           close={() => code(false)}
         />
+      )}
+      {sharing && (
+        <div className="cm-columns">
+          <ShareResearch
+            key={project.id}
+            project={project}
+            close={() => share(false)}
+          />
+          <Others key={project.id + "-others"} project={project} sharing />
+        </div>
       )}
       <nav className="pj-tabs" aria-label="Project sections">
         {Object.entries(tabs)
@@ -319,7 +335,11 @@ export function ProjectDashboard({
             </dl>
           </section>
           <ImportTemplate project={project} />
+          <OthersSetting />
         </>
+      )}
+      {tab === home && !sharing && (
+        <Others key={project.id} project={project} sharing={false} />
       )}
       {creating && (
         <NewNotebookDialog
