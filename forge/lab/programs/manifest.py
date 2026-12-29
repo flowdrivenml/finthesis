@@ -36,6 +36,15 @@ _LARGEST = 64 * 1024
 ALIAS = re.compile(r"[a-z_][a-z0-9_]{0,62}")
 
 
+class Compare(BaseModel):
+    """How this program's result is compared: what the person chose last."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    keys: list[str] = []
+    tolerance: float | None = Field(default=None, ge=0)
+
+
 class Manifest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -48,6 +57,7 @@ class Manifest(BaseModel):
     query: str = ""
     # Short name in the program, and the dataset's id.
     data: dict[str, str] = {}
+    compare: Compare | None = None
 
     @model_validator(mode="after")
     def complete(self) -> Manifest:

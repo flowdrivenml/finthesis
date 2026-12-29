@@ -409,6 +409,7 @@ def execute(
     *,
     echo: IO[bytes] | None = None,
     began: Callable[[int], None] = lambda _: None,
+    stop: Stop | None = None,
 ) -> runs.ProgramRun:
     """Check, run and keep. Raises before a run exists when it may not start."""
     if reason := untrusted(project):
@@ -438,7 +439,7 @@ def execute(
         os.close(lock)
         raise FinThesisError(f"{runs.AT_ONCE} programs are running. Wait for one to end.")
 
-    stop = Stop()
+    stop = stop or Stop()
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
@@ -557,7 +558,12 @@ def execute(
 
 
 def command(
-    context: ApplicationContext, project: projects.Project, identity: str, *, echo: bool = False
+    context: ApplicationContext,
+    project: projects.Project,
+    identity: str,
+    *,
+    echo: bool = False,
+    times: int = 1,
 ) -> list[str]:
     """The words that start a run of this program."""
     words = [sys.executable, "-m", "forge.lab.programs.worker"]
@@ -569,6 +575,8 @@ def command(
         words.append("--testing")
     if echo:
         words.append("--echo")
+    if times > 1:
+        words += ["--times", str(times)]
     return words
 
 
@@ -587,6 +595,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--project", required=True)
     parser.add_argument("--program", required=True)
     parser.add_argument("--echo", action="store_true")
+    # To measure: this many runs, one after another, each kept.
+    parser.add_argument("--times", type=int, default=1, choices=range(1, 11))
     args = parser.parse_args(argv)
 
     def say(message: dict[str, object]) -> None:
@@ -604,18 +614,32 @@ def main(argv: list[str] | None = None) -> int:
         )
         paths = context.paths
         project = projects.resolve(paths, args.project)
-        record = execute(
-            paths,
-            args.testing,
-            project,
-            args.program,
-            echo=sys.stdout.buffer if args.echo else None,
-            began=lambda number: say({"number": number}),
-        )
+        stop = Stop()
+        said = False
+
+        def began(number: int) -> None:
+            nonlocal said
+            if not said or args.echo:
+                say({"number": number})
+            said = True
+
+        outcome = ""
+        for _ in range(args.times):
+            outcome = execute(
+                paths,
+                args.testing,
+                project,
+                args.program,
+                echo=sys.stdout.buffer if args.echo else None,
+                began=began,
+                stop=stop,
+            ).outcome
+            if outcome != "finished" or stop.asked:
+                break
     except (FinThesisError, OSError) as error:
         say({"refused": str(error)})
         return 2
-    return 0 if record.outcome == "finished" else 1
+    return 0 if outcome == "finished" else 1
 
 
 if __name__ == "__main__":

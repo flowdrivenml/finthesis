@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel
 
+from forge.datastore.results import digest
 from forge.datastore.store import Dataset, Store, StoreError, is_deleted
 from forge.getdata import use
 from forge.lab import projects
@@ -127,14 +127,13 @@ def find(store: Store, alias: str, identity: str, language: Language) -> Found:
             f"{name} cannot be read simply from this language: it is not "
             f"{'Parquet' if language == 'rust' else 'a table'}. Open it in a notebook."
         )
-    digest = hashlib.sha256("\n".join(sorted(f.fingerprint for f in files)).encode())
     return Found(
         RunData(
             alias=alias,
             id=identity,
             kind=dataset.kind,
             version=version.version,
-            fingerprint="sha256:" + digest.hexdigest(),
+            fingerprint=digest({f.fingerprint for f in files}),
             files=len(files),
             bytes=sum(f.bytes for f in files),
             rows=None if any(f.rows is None for f in files) else sum(f.rows or 0 for f in files),

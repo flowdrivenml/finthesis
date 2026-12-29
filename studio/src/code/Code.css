@@ -64,10 +64,16 @@ main .code-split nav.code-nav button[aria-current="true"] {
   border-left: 3px solid var(--line);
   border-radius: 6px;
 }
-.code-verdict.is-finished {
+.code-verdict:is(.is-finished, .is-same, .is-within) {
   border-left-color: var(--up);
 }
-.code-verdict:is(.is-failed, .is-build_failed, .is-no_result, .is-interrupted) {
+.code-verdict:is(
+  .is-failed,
+  .is-build_failed,
+  .is-no_result,
+  .is-interrupted,
+  .is-different
+) {
   border-left-color: var(--down-text);
 }
 .code-verdict pre,

@@ -5541,6 +5541,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comparable */
+        get: operations["comparable_api_v1_projects__project_id__answers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/compare/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare Columns */
+        post: operations["compare_columns_api_v1_projects__project_id__compare_columns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare Answers */
+        post: operations["compare_answers_api_v1_projects__project_id__compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/guide": {
         parameters: {
             query?: never;
@@ -6709,6 +6760,8 @@ export interface components {
              */
             warn: boolean;
         };
+        /** @enum {string} */
+        Answer: "same" | "within" | "different" | "cannot";
         AppId: string;
         /** AppItem */
         AppItem: {
@@ -7491,6 +7544,117 @@ export interface components {
         };
         /** @enum {string} */
         Colours: "mint" | "blush" | "sage" | "mist" | "pine" | "stone" | "harbour" | "citrus" | "rose" | "forest" | "slate" | "dusk";
+        /** ColumnDifference */
+        ColumnDifference: {
+            /** Column */
+            column: string;
+            /** Rows */
+            rows: number;
+        };
+        /** CompareRequest */
+        CompareRequest: {
+            first: components["schemas"]["ResultRef"];
+            second: components["schemas"]["ResultRef"];
+            /**
+             * Keys
+             * @default []
+             */
+            keys: string[];
+            /**
+             * By Position
+             * @default false
+             */
+            by_position: boolean;
+            /**
+             * Tolerance
+             * @default 0.000000001
+             */
+            tolerance: string;
+        };
+        /** CompareStart */
+        CompareStart: {
+            /** First */
+            first: string[];
+            /** Second */
+            second: string[];
+            /** Both */
+            both: string[];
+            /** Keys */
+            keys: string[];
+            /** Tolerance */
+            tolerance: string;
+        };
+        /** Compared */
+        Compared: {
+            result: components["schemas"]["Comparison"];
+            /** Same Data */
+            same_data: boolean | null;
+            /** Data */
+            data: string;
+            speed: components["schemas"]["Speed"] | null;
+        };
+        /** Comparison */
+        Comparison: {
+            answer: components["schemas"]["Answer"];
+            /** Headline */
+            headline: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Tolerance */
+            tolerance: string;
+            /**
+             * Keys
+             * @default []
+             */
+            keys: string[];
+            /**
+             * By Position
+             * @default false
+             */
+            by_position: boolean;
+            /** First Rows */
+            first_rows?: number | null;
+            /** Second Rows */
+            second_rows?: number | null;
+            /**
+             * Only First
+             * @default 0
+             */
+            only_first: number;
+            /**
+             * Only Second
+             * @default 0
+             */
+            only_second: number;
+            /**
+             * Different Rows
+             * @default 0
+             */
+            different_rows: number;
+            /**
+             * Columns
+             * @default []
+             */
+            columns: components["schemas"]["ColumnDifference"][];
+            /**
+             * Examples
+             * @default []
+             */
+            examples: components["schemas"]["Example"][];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /**
+             * Clue
+             * @default
+             */
+            clue: string;
+        };
         /** Compatibility */
         Compatibility: {
             /** Environment */
@@ -8143,6 +8307,20 @@ export interface components {
              * @default false
              */
             same_files: boolean;
+        };
+        /** Example */
+        Example: {
+            /** Row */
+            row: string;
+            /**
+             * Column
+             * @default
+             */
+            column: string;
+            /** First */
+            first?: string | null;
+            /** Second */
+            second?: string | null;
         };
         /** Exchanges */
         Exchanges: {
@@ -10173,6 +10351,17 @@ export interface components {
             name: string;
             /** Categories */
             categories: string[];
+        };
+        /** Listed */
+        Listed: {
+            answer: components["schemas"]["ResultRef"];
+            /** Title */
+            title: string;
+            /**
+             * When
+             * @default
+             */
+            when: string;
         };
         LocalId: string;
         /**
@@ -13433,6 +13622,24 @@ export interface components {
             /** Sha256 */
             sha256: string;
         };
+        /**
+         * ResultRef
+         * @description One result that can be compared.
+         */
+        ResultRef: {
+            /**
+             * Program
+             * @default
+             */
+            program: string;
+            /**
+             * Number
+             * @default 0
+             */
+            number: number;
+            /** File */
+            file: string;
+        };
         /** Results */
         Results: {
             first: components["schemas"]["Evidence"];
@@ -14450,6 +14657,16 @@ export interface components {
             /** Refreshed At */
             refreshed_at?: number | null;
         };
+        /** Speed */
+        Speed: {
+            /** Said */
+            said: string;
+            /**
+             * Timings
+             * @default []
+             */
+            timings: components["schemas"]["Timing"][];
+        };
         /** @enum {string} */
         Stage: "Raw" | "Normalized" | "Merged" | "Converted";
         /** StarAccount */
@@ -14477,6 +14694,11 @@ export interface components {
              * @default false
              */
             anyway: boolean;
+            /**
+             * Times
+             * @default 1
+             */
+            times: number;
         };
         /** Started */
         Started: {
@@ -14951,6 +15173,19 @@ export interface components {
             recent?: components["schemas"]["Identifier"][];
         };
         Text: string;
+        /** Timing */
+        Timing: {
+            /** Title */
+            title: string;
+            /** Runs */
+            runs: number;
+            /** Median */
+            median: number;
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
+        };
         /**
          * Told
          * @description What one kind of file is, with the numbers that can be told now.
@@ -15032,6 +15267,11 @@ export interface components {
         Trust: {
             /** Trusted */
             trusted: boolean;
+        };
+        /** Two */
+        Two: {
+            first: components["schemas"]["ResultRef"];
+            second: components["schemas"]["ResultRef"];
         };
         /** Update */
         Update: {
@@ -25929,6 +26169,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    comparable_api_v1_projects__project_id__answers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Listed"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_columns_api_v1_projects__project_id__compare_columns_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Two"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareStart"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_answers_api_v1_projects__project_id__compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompareRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Compared"];
                 };
             };
             /** @description Validation Error */

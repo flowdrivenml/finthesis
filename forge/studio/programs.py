@@ -20,7 +20,17 @@ from pydantic import BaseModel, Field
 
 from forge.datastore.store import Store
 from forge.lab import projects
-from forge.lab.programs import data, guide, manifest, runs, starters, tools, worker
+from forge.lab.programs import (
+    answers,
+    compare,
+    data,
+    guide,
+    manifest,
+    runs,
+    starters,
+    tools,
+    worker,
+)
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 from forge.studio import open_code
@@ -93,6 +103,8 @@ class StartRun(BaseModel):
     program: str = Field(max_length=500)
     # Run even though the disk is nearly full.
     anyway: bool = False
+    # More than one, to measure how long it takes.
+    times: int = Field(default=1, ge=1, le=answers.MEASURES)
 
 
 class Started(BaseModel):
@@ -135,6 +147,30 @@ class OpenCode(BaseModel):
     file: str = Field(default="", max_length=500)
     line: int | None = Field(default=None, ge=1, le=10_000_000)
     column: int = Field(default=1, ge=1, le=100_000)
+
+
+class Two(BaseModel):
+    first: answers.ResultRef
+    second: answers.ResultRef
+
+
+class CompareStart(compare.Columns):
+    keys: list[str]
+    tolerance: str
+
+
+class CompareRequest(Two):
+    keys: list[str] = Field(default=[], max_length=50)
+    by_position: bool = False
+    tolerance: str = Field(default=compare.DEFAULT_TOLERANCE, max_length=40)
+
+
+class Compared(BaseModel):
+    result: compare.Comparison
+    # None when it is not known what one of them read.
+    same_data: bool | None
+    data: str
+    speed: answers.Speed | None
 
 
 class GuideFile(BaseModel):
@@ -303,7 +339,7 @@ def router(context: ApplicationContext) -> APIRouter:
             return Started(warning=warning)
         with tempfile.TemporaryFile() as errors:
             child = subprocess.Popen(
-                worker.command(context, project, body.program),
+                worker.command(context, project, body.program, times=body.times),
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=errors,
@@ -386,6 +422,27 @@ def router(context: ApplicationContext) -> APIRouter:
             body.line,
             body.column,
         )
+
+    @api.get("/projects/{project_id}/answers")
+    def comparable(project_id: UUID) -> list[answers.Listed]:
+        return answers.listed(chosen(project_id))
+
+    @api.post("/projects/{project_id}/compare/columns")
+    def compare_columns(project_id: UUID, body: Two) -> CompareStart:
+        found, keys, tolerance = answers.columns(chosen(project_id), body.first, body.second)
+        return CompareStart(**found.model_dump(), keys=keys, tolerance=tolerance)
+
+    @api.post("/projects/{project_id}/compare")
+    def compare_answers(project_id: UUID, body: CompareRequest) -> Compared:
+        result, same, said, speed = answers.check(
+            chosen(project_id),
+            body.first,
+            body.second,
+            body.keys,
+            body.by_position,
+            body.tolerance,
+        )
+        return Compared(result=result, same_data=same, data=said, speed=speed)
 
     @api.get("/projects/{project_id}/guide")
     def read_guide(project_id: UUID) -> Guide:

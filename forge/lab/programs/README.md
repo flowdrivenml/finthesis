@@ -64,3 +64,23 @@ Parquet:
 
 Both are well kept. The smaller one is the starter; anyone who prefers Polars can
 add it to `Cargo.toml`.
+
+## Same answer?
+
+Two results are compared row by row with DuckDB, without running anything: a kept
+run's result, or a file in the project's `results/` folder. A notebook saves one with
+
+```python
+from forge.datastore import save_result
+
+save_result(frame, "name")
+```
+
+The columns and tolerance to start from can be written in `finthesis.toml`;
+Studio reads them and never writes them.
+
+```toml
+[compare]
+keys = ["market", "event_time"]
+tolerance = 0.000000001
+```

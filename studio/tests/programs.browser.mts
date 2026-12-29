@@ -148,6 +148,49 @@ try {
     );
     await snap("open-in");
 
+    // Measuring keeps five more runs and says the median and spread.
+    await panel.getByRole("button", { name: "Run", exact: true }).click();
+    await panel.getByRole("button", { name: "Run 3", exact: true }).waitFor();
+    await panel.getByRole("heading", { name: "It worked" }).waitFor();
+    await button("Measure again 5 times").click();
+    await panel.getByRole("button", { name: "Run 8", exact: true }).waitFor();
+    await panel.getByText("over the last 5 runs", { exact: false }).waitFor();
+
+    // Two runs of the same code give the same answer.
+    await button("Same answer? Compare").click();
+    const compare = page.getByRole("region", { name: "Same answer?" });
+    const pick = async (first: number, second: number) => {
+      for (const [label, run] of [
+        ["First", first],
+        ["Second", second],
+      ] as const)
+        await compare.getByLabel(label, { exact: true }).selectOption({
+          label: `Volume by hour, run ${run}: result.parquet`,
+        });
+      await compare.getByRole("button", { name: "Compare" }).click();
+    };
+    await pick(7, 8);
+    await compare.getByRole("heading", { name: "Same answer" }).waitFor();
+    await compare.getByText("All 100 rows were compared.").waitFor();
+    await compare
+      .getByText("Tolerance 0.000000001", { exact: false })
+      .waitFor();
+    await snap("same-answer");
+    await compare.getByRole("button", { name: "Close" }).click();
+
+    // A changed query gives a different one, with the rows that differ.
+    await writeFile(query, good.replace("LIMIT 100", "LIMIT 99"));
+    await panel.getByRole("button", { name: "Run", exact: true }).click();
+    await panel.getByRole("button", { name: "Run 9", exact: true }).waitFor();
+    await panel.getByRole("heading", { name: "It worked" }).waitFor();
+    await button("Same answer? Compare").click();
+    await pick(8, 9);
+    await compare.getByRole("heading", { name: "Different answer" }).waitFor();
+    await compare.getByText("1 row is only in", { exact: false }).waitFor();
+    await snap("different-answer");
+    await compare.getByRole("button", { name: "Close" }).click();
+    await writeFile(query, good);
+
     // The guide is shown before it is added, and removing takes it out again.
     await button("Guide for coding agents").click();
     const guide = page.getByRole("region", { name: "Guide for coding agents" });
