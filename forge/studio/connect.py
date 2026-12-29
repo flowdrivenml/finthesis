@@ -61,6 +61,8 @@ class ConnectSource(ConnectFact):
     connected: bool = False
     # False: the key is forgotten when Studio closes.
     kept: bool = True
+    # A key is saved that the source no longer accepts.
+    refused: bool = False
     # What is said while only one of two parts is here.
     part: str = ""
     rules: Rules | None = None
@@ -129,10 +131,15 @@ class Connect:
         elif fact.openbb:
             found.connected = openbb_keys.has(fact.openbb)
         elif fact.id == "alpaca":
-            found.connected = self.brokerage.key() is not None
-            found.kept = self.brokerage.state().kept
+            state = self.brokerage.state()
+            found.connected, found.kept = state.connected, state.kept
             if not found.connected and self._half:
                 found.part = self._missing()
+            elif self.brokerage.refused():
+                found.refused = True
+                found.part = (
+                    "Alpaca no longer accepts the saved key. Make new keys and paste both parts."
+                )
         else:
             found.connected = self.downloads.keys.get(fact.id) is not None
             found.kept = self.downloads.keys.kept(fact.id)

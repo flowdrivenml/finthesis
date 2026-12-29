@@ -60,6 +60,10 @@ class Key:
         return {"APCA-API-KEY-ID": self.id, "APCA-API-SECRET-KEY": self.secret}
 
 
+# Keys Alpaca has refused since Studio started, so that they stop showing as connected.
+REFUSED: set[Key] = set()
+
+
 def symbol_of(listed: str) -> str:
     """Class shares are BRK-B in the list and BRK.B at Alpaca."""
     return listed.replace("-", ".")
@@ -88,6 +92,7 @@ async def get(http: HttpClient, url: str, key: Key, params: Mapping[str, str]) -
         # What Alpaca wrote back is not repeated.
         status = error.response.status_code
         if status == 401 or (status == 403 and url == ASSETS):
+            REFUSED.add(key)
             message = "Alpaca did not accept the key. Use a paper-trading key and check both parts."
         elif status == 403:
             message = "Your Alpaca account does not allow the full-market feed for these dates."
@@ -98,6 +103,7 @@ async def get(http: HttpClient, url: str, key: Key, params: Mapping[str, str]) -
         raise FinThesisError(message) from None
     except httpx.HTTPError:
         raise FinThesisError("Alpaca could not be reached. Try again.") from None
+    REFUSED.discard(key)
     try:
         return response.content, json.loads(response.content, parse_float=Decimal)
     except ValueError:

@@ -7435,6 +7435,11 @@ export interface components {
              */
             kept: boolean;
             /**
+             * Refused
+             * @default false
+             */
+            refused: boolean;
+            /**
              * Part
              * @default
              */

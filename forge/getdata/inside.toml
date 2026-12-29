@@ -1087,6 +1087,7 @@ c = ["Codes that say what kind of trade it was", "", ""]
 i = ["The exchange's number for the trade", "", ""]
 z = ["Which of the price feeds, by the exchange a stock is listed on", "", ""]
 u = ["Cancelled, incorrect or corrected. Left out for a valid trade", "", ""]
+f = ["Which office reported a trade made away from an exchange. A space, B, N, Q or T", "", ""]
 
 [columns.alpaca_quotes]
 main = ["t", "bp", "bs", "ap", "as"]

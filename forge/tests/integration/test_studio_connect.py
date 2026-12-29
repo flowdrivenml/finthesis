@@ -18,6 +18,9 @@ from fastapi import FastAPI
 from forge.getdata import openbb_keys
 from forge.getdata.more import SOURCES, rules
 from forge.getdata.more.keys import Keys
+from forge.instruments import alpaca as instruments
+from forge.shared.errors import FinThesisError
+from forge.shared.http.configured import open_configured_http_client
 from forge.startup.context import ApplicationContext
 from forge.studio import alpaca as account
 from forge.studio import connect
@@ -95,7 +98,7 @@ class Studio:
         app_context = SimpleNamespace(
             paths=SimpleNamespace(data_root=ctx.data_root), settings=SimpleNamespace(http=FAST)
         )
-        brokerage = account.Alpaca(
+        self.brokerage = account.Alpaca(
             cast("ApplicationContext", app_context),
             vault=lambda: self.alpaca_vault if store else None,
             transport=transport,
@@ -103,7 +106,9 @@ class Studio:
         app = FastAPI()
         app.include_router(
             connect.router(
-                connect.Connect(self.downloads, brokerage, transport=transport, store=lambda: store)
+                connect.Connect(
+                    self.downloads, self.brokerage, transport=transport, store=lambda: store
+                )
             )
         )
         self.client = httpx.AsyncClient(
@@ -275,3 +280,26 @@ def test_the_links_are_dated_https_and_the_sources_own() -> None:
 
 def test_the_free_sources_are_counted_from_the_list() -> None:
     assert connect.free_crypto() == 8
+
+
+@pytest.mark.anyio
+async def test_a_saved_key_that_stops_working_is_no_longer_connected(tmp_path: Path) -> None:
+    studio = Studio(tmp_path)
+    async with studio.client:
+        assert (await studio.paste("alpaca", f"{ID} {SECRET}")).json()["connected"]
+        saved = studio.brokerage.key()
+        assert saved
+        # Alpaca refuses it later, such as after new keys were made there.
+        studio.internet.status = 401
+        async with open_configured_http_client(
+            FAST, transport=httpx.MockTransport(studio.internet)
+        ) as http:
+            with pytest.raises(FinThesisError, match="did not accept"):
+                await instruments.get(http, instruments.BARS, saved, {})
+        found = (await studio.page())["alpaca"]
+        assert not found["connected"] and found["refused"]
+        assert "no longer accepts" in str(found["part"])
+        assert studio.alpaca_vault.value, "nothing is removed by itself"
+        studio.internet.status = 200
+        assert (await studio.paste("alpaca", f"{ID} {SECRET}")).json()["connected"]
+    assert not secrets_in("".join(studio.answers))

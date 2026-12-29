@@ -274,6 +274,9 @@ function Steps({
       {failed && <p role="alert">{failed.message}</p>}
       {said && <p role="status">{said}</p>}
       {source.part && !source.connected && <p role="status">{source.part}</p>}
+      {source.refused && (
+        <RemoveKey busy={remove.isPending} remove={() => remove.mutate()} />
+      )}
 
       {source.connected ? (
         <div className="cn-done">

@@ -90,9 +90,14 @@ class Alpaca:
         parts = json.loads(stored)
         return alpaca.Key(parts[0], parts[1])
 
+    def refused(self) -> bool:
+        """Whether a key is saved that Alpaca no longer takes."""
+        key = self.key()
+        return key is not None and key in alpaca.REFUSED
+
     def state(self) -> AlpacaState:
         return AlpacaState(
-            connected=self.key() is not None,
+            connected=self.key() is not None and not self.refused(),
             kept=self._memory is None and self._vault() is not None,
             symbols=len(alpaca.assets(self.context.paths.data_root)),
         )
