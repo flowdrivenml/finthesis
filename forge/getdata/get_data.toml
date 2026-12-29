@@ -74,6 +74,13 @@ about = "Each buy and sell, with its price, size and exact time."
 try_day = true
 
 [[market.source]]
+id = "alpaca"
+stock = "Since 2016"
+detail = "US stocks and ETFs, the whole market"
+price = "Free key"
+note = "Very large. Alpaca allows 200 requests a minute, so one busy day can take several minutes: choose one day first. Only finished days."
+
+[[market.source]]
 id = "binance"
 spot = "Since Aug 2017"
 perpetual = "Since Sep 2019"
@@ -183,6 +190,13 @@ about = "The best buy and sell price at every moment."
 id = "binance"
 perpetual = "May 2023 to Mar 2024 only"
 note = "Binance stopped publishing these files. Coin-margined ones run to Oct 2024."
+
+[[market.source]]
+id = "alpaca"
+stock = "Since 2016"
+detail = "US stocks and ETFs, the whole market"
+price = "Free key"
+note = "Huge: often many times the trades. Alpaca allows 200 requests a minute, so one busy day can take a long time: choose one day first. Only finished days."
 
 [[market]]
 id = "order-book"

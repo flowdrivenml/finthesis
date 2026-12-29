@@ -545,6 +545,44 @@ traps = [
 ]
 
 [[file]]
+source = "alpaca"
+kinds = ["trades"]
+package = "JSON"
+holds = "1 answer"
+plain = "Alpaca's answer as it was sent"
+each = "answer"
+row = "one trade"
+opened = [1, 1]
+reads = "day"
+unit = "text such as 2026-12-21T14:30:00.123456789Z"
+columns = "alpaca_trades"
+checked = "docs"
+how = "Alpaca's own description. It needs your key, so we did not open a real file."
+traps = [
+  "Some trades were cancelled or corrected later: the column u says so.",
+  "Condition codes say which trades do not count for a price chart.",
+]
+
+[[file]]
+source = "alpaca"
+kinds = ["quotes"]
+package = "JSON"
+holds = "1 answer"
+plain = "Alpaca's answer as it was sent"
+each = "answer"
+row = "one change of the best price"
+opened = [1, 1]
+reads = "day"
+unit = "text such as 2026-12-21T14:30:00.123456789Z"
+columns = "alpaca_quotes"
+checked = "docs"
+how = "Alpaca's own description. It needs your key, so we did not open a real file."
+traps = [
+  "Sizes are shares from 3 November 2025, and round lots before.",
+  "A price of 0 means nobody was buying, or selling.",
+]
+
+[[file]]
 source = "massive"
 kinds = ["bars"]
 package = "JSON"
@@ -1038,6 +1076,29 @@ c = ["Last price", "USD", ""]
 v = ["How much was traded", "shares", ""]
 n = ["Number of trades", "", ""]
 vw = ["Average price, where larger trades count more", "USD", ""]
+
+[columns.alpaca_trades]
+main = ["t", "p", "s", "c"]
+t = ["When it happened", "UTC", "2026-12-21T14:30:00.123456789Z"]
+p = ["Price of one share", "USD", ""]
+s = ["How much", "shares", ""]
+x = ["The exchange's letter", "", ""]
+c = ["Codes that say what kind of trade it was", "", ""]
+i = ["The exchange's number for the trade", "", ""]
+z = ["Which of the price feeds, by the exchange a stock is listed on", "", ""]
+u = ["Cancelled, incorrect or corrected. Left out for a valid trade", "", ""]
+
+[columns.alpaca_quotes]
+main = ["t", "bp", "bs", "ap", "as"]
+t = ["When it happened", "UTC", "2026-12-21T14:30:00.123456789Z"]
+bp = ["Best price to sell to", "USD", ""]
+bs = ["How much is wanted there", "shares", ""]
+ap = ["Best price to buy at", "USD", ""]
+as = ["How much is offered there", "shares", ""]
+bx = ["The exchange of the buying price", "", ""]
+ax = ["The exchange of the selling price", "", ""]
+c = ["Codes about the quote", "", ""]
+z = ["Which of the price feeds, by the exchange a stock is listed on", "", ""]
 
 [columns.massive_bars]
 main = ["t", "o", "h", "l", "c", "v", "n"]

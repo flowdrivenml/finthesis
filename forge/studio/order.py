@@ -611,6 +611,7 @@ class Orders:
                 line.days = len(found.days)
                 line.newest = found.days[-1] if found.days else None
                 line.bytes, line.exact = found.bytes, found.exact
+                line.said = found.said or line.said
                 line.files = found.files or None
                 line.size = "known" if found.bytes is not None else "unknown"
                 if not found.days and not found.files:
@@ -627,7 +628,7 @@ class Orders:
         first = last - timedelta(days=_SEARCHED) if ask.one_day else ask.first
         stopped: Callable[[], bool] = lambda: work.stopped  # noqa: E731
         if target.source == "alpaca":
-            days = await alpaca.look(
+            found_counts = await alpaca.counts(
                 target,
                 last - timedelta(days=6) if ask.one_day else first,
                 last,
@@ -637,9 +638,9 @@ class Orders:
                 stopped=stopped,
             )
             wanted = set(engine.days_between(first, last, only))
-            days = [day for day in days if day in wanted]
-            # Alpaca answers with bars, not with files, and does not say how large.
-            return engine.Newer(days[-1:] if ask.one_day else days, None if days else 0)
+            days = sorted(day for day in found_counts if day in wanted)
+            days = days[-1:] if ask.one_day else days
+            return alpaca.newer(line.kind, {day: found_counts[day] for day in days})
         found: list[engine.Newer] = []
         for part in parts_of(target.source, [target], [line.kind], ask.interval):
             assert isinstance(part.target, DataTarget)

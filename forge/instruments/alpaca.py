@@ -1,8 +1,9 @@
 """Alpaca, with the person's own key. Read only.
 
-Only two addresses are ever called: the list of assets on the paper-trading
-host, and historical bars. There is no code for orders, positions or money. The
-key travels in the request headers to those two and nowhere else; redirects are
+Only these addresses are ever called: the list of assets on the paper-trading
+host, and on the data host historical bars, trades, quotes and corporate
+actions. There is no code for orders, positions or money. The key travels in the
+request headers to those and nowhere else; redirects are
 not followed, and it is never part of a message, a file or a dataset.
 """
 
@@ -30,7 +31,10 @@ from .values import array, obj
 
 ASSETS = "https://paper-api.alpaca.markets/v2/assets"
 BARS = "https://data.alpaca.markets/v2/stocks/bars"
-_ALLOWED = frozenset({ASSETS, BARS})
+TRADES = "https://data.alpaca.markets/v2/stocks/trades"
+QUOTES = "https://data.alpaca.markets/v2/stocks/quotes"
+ACTIONS = "https://data.alpaca.markets/v1/corporate-actions"
+_ALLOWED = frozenset({ASSETS, BARS, TRADES, QUOTES, ACTIONS})
 FIRST_DAY = date(2016, 1, 1)
 # The free plan refuses the last 15 minutes.
 DELAY = timedelta(minutes=16)
@@ -85,7 +89,7 @@ async def get(http: HttpClient, url: str, key: Key, params: Mapping[str, str]) -
         status = error.response.status_code
         if status == 401 or (status == 403 and url == ASSETS):
             message = "Alpaca did not accept the key. Use a paper-trading key and check both parts."
-        elif status == 403 and url == BARS:
+        elif status == 403:
             message = "Your Alpaca account does not allow the full-market feed for these dates."
         elif status == 429:
             message = "Alpaca says there were too many requests. Try again in a minute."

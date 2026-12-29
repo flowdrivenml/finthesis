@@ -36,6 +36,8 @@ function quick() {
   ];
 }
 
+// What Alpaca has for a US stock or ETF.
+const STOCK_KINDS = ["bars", "trades", "quotes"];
 const typesOf = ["spot", "perpetual", "future", "option", "stock"] as const;
 /** The coin that all of them have, or none. */
 const same = (names: (string | null | undefined)[]) =>
@@ -123,7 +125,7 @@ function Page(workspace: Workspace) {
     queryKey: ["alpaca"],
     queryFn: ({ signal }) =>
       api<components["schemas"]["AlpacaState"]>("/alpaca", signal),
-    enabled: kindId === "bars",
+    enabled: STOCK_KINDS.includes(kindId),
   });
   const found = useQuery({
     queryKey: ["get-data-instruments", kindId, search, chosen.join(",")],
@@ -379,7 +381,7 @@ function Page(workspace: Workspace) {
                             >
                               <option value="spot">Spot</option>
                               <option value="perpetual">Perpetual</option>
-                              {kind.id === "bars" && (
+                              {STOCK_KINDS.includes(kind.id) && (
                                 <option value="stock">US stock or ETF</option>
                               )}
                             </select>

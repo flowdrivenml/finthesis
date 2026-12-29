@@ -363,6 +363,8 @@ class Newer:
     # False when the size was judged from a few files.
     exact: bool = True
     files: int = 0
+    # What else the person should know before starting.
+    said: str = ""
 
 
 async def look(
