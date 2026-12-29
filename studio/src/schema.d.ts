@@ -2848,6 +2848,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page */
+        get: operations["page_api_v1_connect_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connect/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Paste */
+        post: operations["paste_api_v1_connect__id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connect/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove */
+        post: operations["remove_api_v1_connect__id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -7277,6 +7328,125 @@ export interface components {
              * @default standard
              */
             environment: string;
+        };
+        /** ConnectPage */
+        ConnectPage: {
+            /**
+             * Checked
+             * Format: date
+             */
+            checked: string;
+            /** Free */
+            free: number;
+            /** Store */
+            store: boolean;
+            /** Sources */
+            sources: components["schemas"]["ConnectSource"][];
+        };
+        /** ConnectSource */
+        ConnectSource: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Gives */
+            gives: string;
+            /** Tag */
+            tag: string;
+            /** Good */
+            good: string;
+            /** Need */
+            need: string;
+            /**
+             * Warn
+             * @default false
+             */
+            warn: boolean;
+            /**
+             * One
+             * @default
+             */
+            one: string;
+            /**
+             * Two
+             * @default
+             */
+            two: string;
+            /**
+             * Three
+             * @default
+             */
+            three: string;
+            /**
+             * Signup
+             * @default
+             */
+            signup: string;
+            /**
+             * Keys
+             * @default
+             */
+            keys: string;
+            /**
+             * Offer
+             * @default
+             */
+            offer: string;
+            /**
+             * Limit
+             * @default
+             */
+            limit: string;
+            /** Domain */
+            domain: string;
+            /**
+             * Pattern
+             * @default
+             */
+            pattern: string;
+            /**
+             * Research
+             * @default
+             */
+            research: string;
+            /**
+             * About
+             * @default
+             */
+            about: string;
+            /**
+             * Openbb
+             * @default
+             */
+            openbb: string;
+            /**
+             * Rules Only
+             * @default false
+             */
+            rules_only: boolean;
+            /**
+             * Connected
+             * @default false
+             */
+            connected: boolean;
+            /**
+             * Kept
+             * @default true
+             */
+            kept: boolean;
+            /**
+             * Part
+             * @default
+             */
+            part: string;
+            rules?: components["schemas"]["Rules"] | null;
+            /** Accepted */
+            accepted?: string | null;
+        };
+        /** ConnectText */
+        ConnectText: {
+            /** Text */
+            text: string;
         };
         /** Contact */
         Contact: {
@@ -20131,6 +20301,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlpacaState"];
+                };
+            };
+        };
+    };
+    page_api_v1_connect_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectPage"];
+                };
+            };
+        };
+    };
+    paste_api_v1_connect__id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectSource"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_v1_connect__id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectSource"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

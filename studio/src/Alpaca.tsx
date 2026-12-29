@@ -1,32 +1,25 @@
 /** Alpaca: the person's own key, under Sources and keys. */
-import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post, type Workspace } from "./api";
+import { connectPath } from "./connect";
 import type { components } from "./schema";
-import "./Alpaca.css";
+import RemoveKey from "./RemoveKey";
 
 type State = components["schemas"]["AlpacaState"];
 
 export default function Alpaca({ navigate }: Workspace) {
   const client = useQueryClient();
-  const [keys, setKeys] = useState({ key: "", secret: "" });
   const state = useQuery({
     queryKey: ["alpaca"],
     queryFn: ({ signal }) => api<State>("/alpaca", signal),
   });
   const done = (next: State) => client.setQueryData(["alpaca"], next);
-  const save = useMutation({
-    mutationFn: () => post<State>("/alpaca/key", keys),
-    onSuccess: done,
-    // The page does not keep what was typed, whether it was accepted or not.
-    onSettled: () => setKeys({ key: "", secret: "" }),
-  });
   const remove = useMutation({
     mutationFn: () => post<State>("/alpaca/key/remove"),
     onSuccess: done,
   });
   const data = state.data;
-  const error = state.error ?? save.error ?? remove.error;
+  const error = state.error ?? remove.error;
   return (
     <div className="stack ds-page">
       <h1>Alpaca</h1>
@@ -44,49 +37,17 @@ export default function Alpaca({ navigate }: Workspace) {
       </p>
       {error && <p role="alert">{error.message}</p>}
       {data && !data.connected && (
-        <form
-          className="panel pad stack"
-          aria-label="Your Alpaca key"
-          autoComplete="off"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save.mutate();
-          }}
-        >
-          <h2>Your key</h2>
-          <p>
-            <strong>
-              For your own research only. Do not share or publish this data.
-            </strong>
-          </p>
-          <p className="muted">
-            Use a paper-trading key. It is kept in your system’s password store,
-            never in a project, and sent only to Alpaca.
-          </p>
-          <label className="ds-field">
-            Key ID
-            <input
-              type="password"
-              autoComplete="off"
-              value={keys.key}
-              onChange={(e) => setKeys({ ...keys, key: e.target.value })}
-              required
-            />
-          </label>
-          <label className="ds-field">
-            Secret key
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={keys.secret}
-              onChange={(e) => setKeys({ ...keys, secret: e.target.value })}
-              required
-            />
-          </label>
-          <button className="primary" disabled={save.isPending}>
-            {save.isPending ? "Checking…" : "Save key"}
-          </button>
-        </form>
+        <section className="panel pad stack" aria-label="Your Alpaca key">
+          <p>No key yet. Connect takes about two minutes.</p>
+          <div className="row">
+            <button
+              className="primary"
+              onClick={() => navigate(connectPath("alpaca"))}
+            >
+              Connect
+            </button>
+          </div>
+        </section>
       )}
       {data?.connected && (
         <section className="panel pad stack" aria-label="Your Alpaca key">
@@ -102,9 +63,7 @@ export default function Alpaca({ navigate }: Workspace) {
             >
               Get data
             </button>
-            <button disabled={remove.isPending} onClick={() => remove.mutate()}>
-              Remove key
-            </button>
+            <RemoveKey busy={remove.isPending} remove={() => remove.mutate()} />
           </div>
         </section>
       )}

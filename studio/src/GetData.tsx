@@ -1,4 +1,5 @@
 /** One page to get data: the kind first, then what, when and from where. */
+import { connectPath } from "./connect";
 import { lazy, useState } from "react";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -724,9 +725,9 @@ function Page(workspace: Workspace) {
                             !alpaca.data.connected && (
                               <button
                                 type="button"
-                                onClick={() => navigate("/data-sources/alpaca")}
+                                onClick={() => navigate(connectPath("alpaca"))}
                               >
-                                Add your key
+                                Connect
                               </button>
                             )}
                           {kind.try_day && (

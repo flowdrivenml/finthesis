@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { api, post, type Workspace } from "./api";
+import { connectPath } from "./connect";
+import RemoveKey from "./RemoveKey";
 import { Line } from "./downloads";
 import { projectTitle } from "./names";
 import { RulesText } from "./SourceRules";
@@ -261,7 +263,7 @@ function Page({
       </section>
 
       {info.rules && <Accept id={id} state={state} />}
-      {info.takes_key && <Key id={id} state={state} barred={barred} />}
+      {info.takes_key && <Key id={id} state={state} navigate={navigate} />}
       {info.rules && !info.rules.revocable && (
         <Everything id={id} name={info.name} />
       )}
@@ -374,7 +376,7 @@ function Page({
                   {barred
                     ? "Accept the rules first."
                     : keyless
-                      ? "Save your key first."
+                      ? "Connect first."
                       : `This asks ${info.name}.`}
                 </small>
               </form>
@@ -644,27 +646,18 @@ function Page({
 function Key({
   id,
   state,
-  barred,
+  navigate,
 }: {
   id: string;
   state: State;
-  barred: boolean;
+  navigate: (path: string) => void;
 }) {
   const { info } = state;
   const client = useQueryClient();
-  const [key, setKey] = useState("");
-  const done = (next: State) => client.setQueryData(["source", id], next);
-  const save = useMutation({
-    mutationFn: () => post<State>(`/get-data/more/${id}/key`, { key }),
-    onSuccess: done,
-    // The page does not keep what was typed, whether it was accepted or not.
-    onSettled: () => setKey(""),
-  });
   const remove = useMutation({
     mutationFn: () => post<State>(`/get-data/more/${id}/key/remove`),
-    onSuccess: done,
+    onSuccess: (next) => client.setQueryData(["source", id], next),
   });
-  const error = save.error ?? remove.error;
   return (
     <details
       className="panel ms-key"
@@ -679,57 +672,23 @@ function Key({
             ? "Your key is saved: no request limit"
             : "No key needed. A free key removes the request limit"}
       </summary>
-      {state.connected ? (
-        <div className="row">
-          {!state.kept && <span>It is forgotten when Studio closes.</span>}
-          <button
-            type="button"
-            disabled={remove.isPending}
-            onClick={() => remove.mutate()}
-          >
-            Remove key
+      <div className="row">
+        {state.connected ? (
+          <>
+            {!state.kept && <span>It is forgotten when Studio closes.</span>}
+            <RemoveKey busy={remove.isPending} remove={() => remove.mutate()} />
+          </>
+        ) : (
+          <button type="button" onClick={() => navigate(connectPath(id))}>
+            Connect
           </button>
-        </div>
-      ) : (
-        <form
-          className="row"
-          autoComplete="off"
-          aria-label="Your key"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save.mutate();
-          }}
-        >
-          <label>
-            Key
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-              required
-            />
-          </label>
-          <button disabled={save.isPending || barred}>
-            {save.isPending ? "Checking…" : "Save key"}
-          </button>
-          <small className="muted">
-            Kept in your system’s password store, never in a project.
-          </small>
-          {info.key_url && (
-            <a href={info.key_url} target="_blank" rel="noreferrer">
-              Get your key at {info.name}
-            </a>
-          )}
-          {barred && <small>Accept the rules first.</small>}
-        </form>
-      )}
-      {error && <p role="alert">{error.message}</p>}
+        )}
+      </div>
+      {remove.error && <p role="alert">{remove.error.message}</p>}
     </details>
   );
 }
 
-/** The rules, with an empty box until the person has said yes. */
 function Accept({ id, state }: { id: string; state: State }) {
   const client = useQueryClient();
   const rules = state.info.rules!;

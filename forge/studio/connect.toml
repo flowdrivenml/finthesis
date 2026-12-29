@@ -1,0 +1,158 @@
+# The sources on the Connect page: their links and what is said about them.
+# Every link was opened on the date below. Repair a link here and nowhere else.
+checked = 2026-12-29
+
+[[source]]
+id = "alpaca"
+name = "Alpaca"
+gives = "US stocks and ETFs"
+tag = "Free"
+good = "Bars for US stocks and ETFs since 2016."
+need = "Free. They ask only for an email address."
+one = "Choose the paper account. It uses play money, and that is all you need here."
+two = "In the paper account, find API Keys and click Generate New Keys."
+three = "It has two parts. Copy one and paste, then the other. We notice which is which."
+signup = "https://app.alpaca.markets/signup"
+keys = "https://app.alpaca.markets/paper/dashboard/overview"
+domain = "alpaca.markets"
+pattern = '[A-Za-z0-9/+]{36,64}'
+research = "For your own research only. Do not share or publish this data."
+
+[[source]]
+id = "databento"
+name = "Databento"
+gives = "Futures, stocks, options"
+tag = "$125 free"
+good = "Professional futures, stock and options data."
+need = "New accounts get $125 free for 6 months. They ask for a card. After the free credit, you pay."
+warn = true
+one = "Then set a monthly limit there, so you can never be surprised."
+two = "Your first key is already waiting on the page."
+three = "We check it with a free request. Nothing is bought."
+signup = "https://databento.com/signup"
+keys = "https://databento.com/portal/keys"
+offer = "https://databento.com/pricing"
+limit = "https://databento.com/portal/billing"
+domain = "databento.com"
+pattern = 'db-[A-Za-z0-9]{29}'
+about = "Uses your own Databento account. FinThesis isn't made or endorsed by Databento."
+
+[[source]]
+id = "massive"
+name = "Massive"
+gives = "US stocks"
+tag = "Free"
+good = "US stock bars. It was called Polygon."
+need = "There is a free plan, slower than a paid one: 5 requests a minute."
+one = "The free plan is enough to start."
+two = "Your first key is already waiting on the page."
+three = "Read the short rules below, then paste. We check the key with one request."
+signup = "https://massive.com/dashboard/signup"
+keys = "https://massive.com/dashboard/keys"
+domain = "massive.com"
+pattern = '[A-Za-z0-9_]{20,64}'
+
+[[source]]
+id = "cryptohftdata"
+name = "CryptoHFTData"
+gives = "Liquidations, order books"
+tag = "Optional"
+good = "Liquidations and order books, also from Binance."
+need = "Works without a key. A free key removes the request limit."
+one = "Skip all this if you only want to try it."
+two = "Copy the key from your account page."
+three = "We check it at once."
+signup = "https://www.cryptohftdata.com/signup"
+keys = "https://www.cryptohftdata.com/dashboard"
+domain = "cryptohftdata.com"
+pattern = '(?!db-)[A-Za-z0-9._~+/=-]{16,512}'
+
+[[source]]
+id = "fred"
+name = "FRED"
+gives = "Inflation, rates, jobs"
+tag = "Free"
+good = "US economy data from the St. Louis Fed."
+need = "Free. You need an account there."
+one = "Any account works."
+two = "Click Request API Key. One short sentence about your research is enough."
+three = "OpenBB uses it in your notebooks."
+signup = "https://fredaccount.stlouisfed.org"
+keys = "https://fredaccount.stlouisfed.org/apikeys"
+domain = "stlouisfed.org"
+pattern = '[a-z0-9]{32}'
+openbb = "fred_api_key"
+
+[[source]]
+id = "eia"
+name = "EIA"
+gives = "Oil, gas, electricity"
+tag = "Free"
+good = "US energy data from the Energy Information Administration."
+need = "Free. The key arrives by email."
+one = "Register with your email address."
+two = "Open the email from EIA and copy the key."
+three = "OpenBB uses it in your notebooks."
+signup = "https://www.eia.gov/opendata/register.php"
+keys = "https://www.eia.gov/opendata/register.php"
+domain = "eia.gov"
+pattern = '[A-Za-z0-9]{32,64}'
+openbb = "eia_api_key"
+
+[[source]]
+id = "bls"
+name = "BLS"
+gives = "Jobs and prices"
+tag = "Optional"
+good = "Employment and price statistics from the Bureau of Labor Statistics."
+need = "Many calls work without a key. A free one gives more."
+one = "They ask for an organization name and an email address."
+two = "Copy the key they send you."
+three = "OpenBB uses it in your notebooks."
+signup = "https://data.bls.gov/registrationEngine/"
+keys = "https://data.bls.gov/registrationEngine/"
+domain = "bls.gov"
+pattern = '[a-f0-9]{32}'
+openbb = "bls_api_key"
+
+[[source]]
+id = "cftc"
+name = "CFTC"
+gives = "Trader positions"
+tag = "Optional"
+good = "Commitment of Traders reports."
+need = "Works without a key. A free app token avoids being slowed down."
+one = "Make an account on the CFTC's public reporting site."
+two = "In developer settings, make an app token. Copy the token, not the secret."
+three = "OpenBB uses it in your notebooks."
+signup = "https://publicreporting.cftc.gov/signup"
+keys = "https://publicreporting.cftc.gov/profile/edit/developer_settings"
+domain = "cftc.gov"
+pattern = '[A-Za-z0-9]{20,40}'
+openbb = "cftc_app_token"
+
+[[source]]
+id = "congress"
+name = "Congress"
+gives = "US bills and their texts"
+tag = "Free"
+good = "Bills from Congress.gov."
+need = "Free. You sign up for a key."
+one = "Sign up with your name and email address."
+two = "Copy the key they give you."
+three = "OpenBB uses it in your notebooks."
+signup = "https://api.congress.gov/sign-up/"
+keys = "https://api.congress.gov/sign-up/"
+domain = "congress.gov"
+pattern = '[A-Za-z0-9]{32,64}'
+openbb = "congress_gov_api_key"
+
+[[source]]
+id = "kalshi"
+name = "Kalshi"
+gives = "Prediction markets"
+tag = "Free"
+good = "Prices and trades of prediction markets."
+need = "No key and no account here. Only its rules."
+domain = "kalshi.com"
+rules_only = true
