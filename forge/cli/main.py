@@ -46,6 +46,7 @@ from forge.cli.commands.pipeline import configure as configure_pipeline
 from forge.cli.commands.recipe_deletion import configure_delete
 from forge.cli.commands.registration import configure as configure_registration
 from forge.cli.commands.research import configure as configure_research
+from forge.cli.commands.run import configure as configure_run
 from forge.cli.commands.studio import configure as configure_studio
 from forge.cli.commands.template import configure as configure_template
 from forge.cli.environment import add_database_options
@@ -183,8 +184,11 @@ def build_parser() -> HelpParser:
             "storage", help="Inspect, verify and reconcile managed raw acquisitions."
         )
     )
+    configure_run(commands.add_parser("run", help="Run a program of a project."))
     configure_runs(
-        commands.add_parser("runs", help="Inspect retained and interrupted run artifacts.")
+        commands.add_parser(
+            "runs", help="Inspect retained and interrupted data-pipeline artifacts."
+        )
     )
     configure_doctor(
         commands.add_parser(

@@ -5370,6 +5370,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/programs/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** New Code */
+        get: operations["new_code_api_v1_programs_new_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inventory */
+        get: operations["inventory_api_v1_projects__project_id__programs_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_api_v1_projects__project_id__programs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/programs/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add */
+        post: operations["add_api_v1_projects__project_id__programs_add_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/programs/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_api_v1_projects__project_id__programs_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/programs/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_api_v1_projects__project_id__programs_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/programs/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["history_api_v1_projects__project_id__programs_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/programs/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Log */
+        get: operations["log_api_v1_projects__project_id__programs_log_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/programs/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Result */
+        get: operations["result_api_v1_projects__project_id__programs_result_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/programs/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete */
+        post: operations["delete_api_v1_projects__project_id__programs_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/editor/sessions": {
         parameters: {
             query?: never;
@@ -6377,6 +6531,13 @@ export interface components {
              */
             source: boolean;
         };
+        /** AddProgram */
+        AddProgram: {
+            /** Folder */
+            folder: string;
+            /** Data */
+            data?: string[];
+        };
         /** Added */
         Added: {
             /** Id */
@@ -7152,6 +7313,13 @@ export interface components {
             /** Reports */
             reports?: string[];
         };
+        /** ChosenRun */
+        ChosenRun: {
+            /** Program */
+            program: string;
+            /** Number */
+            number: number;
+        };
         /** Cleanup */
         Cleanup: {
             /**
@@ -7170,6 +7338,29 @@ export interface components {
         };
         /** @enum {string} */
         Clock: "event_timestamp_ns" | "system_timestamp_ns";
+        /** CodeUsed */
+        CodeUsed: {
+            /**
+             * Fingerprint
+             * @default
+             */
+            fingerprint: string;
+            /**
+             * Commit
+             * @default
+             */
+            commit: string;
+            /**
+             * Changed
+             * @default false
+             */
+            changed: boolean;
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out: string[];
+        };
         /** Collect */
         Collect: {
             /** Enabled */
@@ -7386,6 +7577,33 @@ export interface components {
         Created: {
             /** Id */
             id: string;
+        };
+        /**
+         * DataChoice
+         * @description A dataset, and the languages that can read it simply.
+         */
+        DataChoice: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Kind */
+            kind: string;
+            /** Alias */
+            alias: string;
+            /** Rust */
+            rust: boolean;
+            /** Sql */
+            sql: boolean;
+            /** Python */
+            python: boolean;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
         };
         /** DataFile */
         DataFile: {
@@ -8028,6 +8246,11 @@ export interface components {
             append?: components["schemas"]["AppendRequest"] | components["schemas"]["AppendRequest"][] | null;
             /** Remove */
             remove?: number[] | null;
+        };
+        /** Freed */
+        Freed: {
+            /** Bytes */
+            bytes: number;
         };
         /** GalleryChange */
         GalleryChange: {
@@ -9775,6 +9998,8 @@ export interface components {
         "Label-Input": string;
         /** @enum {string} */
         "Label-Output": "open_source" | "free" | "account";
+        /** @enum {string} */
+        Language: "rust" | "sql" | "python" | "other";
         /** LargeFile */
         LargeFile: {
             /** Path */
@@ -9913,6 +10138,11 @@ export interface components {
         Lookup: {
             /** Full Name */
             full_name: string;
+        };
+        /** Made */
+        Made: {
+            /** Id */
+            id: string;
         };
         /** ManagedStudyInfo */
         ManagedStudyInfo: {
@@ -10920,6 +11150,48 @@ export interface components {
              */
             different: string[];
         };
+        /** Need */
+        Need: {
+            /** Language */
+            language: string;
+            /** Ready */
+            ready: boolean;
+            /** Note */
+            note: string;
+            /**
+             * Steps
+             * @default []
+             */
+            steps: string[];
+        };
+        /**
+         * NewCode
+         * @description What the New code form offers.
+         */
+        NewCode: {
+            /** Needs */
+            needs: components["schemas"]["Need"][];
+            /** Data */
+            data: components["schemas"]["DataChoice"][];
+        };
+        /** NewProgram */
+        NewProgram: {
+            language: components["schemas"]["Language"];
+            /** Name */
+            name: string;
+            /** Data */
+            data?: string[];
+            /**
+             * Build
+             * @default
+             */
+            build: string;
+            /**
+             * Run
+             * @default
+             */
+            run: string;
+        };
         /** NewsChart */
         NewsChart: {
             /** Market */
@@ -11152,6 +11424,15 @@ export interface components {
             version: string;
             /** Reviewed */
             reviewed: boolean;
+        };
+        /** OfferInfo */
+        OfferInfo: {
+            /** Id */
+            id: string;
+            /** Language */
+            language: string;
+            /** Query */
+            query: string;
         };
         /**
          * OnlyDataset
@@ -11578,6 +11859,8 @@ export interface components {
              */
             question: string;
         };
+        /** @enum {string} */
+        Outcome: "running" | "finished" | "failed" | "build_failed" | "stopped" | "no_result" | "interrupted";
         /** Overlap */
         Overlap: {
             /** Category */
@@ -12456,6 +12739,132 @@ export interface components {
             registry: string;
             version: components["schemas"]["Digest"];
         };
+        /** ProgramData */
+        ProgramData: {
+            /** Alias */
+            alias: string;
+            /** Id */
+            id: string;
+        };
+        /** ProgramInfo */
+        ProgramInfo: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Language */
+            language: string;
+            /** About */
+            about: string;
+            /** Folder */
+            folder: string;
+            /** Data */
+            data: components["schemas"]["ProgramData"][];
+            /** Build */
+            build: string[];
+            /** Run */
+            run: string[];
+            /** Query */
+            query: string;
+            /** Problem */
+            problem: string;
+            last: components["schemas"]["Outcome"] | null;
+            /** Last Number */
+            last_number: number | null;
+        };
+        /** ProgramRun */
+        ProgramRun: {
+            /** Number */
+            number: number;
+            /** Program */
+            program: string;
+            /** Name */
+            name: string;
+            /** Language */
+            language: string;
+            outcome: components["schemas"]["Outcome"];
+            /** Started */
+            started: string;
+            /**
+             * Phase
+             * @default
+             * @enum {string}
+             */
+            phase: "" | "building" | "running";
+            /**
+             * Finished
+             * @default
+             */
+            finished: string;
+            /** Seconds */
+            seconds?: number | null;
+            /** Build Seconds */
+            build_seconds?: number | null;
+            /** Peak Memory */
+            peak_memory?: number | null;
+            /** Exit Code */
+            exit_code?: number | null;
+            /**
+             * Build
+             * @default []
+             */
+            build: string[];
+            /**
+             * Run
+             * @default []
+             */
+            run: string[];
+            /**
+             * Data
+             * @default []
+             */
+            data: components["schemas"]["RunData"][];
+            /**
+             * @default {
+             *       "fingerprint": "",
+             *       "commit": "",
+             *       "changed": false,
+             *       "left_out": []
+             *     }
+             */
+            code: components["schemas"]["CodeUsed"];
+            /**
+             * Tools
+             * @default {}
+             */
+            tools: {
+                [key: string]: string;
+            };
+            /**
+             * Computer
+             * @default {}
+             */
+            computer: {
+                [key: string]: string;
+            };
+            /**
+             * Results
+             * @default []
+             */
+            results: components["schemas"]["ResultFile"][];
+            problem?: components["schemas"]["RunProblem"] | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+            /** Pid */
+            pid?: number | null;
+        };
+        /** Programs */
+        Programs: {
+            /** Programs */
+            programs: components["schemas"]["ProgramInfo"][];
+            /** Offers */
+            offers: components["schemas"]["OfferInfo"][];
+            /** Untrusted */
+            untrusted: string;
+        };
         /** Project */
         Project: {
             /** Id */
@@ -12891,6 +13300,15 @@ export interface components {
             /** Notebook */
             notebook?: string | null;
         };
+        /** ResultFile */
+        ResultFile: {
+            /** Name */
+            name: string;
+            /** Bytes */
+            bytes: number;
+            /** Sha256 */
+            sha256: string;
+        };
         /** Results */
         Results: {
             first: components["schemas"]["Evidence"];
@@ -13056,6 +13474,65 @@ export interface components {
             request: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * RunData
+         * @description What a run read, without any path.
+         */
+        RunData: {
+            /** Alias */
+            alias: string;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Version */
+            version: number;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Files */
+            files: number;
+            /** Bytes */
+            bytes: number;
+            /** Rows */
+            rows?: number | null;
+        };
+        /** RunInfo */
+        RunInfo: {
+            run: components["schemas"]["ProgramRun"];
+            /** Size */
+            size: number;
+        };
+        /** RunLog */
+        RunLog: {
+            /** Text */
+            text: string;
+            /** Cut */
+            cut: boolean;
+        };
+        /** RunProblem */
+        RunProblem: {
+            /** Title */
+            title: string;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * File
+             * @default
+             */
+            file: string;
+            /** Line */
+            line?: number | null;
+            /** Column */
+            column?: number | null;
+            /**
+             * Original
+             * @default
+             */
+            original: string;
         };
         /** RunningWork */
         RunningWork: {
@@ -13867,6 +14344,26 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** StartRun */
+        StartRun: {
+            /** Program */
+            program: string;
+            /**
+             * Anyway
+             * @default false
+             */
+            anyway: boolean;
+        };
+        /** Started */
+        Started: {
+            /** Number */
+            number?: number | null;
+            /**
+             * Warning
+             * @default
+             */
+            warning: string;
+        };
         /** Starter */
         Starter: {
             /** Key */
@@ -14280,6 +14777,20 @@ export interface components {
              * @default 0
              */
             queued: number;
+        };
+        /** Table */
+        Table: {
+            /** Columns */
+            columns: string[];
+            /** Rows */
+            rows: (string | null)[][];
+            /** Total */
+            total: number;
+            /** Chart */
+            chart?: [
+                string,
+                number
+            ][] | null;
         };
         /** Template */
         Template: {
@@ -24933,6 +25444,334 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FlathubApp"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_code_api_v1_programs_new_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewCode"];
+                };
+            };
+        };
+    };
+    inventory_api_v1_projects__project_id__programs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Programs"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_v1_projects__project_id__programs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewProgram"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Made"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_api_v1_projects__project_id__programs_add_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddProgram"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Made"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_v1_projects__project_id__programs_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Started"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_v1_projects__project_id__programs_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChosenRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    history_api_v1_projects__project_id__programs_runs_get: {
+        parameters: {
+            query: {
+                program: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunInfo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_api_v1_projects__project_id__programs_log_get: {
+        parameters: {
+            query: {
+                program: string;
+                number: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunLog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    result_api_v1_projects__project_id__programs_result_get: {
+        parameters: {
+            query: {
+                program: string;
+                number: number;
+                name: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Table"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_api_v1_projects__project_id__programs_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChosenRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Freed"];
                 };
             };
             /** @description Validation Error */

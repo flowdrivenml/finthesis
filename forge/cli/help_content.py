@@ -7,7 +7,7 @@ GROUPS = (
     ("GETTING STARTED", ("studio", "init", "doctor")),
     ("DATA ENGINEERING", ("acquisition", "normalize", "merge", "convert", "pipeline")),
     ("DATA & MARKETS", ("data", "datasets", "storage", "instruments", "markets", "catalog")),
-    ("RESEARCH", ("research", "template", "env")),
+    ("RESEARCH", ("run", "research", "template", "env")),
     ("OPERATIONS & SYSTEM", ("runs", "engine", "database", "config")),
 )
 
@@ -49,7 +49,8 @@ SUMMARIES = {
     "instruments": "One list of everything that can be traded, with its details.",
     "markets": "Explore exchange instruments, observations and rankings.",
     "catalog": "Manage canonical exchanges, instruments and specifications.",
-    "runs": "Inspect retained executions, reports and logs.",
+    "run": "Run a program of a research project and keep the run.",
+    "runs": "Inspect data-pipeline executions. For project programs, use run.",
     "engine": "Build managed Rust engines and inspect their runtime settings.",
     "database": "Inspect and administer Forge SQLite registries.",
     "config": "Inspect effective Forge application settings.",
@@ -282,6 +283,11 @@ EXAMPLES = {
     "catalog exchange": ("ft catalog exchange list --testing",),
     "catalog instrument": ("ft catalog instrument validate --file instrument.toml",),
     "catalog specs": ("ft catalog specs validate --file specification.toml",),
+    "run": (
+        "ft run",
+        "ft run momentum-fast",
+        "ft run momentum-fast --project liquidity --json",
+    ),
     "runs": (
         "ft runs list --testing",
         "ft runs list --testing --operation normalize",

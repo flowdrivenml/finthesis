@@ -1,5 +1,5 @@
 /** The queue of Get data, and one line of it, for every page that shows downloads. */
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post } from "./api";
 import type { components } from "./schema";
@@ -132,6 +132,16 @@ export function Line({
             "Open notebook",
           )}
         {opened && link(myDataPath({ open: "raw/" + opened }), "Open")}
+        {opened &&
+          job.state === "done" &&
+          (["rust", "sql"] as const).map((language) => (
+            <Fragment key={language}>
+              {link(
+                myDataPath({ open: "raw/" + opened, use: language }),
+                language === "rust" ? "Use in Rust" : "Use in SQL",
+              )}
+            </Fragment>
+          ))}
         {!running && job.state !== "queued" && (
           <button type="button" onClick={() => act("dismiss")}>
             {job.state === "confirm" ? "Cancel" : "Clear"}
