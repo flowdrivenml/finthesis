@@ -22,7 +22,7 @@ const sections: [string, string, [string, string][]][] = [
     "Guides",
     "Do one thing, step by step.",
     [
-      ["Add your own data", "workflows/acquisition/add-data"],
+      ["Get and add data", "workflows/data"],
       ["Create a notebook", "research/notebooks"],
       ["Start from a template", "research/templates"],
       ["Share an environment", "research/environments"],
@@ -48,7 +48,7 @@ const sections: [string, string, [string, string][]][] = [
     "Reference",
     "Look up an exact detail.",
     [
-      ["MarketData", "research/python-api"],
+      ["Your data", "workflows/data"],
       ["File formats", "reference/data-formats/publications"],
       ["Settings", "reference/configuration"],
       ["Commands", "reference/cli"],
@@ -59,7 +59,6 @@ const sections: [string, string, [string, string][]][] = [
     "Fix a problem",
     "Something broke. Start with what you see.",
     [
-      ["A file will not import", "fix/file-will-not-import"],
       ["Gaps in a recording", "fix/gaps-in-a-recording"],
       ["A notebook will not open", "fix/notebook-will-not-open"],
       ["A news source stopped working", "fix/news-source-stopped"],

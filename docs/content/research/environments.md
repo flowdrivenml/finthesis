@@ -17,16 +17,13 @@ Choose an interpreter for a project or a single notebook. Two projects can share
 
 ## Confirm the active interpreter
 
-Save your work before restarting an editor. Changing an assignment leaves a running session on its original interpreter until you restart it. For JupyterLab a restart affects the project session. In [marimo](marimo.md) or [JupyterLab](notebooks.md), run a cell to inspect the interpreter and the selected FinThesis registry.
+Save your work before restarting an editor. Changing an assignment leaves a running session on its original interpreter until you restart it. For JupyterLab a restart affects the project session. In [marimo](marimo.md) or [JupyterLab](notebooks.md), run a cell to inspect the interpreter.
 
 ```python
 import sys
-from forge.workflows import Workflows
 
 print(sys.executable)
 print(sys.prefix)
-ft = Workflows.open()
-print(ft.testing, await ft.registry_id())
 ```
 
 Project defaults and notebook overrides store IDs in `.environments.json` beside `project.toml`. A missing environment blocks launch. Restore it and assign the new ID, or select a different available environment explicitly. Keep the virtual environments under `.install/research-envs/` out of version control.
@@ -43,7 +40,7 @@ Use **Offline** when Python and the required packages are available in the uv ca
 
 Choose **Duplicate** to create a copy with a different name. To share the dependencies, choose **Export lock**. Under **New environment**, choose the JSON file in **Restore from a lock** and enter a new name. The lock records the Python minor version, requested packages and resolved distribution versions. Reproduction requires a compatible platform and the same FinThesis checkout and toolchain. The check rejects a different installed package set.
 
-Keep the FinThesis revision, interpreter patch version, reviewed dataset references and any project parameters with the lock. The lock contains no notebooks, registry or market observations. Assign the recreated environment to the project before opening its notebooks.
+Keep the FinThesis revision, interpreter patch version, dataset names and any project parameters with the lock. The lock contains no notebooks, market data. Assign the recreated environment to the project before opening its notebooks.
 
 ## Use the CLI
 

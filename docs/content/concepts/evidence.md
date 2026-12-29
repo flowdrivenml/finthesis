@@ -2,7 +2,7 @@
 
 Evidence answers specific questions about an input, interpretation, submission or output. The strongest conclusion depends on which fields were recorded and verified.
 
-[Inspect a publication](../workflows/explorer.md#inspect-publication) after a registry interruption or a checksum change. Then [trace an observation](../workflows/explorer.md#inspect-research) to its source rows.
+Inspect a publication after a registry interruption or a checksum change. Then trace an observation to its source rows.
 
 | Evidence | Question it can answer |
 | --- | --- |
@@ -36,9 +36,9 @@ When the Engine commits a publication, it returns evidence for the submitted job
 
 **Fresh execution.** Forge binds the result to the original job, registry and input selection. It prepares the metadata before requesting the SQLite writer. A single transaction records the publication, files and relationships. Forge then saves the registration receipt. This path does not read the archive or Parquet payloads again in Python.
 
-**Reuse and recovery.** An old receipt establishes what happened at commit time. A fresh physical check uses the Engine. It can verify older supported publications and supply registration metadata without replaying the computation. Keep the original job, runtime, source archives, manifests and sidecars intact. Use [explicit dataset verification](../workflows/inspection/datasets.md#verifying-datasets) to check retained files.
+**Reuse and recovery.** An old receipt establishes what happened at commit time. A fresh physical check uses the Engine. It can verify older supported publications and supply registration metadata without replaying the computation. Keep the original job, runtime, source archives, manifests and sidecars intact. Use explicit dataset verification to check retained files.
 
-If a write is interrupted, [inspect the registration checkpoints](../workflows/inspection/runs.md#locate-a-registration-delay) before deciding whether to recover. The [registration benchmark](../development/registration-benchmark.md) measures the reads and transaction times for two publication sizes.
+If a write is interrupted, inspect the registration checkpoints before deciding whether to recover. The [registration benchmark](../development/registration-benchmark.md) measures the reads and transaction times for two publication sizes.
 
 ## Reproduce the result you need
 

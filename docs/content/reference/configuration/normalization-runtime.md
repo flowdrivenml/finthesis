@@ -1,5 +1,7 @@
 # Normalization runtime configuration
 
+The Engine and this format are kept for the next version. The `ft` commands that drove them were removed.
+
 ## Overview
 
 The Rust Engine reads this configuration to admit processing work, bound intermediate buffers, size Parquet output, collect diagnostics, and decide whether observed anomalies or excluded source events permit publication.
@@ -12,28 +14,15 @@ The Rust Engine reads this configuration to admit processing work, bound interme
 
 ## Quick start
 
-```bash
-ft normalize config show
-ft normalize config validate
-ft normalize config schema
-```
-
 These commands use the locally installed managed normalization Engine. Schema-based operations need a build with the runtime schema capability. `validate` checks the complete TOML through the production Rust runtime loader. The schema explorer describes the current Engine build and shows whether settings are effective in the current configuration. See [what validation checks](#11-validation-and-safe-modification).
 
 ### Inspect individual settings
 
-```bash
-ft normalize config get resources.workers
-ft normalize config show --section resources
-ft normalize config show --all
-ft normalize config schema --field reconciliation.depth.overlap_policy
-```
-
 Use a dotted TOML leaf path with `get`, `set`, `unset`, or `schema --field`. Use a canonical table name with `show --section`, including nested sections such as `resources.parquet`, `integrity_policy`, and `reconciliation.depth`. The compact overview groups related settings for readability. Detailed views separate the configured value, the Engine-resolved value, and the default. An inactive value can still be present in the file and must still pass the loader's checks.
 
-For automation, use global `ft --json normalize config …`. Output contains native numbers and booleans and a versioned result object.
+Output contains native numbers and booleans and a versioned result object.
 
-For a read-only report on older managed builds that expose runtime settings but lack the schema interface, use `ft engine runtime normalize`. See [Engine runtime commands](../cli/engine.md) and the [normalization CLI syntax](../cli/normalize.md#engine-runtime-configuration).
+For a read-only report on older managed builds that expose runtime settings but lack the schema interface, use `ft engine runtime normalize`. See [Engine runtime commands](../cli/engine.md) and the normalization CLI syntax.
 
 ## Configuration file and resolution
 
@@ -119,7 +108,7 @@ When enabled and able to open its output, the collector emits diagnostic lines t
 
 ## 6. Integrity policies
 
-The integrity system records an eligible check and whether it failed. Its evaluation can be clean, degraded or failed. A failed evaluation blocks that job's publication. A degraded result can still be committed if independent processing and resource checks succeed. Forge verification and [primary-file registration](../cli/normalize.md#registration-and-recovery) are subsequent operations.
+The integrity system records an eligible check and whether it failed. Its evaluation can be clean, degraded or failed. A failed evaluation blocks that job's publication. A degraded result can still be committed if independent processing and resource checks succeed. Forge verification and primary-file registration are subsequent operations.
 
 <a id="integrity-policy-enabled"></a>
 
@@ -255,13 +244,6 @@ If Forge reports that the managed Engine is absent, invalid or too old for runti
 
 ### Preview and apply
 
-```bash
-ft normalize config set resources.workers 12
-ft normalize config set resources.workers 12 --apply
-ft normalize config set resources.memory_budget_bytes 48GiB
-ft normalize config unset integrity_policy.parse_failure.max_count
-```
-
 `set` and `unset` preview by default. `--apply` rechecks the source file and validates the complete candidate again with Rust before atomic replacement. Forge checks the original file identity, contents and parent directory before saving. The edit round-trips TOML so unrelated settings and comments are preserved. `unset` removes only optional leaf settings. An omitted setting uses its Rust default when it has one. Otherwise the setting is absent.
 
 Enter byte quantities as whole bytes or use case-sensitive binary units `KiB`, `MiB`, `GiB`, or `TiB`. A fractional unit is accepted only when it converts to a whole number of bytes. Enter booleans as `true` or `false` and enum values by their exact spelling.
@@ -269,10 +251,6 @@ Enter byte quantities as whole bytes or use case-sensitive binary units `KiB`, `
 Integrity-critical changes require `--acknowledge-risk` with `--apply`. The Rust authoring schema classifies field risk. The preview lists the affected settings and required acknowledgement. Resource-sensitive and processing-semantic changes are flagged in the preview. Schema identity is immutable through these commands. Coordinated changes such as adding an integrity window with both required members belong in the editor.
 
 ### Edit the complete configuration
-
-```bash
-ft normalize config edit
-```
 
 The command opens a private draft in the configured editor, with Neovim as the default. It requires a terminal. Review the changes and type `apply` to save. Integrity-critical edits require typing `apply and acknowledge risk`. A validation failure or declined confirmation keeps the draft and displays its path. The managed file must be a regular, single-link file, and the management commands refuse symlink targets and directories.
 
@@ -396,7 +374,7 @@ max_regression_ms = 2
 | Timestamp policy rejected | Check policy-specific positive bounds, the reorder-window relationship, and the required true depth flags. |
 | Rust Engine unavailable | Install or rebuild with `ft engine build normalize`. |
 | Configuration changed concurrently | Inspect the current file again and build a fresh candidate. |
-| Setting appears to have no effect | Compare current effective settings with the preparation and execution copies and the publication's `processing-runtime.json`. Check activation and the evidence in [dataset verification](../../workflows/inspection/datasets.md#verifying-datasets). |
+| Setting appears to have no effect | Compare current effective settings with the preparation and execution copies and the publication's `processing-runtime.json`. Check activation and the evidence in dataset verification. |
 
 ## 14. Complete parameter index
 

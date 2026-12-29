@@ -44,7 +44,7 @@ ft --json pipeline validate bybit_quickstart
 
 </CodeTabs>
 
-Compare the full response’s `source` and `recipe` with the intended inputs. A valid recipe can still lack registered evidence or available archives. Inspect the [plan](../reference/cli/pipeline.md#ft-pipeline-plan) in the intended environment before running it.
+Compare the full response’s `source` and `recipe` with the intended inputs. A valid recipe can still lack registered evidence or available archives. Inspect the plan in the intended environment before running it.
 
 ## Identity and evidence
 
@@ -66,7 +66,7 @@ A registered digest describes an earlier observation. A physical check establish
 
 | Operation | Forge | Rust Engine |
 | --- | --- | --- |
-| [Acquisition and import](forge.md#manual-recordings-and-the-shared-raw-data-model) | Download or copy sources, verify supported containers and record the managed revision. Check the bytes again when deciding whether a local copy is reusable. | No processing job required. |
+| Acquisition and import | Download or copy sources, verify supported containers and record the managed revision. Check the bytes again when deciding whether a local copy is reusable. | No processing job required. |
 | [Archive selection](metadata-resolution.md) | Match the local ID, source revision, root, profile and historical specification. Supply the expected paths and registered SHA-256 values. | For family discovery that needs a decoder, verify the pinned archive before resolving its members. |
 | [Normalization](normalize.md) | Submit jobs and keep the raw bindings, effective settings and executable identity. | Verify each distinct pinned container in the batch, decode the sources and produce the publication and task evidence. |
 | [Merge](merge.md) | Resolve selected file IDs and bind the returned parent references to those IDs. | Check input compatibility and produce file-level membership, timestamp bounds and actual contributors as the timeline is built. |

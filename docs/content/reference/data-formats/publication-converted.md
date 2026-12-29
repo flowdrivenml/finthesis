@@ -1,5 +1,7 @@
 # Converted publications
 
+The Engine and this format are kept for the next version. The `ft` commands that drove them were removed.
+
 Conversion writes staging beside the destination, uses `execution.json` for counts and `conversion-runtime.json` for effective settings and job evidence, and publishes a validated manifest and primary Parquet inventory. The Engine supports atomic no-replace publication on Linux. Staged publish requires the matching job and worker override. The Engine supplies output fingerprints and verification evidence. Forge indexes the output reference separately from catalogue registration. Retain the publication checksum companion when present. [Conversion guide](../../workflows/conversion.md) · [Prepared job](prepared-conversion.md)
 
 ## Manifest
@@ -47,4 +49,4 @@ Python discovery recognizes converted manifests. Use the registry-backed Python 
 
 Identity and converted count successful quote valuations. Unavailable counts events that were kept with an unsuccessful valuation. Skipped counts retained combined events excluded by the instrument-kind policy. `reference_updates` counts price-state updates. An external reference observation can update this state without producing another market event. An internal reference trade that belongs to the source appears once as a source event.
 
-The converted output reference is the durable work key used by `ft datasets show --output-ref OUTPUT_REF --testing`. The manifest `job_id` identifies the physical conversion. `input.merge_job_id` identifies the upstream Engine merge publication. See [inspection identifiers](../../concepts/identity.md#inspection-identifiers).
+The manifest `job_id` identifies the physical conversion. `input.merge_job_id` identifies the upstream Engine merge publication. See [inspection identifiers](../../concepts/identity.md#inspection-identifiers).

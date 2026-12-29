@@ -25,7 +25,7 @@ These hypothetical prices illustrate units. A rate multiplies an amount in the s
 
 Each eligible trade supplies a price for its bound reference stream. This relationship uses real configured trades at eligible times. USDC and USDT carry separate identities.
 
-[Move the reference trade in time](../workflows/explorer.md#inspect-convert) to test the five-second freshness boundary.
+Move the reference trade in time to test the five-second freshness boundary.
 
 ## How references become eligible
 
@@ -50,7 +50,7 @@ The combined reader explicitly emits the skipped status for an excluded instrume
 
 Conversion preserves the approved full source-publication scope, including supported causal context. A verified commit can contain unavailable or skipped valuations. Forge indexes eligible converted outputs for lookup and reuse. Formal catalogue registration is unavailable for this operation.
 
-Historical event valuation and [current-market ranking valuation](../reference/configuration/markets.md#rate-selection-and-precision) have separate inputs, time semantics and policy schemas. [Conversion guide](../workflows/conversion.md) · [Prepared job contract](../reference/data-formats/prepared-conversion.md) · [Converted publication schema](../reference/data-formats/publication-converted.md)
+Historical event valuation and current-market ranking valuation have separate inputs, time semantics and policy schemas. [Conversion guide](../workflows/conversion.md) · [Prepared job contract](../reference/data-formats/prepared-conversion.md) · [Converted publication schema](../reference/data-formats/publication-converted.md)
 
 ## Execution and reuse
 
@@ -66,7 +66,7 @@ Forge processes jobs in order and stops on a blocked, interrupted, or failed job
 
 The work key includes the registry, executable checksum, and resolved job content, including input paths and fingerprints, reference selection, policy, embedded metadata, resources and Parquet settings. The generated job ID and output destination are excluded. Changing an effective job field or the binary can change the key. Forge also checks live input eligibility and verifies the retained output before reuse. A pathname alone establishes neither equivalence nor integrity.
 
-[Prepared jobs](../reference/data-formats/prepared-conversion.md) · [Converted output and counters](../reference/data-formats/publication-converted.md) · [Recovery](../maintenance/conversion.md#workspace-ownership-and-interrupted-publication)
+[Prepared jobs](../reference/data-formats/prepared-conversion.md) · [Converted output and counters](../reference/data-formats/publication-converted.md) · Recovery
 
 
 ## Automatic reference selection
@@ -96,4 +96,4 @@ across source quotes, or an exceeded route limit require a manual override.
 Forge retains exact reference identities, the candidates and exclusions, the
 ranking snapshot and evidence fingerprint when consulted, and the Rust
 validation result. Executing a prepared job or resuming from it uses those
-pinned bindings. [Ranking applicability](../workflows/markets/rankings.md#historical-conversion)
+pinned bindings. Ranking applicability

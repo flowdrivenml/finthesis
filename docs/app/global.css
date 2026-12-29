@@ -11,9 +11,6 @@
 @import "./candle.css";
 @import "./capture.css";
 
-/* Downloadable Python fixtures can resolve outside the documentation root. */
-@source not "../content/examples/notebooks";
-
 @theme inline {
   --font-sans: var(--font-ui);
   --font-serif: var(--font-ui);

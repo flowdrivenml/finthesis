@@ -1,12 +1,12 @@
 # Getting started with Python
 
-Start with a project and read a few trades from a merged publication. Use the [Bybit Quick Start](../getting-started/quickstart.md) for the example below. If you already have data, substitute the exchange, symbol and publication directory from [Datasets](../workflows/inspection/datasets.md).
+Start with a project and read some of your data. Add a dataset first with [Get data or My data](../workflows/data.md).
 
-The standard installation includes FinThesis Research. In [Studio](../workflows/studio.md), create a project under **Projects**, choose a [Python environment](environments.md), and start a notebook from a [template](templates.md). For a registered stream, you can also start in **Datasets** and choose **Use in Research**. Review the stream and time window before creating the notebook.
+The standard installation includes FinThesis Research. In [Studio](../workflows/studio.md), create a project under **Projects**, choose a [Python environment](environments.md), and start a notebook from a [template](templates.md).
 
 ## Start a local research project
 
-You can also create a local project and a blank Jupyter notebook from the CLI. This step works offline without a registry connection or JupyterLab server.
+You can also create a local project and a blank Jupyter notebook from the CLI. This step works offline without a JupyterLab server.
 
 ```bash
 ft research init liquidity
@@ -40,35 +40,19 @@ copy only the research materials into it.
 
 To open the Jupyter notebook, run `ft research open liquidity --notebook exploration.ipynb`. See [opening a project](notebooks.md#open-a-project) for how to start a managed Lab session. For a previous installation, check the [research migration guide](migration.md) before creating another project with the same name.
 
-## Preview a publication
-
-Run the following cells in JupyterLab. For marimo, use [the reviewed selection guide](marimo.md#run-a-bounded-analysis).
-
-In a notebook under the checkout, Forge finds the project root by searching upward. To work elsewhere, set `FINTHESIS_PROJECT_ROOT` or pass `MarketData(root=...)`. The default data root is `data` relative to the checkout. If your Forge workspace uses another storage root, pass it explicitly as `data_root`. A relative data root or path passed to `open()` resolves against the project root.
+## Read a dataset
 
 ```python
-from forge.datasets import MarketData
+from forge.datastore import data
 
-market = MarketData()
-matches = market.discover(metadata_only=True).find(
-    operation="merge", exchange="bybit", symbol="BTCUSDT"
-)
-display(matches.summary())
+trades = data("mine/btc/trades", start="2026-01-01", end="2026-02-01")
 ```
 
-The listing describes files discovered on disk. Match the market, operation and manifest path to the publication from [Datasets](../workflows/inspection/datasets.md#open-the-quick-start-publication). A registry number alone does not select a directory. Use the directory containing that manifest.
-
-```python
-publication = market.open(input("Merged publication directory: ").strip())
-display(publication.info())
-display(publication.query(data_type="trades").head(5, input_rows=100_000))
-```
-
-The preview reads at most the requested input prefix and may return fewer than five matching rows. Continue with [Jupyter examples](notebooks.md), [dataset discovery](discovery.md), or [stream selection](streams.md).
+Use the name shown in My data. Continue with [Jupyter examples](notebooks.md) or [marimo](marimo.md).
 
 ## Open a checkout notebook
 
-The downloadable notebooks live outside individual research projects. To open them from a standard installation, start a separate Lab from the checkout root.
+To open notebooks outside a research project, start a separate Lab from the checkout root.
 
 ```bash
 .install/runtime/bin/python -m jupyterlab
@@ -87,7 +71,7 @@ This creates or updates `forge/.venv` by default. Keep the environment separate 
 
 ## Find a saved result
 
-If you [saved a snapshot](python-api.md#preserve-a-local-experiment-result)
+If you [saved a snapshot](studies.md)
 and lost its run UUID, list the local results for your project.
 
 ```bash

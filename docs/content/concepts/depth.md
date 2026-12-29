@@ -16,7 +16,7 @@ This illustrative feed uses absolute changes and consecutive sequence numbers wi
 | 14 arrives with 13 missing | Last known bid 100 × 5 | Last known empty side |
 | 15 initializes a new segment | 99 × 4 | 102 × 2 |
 
-[Replay the missing update](../workflows/explorer.md#inspect-normalize) and compare strict failure with a new segment at snapshot 15.
+Replay the missing update and compare strict failure with a new segment at snapshot 15.
 
 At 14 the previous book is insufficient for a certified continuation. A strict integrity policy can fail the job on the discontinuity. A supported recovery path needs a suitable initialization and still applies integrity and reconciliation requirements. Missing initialization, invalid quantities, or a source-specific sequence mismatch can prevent valid reconstruction. The next snapshot establishes a new known state rather than recovering the missing update.
 

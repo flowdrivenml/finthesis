@@ -4,7 +4,7 @@ The physical merger commits `manifest.json`, `merge-job.json`, `merge-input-chec
 
 ## Identities and counts
 
-The Engine publication ID is derived from the merge job ID. Forge assigns a separate registry publication ID and a registry file ID per registered primary. Use file IDs with [dataset verification](../../workflows/inspection/datasets.md#verifying-datasets), the logical Forge run ID with [run inspection](../cli/runs.md), and the retained intent or publication path for [registration recovery](../cli/merge.md#registration-and-recovery).
+The Engine publication ID is derived from the merge job ID. Forge assigns a separate registry publication ID and a registry file ID per registered primary. Use file IDs with dataset verification, the logical Forge run ID with [run inspection](../cli/runs.md), and the retained intent or publication path for registration recovery.
 
 Two physical quantities are distinct. A partition is an output range, and it can contain multiple Parquet files. A logical stream is membership carried by rows and can span partitions. The manifest's `events_written` equals the sum of primary physical rows and includes reconstruction-only events. Subtract `reconstruction_events` to obtain the count of in-range market observations. The CLI can currently label the gross count **Market events**. `canonical_rows` counts the represented normalized payload rows, which can differ from the physical timeline row count. Reconstruction-only events are a subset of depth events and remain necessary for causal replay.
 

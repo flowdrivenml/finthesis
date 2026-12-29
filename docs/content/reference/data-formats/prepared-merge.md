@@ -6,9 +6,9 @@ Forge writes one pinned job consumed by `finthesis-merge`. Its identity, input f
 
 Forge dry-run preparation resolves selection, local provenance and ordering. It reports `planned` with prospective paths and `compatibility = "not_validated"`. Persisted preparation writes `merge-job.json` and `prepare-report.json`, retains the selected file and publication evidence, source recipe fingerprint where applicable, registry identity, and checksums for the submission and retained [runtime](../configuration/merge-runtime.md). Rust validation checks the generated job, input pins and compatibility, and the output destination. A `prepared` result with `compatibility = "validated"` records that check. A `generated` result retains the job and validation diagnostic. It can result from a missing Engine as well as a validation rejection.
 
-The preparation report is Forge evidence. It binds the registry, selection and runtime to the job. The Rust input is the job JSON itself, which has no top-level schema version field. An available equivalent result can instead produce a reuse receipt with the existing physical path and registry identities. See [completed-work reuse](../cli/merge.md#completed-work-reuse).
+The preparation report is Forge evidence. It binds the registry, selection and runtime to the job. The Rust input is the job JSON itself, which has no top-level schema version field. An available equivalent result can instead produce a reuse receipt with the existing physical path and registry identities. See completed-work reuse.
 
-A retained job and its report must agree at submission. Execution verifies registered inputs again and checks the job, binary and runtime fingerprints when pinned. Review the [CLI reference](../cli/merge.md#ft-merge-run) for recipe and prepared-job submission.
+A retained job and its report must agree at submission. Execution verifies registered inputs again and checks the job, binary and runtime fingerprints when pinned. Review the CLI reference for recipe and prepared-job submission.
 
 ## Prepared Merge Jobs
 
@@ -758,7 +758,7 @@ Check the actual publication manifest and the current merge compatibility report
 
 Use:
 
-[Supported Merge Layouts](../../workflows/merge.md#supported-layouts)
+Supported Merge Layouts
 
 for the detailed compatibility matrix.
 

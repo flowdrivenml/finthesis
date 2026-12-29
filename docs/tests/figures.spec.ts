@@ -1,36 +1,5 @@
 import { test, expect } from "@playwright/test";
 
-test("pipeline preview follows the Quick Start until Conversion is enabled", async ({
-  page,
-}) => {
-  await page.goto("workflows/pipeline/");
-  const figure = page.getByRole("figure", {
-    name: "Historical pipeline",
-    exact: true,
-  });
-  await expect(figure.getByRole("button", { name: /Convert/ })).toHaveCount(0);
-  await figure.getByRole("button", { name: /Normalize/ }).click();
-  await expect(figure.locator(".stage-info")).toContainText(
-    "Registered primary-file IDs",
-  );
-  const toggle = figure.getByLabel("Show optional conversion");
-  await toggle.focus();
-  await page.keyboard.press("Space");
-  await figure.getByRole("button", { name: /Convert/ }).click();
-  await expect(figure.locator(".stage-info")).toContainText(
-    "Indexed output reference",
-  );
-  await expect(figure.getByRole("link")).toHaveAttribute(
-    "href",
-    "/finthesis/workflows/conversion/",
-  );
-  await toggle.uncheck();
-  await expect(figure.getByRole("button", { name: /Merge/ })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-});
-
 test("data model distinguishes physical files from registry references", async ({
   page,
 }) => {

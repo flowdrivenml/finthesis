@@ -15,21 +15,9 @@ ft research open liquidity --notebook analysis.py
 
 Creation takes a stem. Opening takes the existing filename. Use `ft research open liquidity --editor marimo` when there is only one matching notebook. With multiple notebooks, specify the file. The project keeps `analysis.py` in its `notebooks/` directory. Discovery inspects source structure without importing your modules. Ordinary Python scripts belong outside the notebook list.
 
-## Run a bounded analysis
+## Read your data
 
-In **Datasets**, select a merged publication, such as a completed [Bybit Quick Start](../getting-started/quickstart.md). Select a trade stream and an interval inside the publication. Choose **Use in Research**, select a project, choose **marimo** and select the `exploration` template. Check the registry, stream identity, time field and exclusive end before creating the notebook.
-
-1. Run the setup cell to reopen the reviewed inputs. Run the sampling cell and check the number of members and rows. The sample reads up to eight file members. For each member it takes at most 128 matches from the first 4,096 input rows.
-2. Run the controls and table. Choose **trades** under **Event**. The instrument and nanosecond filters apply to this in-memory sample. Changing a filter cannot expand the reviewed interval.
-3. Run the summary and chart. An empty preview can mean the interval starts after the sampled prefix. Check observed coverage before concluding that a stream has no data.
-
-Running a changed cell marks dependent cells stale under the managed lazy setting. Run a summary when you need the updated value. Its stale prerequisites can run too. Check the [marimo runtime settings](https://docs.marimo.io/guides/configuration/runtime_configuration/) before enabling automatic reactivity. Keep downloads, processing, expensive scans and registry writes outside reactive cells.
-
-## Compare event counts
-
-To compare trades and depth, return to **Use in Research** and include a depth stream alongside the trades. Check both identities and their shared bounds. In the new notebook, run the sampling and analysis cells with both event kinds included. Compare the chart with the table before narrowing the filter.
-
-The bars count sampled rows. A volume comparison also needs quantities and their units. Counts from bounded samples do not establish full-interval activity or coverage.
+In a notebook from the `exploration` template, choose a dataset by the name shown in My data, or call `data("name")` yourself. See [your data](../workflows/data.md#projects).
 
 ## Choose a template
 

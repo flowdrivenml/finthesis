@@ -289,4 +289,4 @@ and 64 open files when `convert.resources` is omitted. The runtime still
 validates these against the converter’s limits. The recipe owns target
 currency, valuation policy, and reference selection. The prepared conversion
 job retains its effective resource requests and frozen runtime.
-[Pipeline recipe field reference](configuration/pipeline.md#complete-field-reference)
+Pipeline recipe field reference

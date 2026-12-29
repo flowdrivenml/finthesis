@@ -1,27 +1,14 @@
 # Prepared normalization batch
 
+The Engine and this format are kept for the next version. The `ft` commands that drove them were removed.
+
 Forge writes the schema-4 normalization batch. The Rust normalizer validates and resolves it; a TOML recipe remains a separate input. [Workflow](../../workflows/normalization/index.md)
 
 ## Manual batch submission
 
 Use the recipe-first [normalization workflow](../../workflows/normalization/index.md) for ordinary runs. Use separate preparation and submission when you need to inspect and retain the exact job inputs before execution.
 
-```bash
-ft --json normalize prepare my_dataset --testing > prepare.json &&
-batch=$(python3 - <<'PYTHON'
-import json
-from pathlib import Path
-
-report = json.loads(Path("prepare.json").read_text())
-if report["status"] != "prepared" or not report["engine_ready"]:
-    raise SystemExit("Batch is not ready. Inspect prepare.json.")
-print(report["batch_path"])
-PYTHON
-) &&
-ft normalize run "$batch" --testing
-```
-
-The guarded command chain submits only a persisted plan with `status = "prepared"` and `engine_ready = true`. Keep `normalize-batch.json`, `prepare-report.json`, and their sibling profile and runtime copies together. Execution checks the retained batch, runtime, executable and profile hashes, verifies the registry identity and raw inputs, and validates the batch again with Rust. Reprepare from the TOML recipe if pinned evidence has changed. See [execution and registration](../cli/normalize.md#execution).
+The guarded command chain submits only a persisted plan with `status = "prepared"` and `engine_ready = true`. Keep `normalize-batch.json`, `prepare-report.json`, and their sibling profile and runtime copies together. Execution checks the retained batch, runtime, executable and profile hashes, verifies the registry identity and raw inputs, and validates the batch again with Rust. Reprepare from the TOML recipe if pinned evidence has changed. See execution and registration.
 
 ## Prepared Normalization Batches
 
@@ -1272,7 +1259,7 @@ However, incomplete authority can still block preparation.
 
 This is particularly important for OKX futures-chain archives.
 
-See [Historical Metadata Inference](../configuration/markets.md#historical-metadata-inference).
+See Historical Metadata Inference.
 
 ---
 

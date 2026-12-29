@@ -60,7 +60,7 @@ To include the [native execution monitor](../reference/cli/engine.md#native-exec
 
 ### Measure native monitoring
 
-The [monitor benchmark](https://github.com/flowdrivenml/finthesis/blob/main/scripts/benchmark_monitors.py) runs normalization, merge and conversion in a fresh testing registry per trial. Use a Linux development installation with GNU time, built Studio assets, Playwright Chromium and a graphical session with a supported terminal. The test opens real windows. For unattended runs, use a private Xvfb session and a separate D-Bus session.
+The monitor benchmark runs normalization, merge and conversion in a fresh testing registry per trial. Use a Linux development installation with GNU time, built Studio assets, Playwright Chromium and a graphical session with a supported terminal. The test opens real windows. For unattended runs, use a private Xvfb session and a separate D-Bus session.
 
 Build the normalizer, merger and converter twice with the same compiler and release settings. Put the three binaries from each build in separate directories. Pass the `historical` build as `--headless` and the `historical,monitor-tui` build as `--monitor`.
 
@@ -86,18 +86,6 @@ All 15 runs retained 27 pipeline events and reported 75,000 identity valuations,
 ## Local research data
 
 Private projects live under `research/`. On an upgrade, stop notebook and study sessions, back up both trees and [review the migration](../research/migration.md) before running the installer. Keep local research out of Git. Use a disposable checkout for migration tests.
-
-## Set up the testing registry when needed
-
-Use the dedicated [testing registry](../getting-started/installation.md#select-a-sqlite-registry). Run these commands from a disposable checkout when testing changes to registry initialization.
-
-```bash
-uv run --project forge --locked ft database migrate --testing
-uv run --project forge --locked ft database status --testing
-uv run --project forge --locked ft doctor --testing
-```
-
-Migration writes to the selected database. Verify purpose `testing` and review pending migrations in the status output. Testing workflows check both the database name and the purpose marker. See [Testing database](testing.md#testing-database-and-artifacts) for fixture behavior. Schema setup needs no provider metadata download. Use the separate [advanced Bybit tutorial](../examples/bybit/manual-normalization.md) when you intend to populate market metadata and acquire archives.
 
 ## Verify installer changes
 

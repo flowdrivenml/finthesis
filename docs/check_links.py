@@ -48,10 +48,6 @@ def routes(items: Navigation) -> list[str]:
 
 
 def main() -> None:
-    managed = ROOT.parent / "data/.config/workflows/data_engineering/pipeline/bybit_quickstart.toml"
-    download = CONTENT / "examples/bybit/pipeline.toml"
-    if managed.read_bytes() != download.read_bytes():
-        raise SystemExit("The documentation download must match the managed Bybit recipe.")
     pages = {path: Page(path) for path in SITE.rglob("*.html")}
     if SITE / "index.html" not in pages:
         raise SystemExit("Build the documentation site first.")
@@ -140,7 +136,7 @@ def main() -> None:
         raise SystemExit("\n".join(sorted(problems)))
     print(
         f"Checked {len(sources)} pages, {anchors} explicit anchors, {len(redirects)} redirects, "
-        f"{len(evidence)} repository paths, links, assets, notebooks and the Bybit recipe."
+        f"{len(evidence)} repository paths, links, assets and notebooks."
     )
 
 

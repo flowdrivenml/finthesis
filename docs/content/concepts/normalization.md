@@ -2,11 +2,11 @@
 
 Normalization turns source-shaped records into canonical trade and depth streams. Its inputs are selected registered raw copies and members, an applicable source profile, instrument specifications, and the prepared job's runtime and ordering evidence.
 
-[Test a count threshold](../workflows/explorer.md#inspect-normalize) and compare a verified duplicate with a discarded observation.
+Test a count threshold and compare a verified duplicate with a discarded observation.
 
 ## Read one trade
 
-The [synthetic AAPL recording](../examples/catalogue/synthetic-trades.csv) contains one headerless row. Its [trade profile](../examples/catalogue/example_exchange.equity.equity.trades.toml) assigns a meaning to each position.
+The synthetic AAPL recording contains one headerless row. Its trade profile assigns a meaning to each position.
 
 ```csv title="synthetic-trades.csv"
 1730125800000000000,233.62,10,B

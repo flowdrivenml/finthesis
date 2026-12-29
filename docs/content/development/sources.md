@@ -15,17 +15,11 @@ Use the sanitized Bybit directory examples as the nearby fixture. For a listing 
 
 ## Change a format profile
 
-Use a profile when the representation is already supported and the change can be described with existing field, format, timestamp, quantity and operation mappings. Start with the installed profile for the same venue, instrument type, market category and content type. See the [profile authoring workflow](../workflows/normalization/author-profile.md), its [trade](../workflows/normalization/author-profile.md#trade-profile-sample-checks) and [depth](../workflows/normalization/author-profile.md#depth-profile-sample-checks) examples, and the [authoritative profile reference](../workflows/normalization/author-profile.md).
+Use a profile when the representation is already supported and the change can be described with existing field, format, timestamp, quantity and operation mappings. Start with the installed profile for the same venue, instrument type, market category and content type. See the [profile authoring workflow](../workflows/normalization/author-profile.md), its trade and depth examples, and the [authoritative profile reference](../workflows/normalization/author-profile.md).
 
 1. Identify the archive member and raw field shape from a representative sample. State the exact expected canonical timestamp and quantity first. Specify timestamp units and distinguish source event time from system time when the source provides both. For derivative sizes, identify whether the source quantity represents base, quote, or contracts, and verify that effective instrument specifications support the interpretation.
 2. Edit the profile under the identity convention `exchange.instrument_type.market_category.data_type`. The lifecycle in Forge's profile service inspects and validates TOML and manages installation. Rust's `FormatCatalog` loads schema-2 catalogue profiles, validates physical and semantic fields and checks the compiled profile against a task. The task and manifest record provenance that downstream checks can use.
-3. Exercise both compiler validation and execution. With a current managed normalizer and installed profiles, run the schema and catalogue check on the Bybit linear perpetual trade profile from the checkout root.
-
-    ```bash
-    uv run --project forge --locked ft normalize profiles validate bybit.perpetual.linear.trades
-    ```
-
-    For a candidate file, use `validate --file PATH` in place of the installed ID. Forge builds a temporary catalogue containing the candidate and runs the normalizer's production profile validation. This check makes no registry changes.
+3. Exercise both compiler validation and execution.
 
     A valid profile establishes that the declared format and mappings fit the supported contract. Run a bounded sample to verify the canonical values and any integrity counters. For depth, test one initialization followed by a change and verify the resulting levels and the event index, including an observation that emits no levels if it is relevant.
 4. Update the corresponding profile reference only if the contract has changed. Update workflow examples when their supported parameters or expected interpretation change. Keep historical provenance traceable when a same-name profile changes.

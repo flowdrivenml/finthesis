@@ -1,10 +1,12 @@
 # Normalized publications
 
-Canonical Arrow rows, manifest and auxiliary evidence emitted by historical normalization. [Inspect published files](../../workflows/inspection/datasets.md) · [Inspect a Bybit depth boundary](../../examples/bybit/manual-normalization.md#verify-both-outputs)
+The Engine and this format are kept for the next version. The `ft` commands that drove them were removed.
 
-A managed run records Engine execution, committed publication verification, and SQLite registration as separate outcomes. A publication has an Engine `dataset_id` and a shared manifest. Registration assigns a publication ID and a separate catalogue ID to each eligible primary Parquet file. Use the primary-file ID with [dataset inspection](../../workflows/inspection/datasets.md), including `ft datasets verify ID --testing`. Use the [logical run ID](../cli/runs.md) for execution history and the execution result for attempt-specific report and intent paths.
+Canonical Arrow rows, manifest and auxiliary evidence emitted by historical normalization. [Inspect published files](../../workflows/inspection/datasets.md) · Inspect a Bybit depth boundary
 
-The Engine checks the manifest inventory, Parquet and auxiliary evidence and applicable provenance hashes. Forge matches the destination and submission to the prepared job. The registry links the publication and primary files to their source archives in the selected database. Keep the manifest, `processing-job.json`, `processing-runtime.json`, checksum companions, and auxiliary files with the publication. See [registration and recovery](../cli/normalize.md#registration-and-recovery) for the retained intent and original registry requirements.
+A managed run records Engine execution, committed publication verification, and SQLite registration as separate outcomes. A publication has an Engine `dataset_id` and a shared manifest. Registration assigns a publication ID and a separate catalogue ID to each eligible primary Parquet file. Use the [logical run ID](../cli/runs.md) for execution history and the execution result for attempt-specific report and intent paths.
+
+The Engine checks the manifest inventory, Parquet and auxiliary evidence and applicable provenance hashes. Forge matches the destination and submission to the prepared job. The registry links the publication and primary files to their source archives in the selected database. Keep the manifest, `processing-job.json`, `processing-runtime.json`, checksum companions, and auxiliary files with the publication. See registration and recovery for the retained intent and original registry requirements.
 
 ## Physical Parquet Layout
 
@@ -539,13 +541,6 @@ No.
 The dataset CLI displays timestamps to whole seconds by default.
 
 Use:
-
-```bash
-ft datasets head FILE_ID \
-    --testing \
-    --precise \
-    --limit 10
-```
 
 to display nanosecond precision.
 
@@ -2655,7 +2650,7 @@ Inspect the actual publication layout.
 
 Then use Forge merge preparation to determine whether the selection satisfies the supported contract.
 
-See [Historical Merge](../../workflows/merge.md#supported-layouts).
+See Historical Merge.
 
 ---
 
@@ -2774,27 +2769,9 @@ For recovery tied to a managed execution, use the retained `execution-intent.jso
 
 ### Register by publication directory
 
-```bash
-ft normalize register \
-    /absolute/path/to/normalized-publication \
-    --testing
-```
-
 ### Register by manifest
 
-```bash
-ft normalize register \
-    /absolute/path/to/normalized-publication/manifest.json \
-    --testing
-```
-
 ### Register one primary file
-
-```bash
-ft normalize register \
-    /absolute/path/to/normalized-publication/streams/STREAM/trades/part-000000.parquet \
-    --testing
-```
 
 ### Why provide these options?
 

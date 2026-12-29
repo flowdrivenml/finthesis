@@ -6,9 +6,7 @@ import { renderPage } from "@/components/mdx";
 
 type Props = { params: Promise<{ slug: string[] }> };
 export function generateStaticParams() {
-  return pages
-    .filter((p) => p.slug !== "workflows/explorer")
-    .map((p) => ({ slug: p.slug.split("/") }));
+  return pages.map((p) => ({ slug: p.slug.split("/") }));
 }
 async function selected({ params }: Props) {
   const slug = (await params).slug.join("/");

@@ -15,7 +15,7 @@ Studio opens on **Home**. The **Research** group also contains **Notebooks**, **
 
 ## Native monitor lifecycle
 
-[Studio monitor settings](../workflows/studio.md#watch-execution-in-a-terminal) belong to the local user and checkout, with independent choices for testing and production. Keep the preference separate from recipes, prepared jobs and execution fingerprints. The server accepts a fixed set of terminal choices.
+Studio monitor settings belong to the local user and checkout, with independent choices for testing and production. Keep the preference separate from recipes, prepared jobs and execution fingerprints. The server accepts a fixed set of terminal choices.
 
 1. The operation owner asks `forge/historical/engine/monitor.py` to start an observer. The CLI uses the current terminal. Python and Studio request a separate process through a supported desktop launcher.
 2. Forge passes a private temporary directory to the relevant Engine execution. At each sample, Rust renders a bounded frame and atomically replaces the previous one. The observer reads the latest frame. Frame files are temporary display data. Verification and recovery use the usual reports and receipts.
@@ -80,4 +80,4 @@ FINTHESIS_TEST_PIPELINE=1 uv run --project forge --locked --group dev --group st
 
 Follow the [Studio client checks](https://github.com/flowdrivenml/finthesis/blob/main/studio/README.md) to regenerate the OpenAPI types and run `npm run test:browser`. The browser test requires both managed editors and the installed FinThesis Research kernel. It exercises opening a notebook without evaluating cells. Run `ft studio doctor --smoke-test` separately to execute disposable probes.
 
-For installed checks, use a disposable checkout and an existing test publication in its testing registry. Start `ft studio --testing`, create a project, [review a stream and interval](../workflows/studio.md#select-one-interval), then open the notebook. Inspect the preview and notebook output in both themes. Reopen the selection, change a bound and compare the results. Stop the managed editor and check that a separately launched server remains available.
+For installed checks, use a disposable checkout and an existing test publication in its testing registry. Start `ft studio --testing`, create a project, review a stream and interval, then open the notebook. Inspect the preview and notebook output in both themes. Reopen the selection, change a bound and compare the results. Stop the managed editor and check that a separately launched server remains available.

@@ -10,7 +10,7 @@ Save a recurring analysis once, then start each investigation with a fresh noteb
 
 Choose **Use template**, review the project and [Python environment](environments.md), and name the new notebook. Studio recommends [marimo](marimo.md#choose-a-template) for reactive research. Choose [JupyterLab](notebooks.md) for a native `.ipynb` notebook. Each copy remains editable independently of the template.
 
-For an analysis that requires market data, start in **Datasets**. Choose a publication or indexed output, stream and time interval, then select **Use in Research**. Choose the project, editor and template. Review the exact inputs before creating the notebook. The generated setup reopens those references when you run it. If the registry is empty, begin with a blank notebook or [prepare data](../workflows/index.md).
+For an analysis that needs market data, [get or add it](../workflows/data.md) first, then read it by name in the notebook.
 
 | Collection | Availability | Location or reference |
 | --- | --- | --- |
