@@ -91,6 +91,18 @@ Initial scope:
 
 A primary objective is to reduce redundant computation across large research workloads, particularly when processing order book data and exploring extensive parameter spaces.
 
+## Community
+
+People who research the same thing find each other through GitHub Discussions. Details and the steps to set it up are in the [developer note](docs/content/development/community.md).
+
+**Works** · Forms for four kinds of posts with ten topics. A job that labels posts and publishes the list of them. **Share this research** in a project: the post is checked, shown, copied and opened in GitHub's form. **Others on this topic**: the whole list is downloaded after a click and searched on the computer, with one switch to turn it off.
+
+**Left** · Set up the categories and labels, merge, and try the form and the job on the real repository. **Try it yourself**, once projects can be run (`feat/project-code`). Describing the data of notebooks made with **Use in Research**.
+
+**Decided** · No server, accounts, profiles, likes, rankings or private messages. Studio sends nothing itself. Data is described and never shared. A key cannot be passed over.
+
+**Open** · Whether GitHub fills a discussion form from its address, and how it writes the chosen topic into a post. Both show only after merging.
+
 ## Future research directions
 
 The following areas represent longer-term development objectives. Their implementation order will be determined after the foundational milestones are complete.
