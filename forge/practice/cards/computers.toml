@@ -191,7 +191,7 @@ idea = "tcp-udp"
 kind = "say"
 question = "How do TCP and UDP differ?"
 answer = "TCP sets up a connection and delivers bytes in order, sending lost ones again. UDP sends single packets with no promise of arrival or order."
-more = "Market data feeds often use UDP and detect gaps themselves."
+more = "Many traditional exchanges publish market data over UDP; crypto exchanges mostly use TCP."
 
 [[card]]
 id = "computers-hash"
