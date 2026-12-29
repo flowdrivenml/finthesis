@@ -81,7 +81,7 @@ def test_of_two_headings_the_form_s_own_is_first() -> None:
 
 
 def test_the_list_has_no_post_text_and_counts_replies() -> None:
-    comments = {
+    comments: dict[str, Any] = {
         "totalCount": 2,
         "nodes": [
             {"createdAt": "2026-02-01T00:00:00Z", "replies": {"totalCount": 0, "nodes": []}},
