@@ -132,10 +132,6 @@ try {
       "Get data",
       "My data",
       "Instruments",
-      "Datasets",
-      "Markets",
-      "Workflows",
-      "Add data",
     ]);
     assert.equal(await link("MLflow").count(), 0);
     await nav.getByRole("note").waitFor();
@@ -162,7 +158,7 @@ try {
     await done;
     done = saved();
     await nav
-      .locator("li", { hasText: "Markets" })
+      .locator("li", { hasText: "Instruments" })
       .dragTo(page.getByRole("region", { name: "Mine section" }));
     await done;
     await themes("sidebar-editing");
@@ -173,7 +169,7 @@ try {
       "Notebooks",
       "Home",
     ]);
-    assert.deepEqual(await links(page, "Mine"), ["Markets"]);
+    assert.deepEqual(await links(page, "Mine"), ["Instruments"]);
     assert.equal(await link("Discover").count(), 0);
     assert.equal(await nav.getByRole("note").count(), 0);
     // Unpinned pages still open by URL.
@@ -293,7 +289,7 @@ try {
     await button("Done").click();
     await page.setViewportSize({ width: 390, height: 800 });
     await button("Toggle navigation").click();
-    await link("Datasets").waitFor();
+    await link("My data").waitFor();
     await button("Edit sidebar").click();
     await snap("sidebar-editing-390");
     await button("Done").click();

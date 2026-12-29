@@ -350,9 +350,7 @@ try {
     await themes("templates");
     await button("Use Basis and carry").click();
     const starter = page.getByRole("dialog");
-    await starter
-      .getByText("Creates price_alignment.py, basis.py, funding.py.")
-      .waitFor();
+    await starter.getByText("Creates basis.py, funding.py.").waitFor();
     await starter.getByLabel("Project name").fill("Carry study");
     await starter.getByText("Will be created as carry_study").waitFor();
     await themes("new-from-template");

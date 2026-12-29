@@ -284,16 +284,15 @@ test("light theme renders the configuration table", async (t) => {
   await page.screenshot({ path: "/tmp/configuration-light.png" });
 });
 
-test("section and filter persist across reload", async (t) => {
+test("the filter persists across reload", async (t) => {
   const { page } = await setup(t);
-  await page.getByRole("button", { name: "Normalize" }).click();
-  await page.getByText("Maximum workers").waitFor();
-  await page.getByLabel("Filter settings").fill("workers");
+  await page.getByText("Configuration version").waitFor();
+  await page.getByLabel("Filter settings").fill("timeout");
   await page.waitForTimeout(200);
   await page.reload();
-  await page.getByText("Maximum workers").waitFor();
+  await page.getByText("Request timeout").waitFor();
   assert.equal(
     await page.getByLabel("Filter settings").inputValue(),
-    "workers",
+    "timeout",
   );
 });

@@ -200,8 +200,8 @@ export default function Sidebar(props: Props) {
         {layout.loaded && !layout.noted && (
           <div className="sb-note" role="note">
             <p>
-              MLflow, Optuna, Storage, Diagnostics and Run history are in Edit
-              sidebar and Ctrl K.
+              MLflow, Optuna, Diagnostics and Run history are in Edit sidebar
+              and Ctrl K.
             </p>
             <button onClick={layout.dismissNote}>Got it</button>
           </div>
