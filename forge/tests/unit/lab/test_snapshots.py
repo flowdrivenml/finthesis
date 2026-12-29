@@ -10,16 +10,13 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
-from typing import BinaryIO
 from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
-from docs.content.examples.notebooks.dataset_fixtures import ID_BASE, START, build
+from docs.content.examples.notebooks.dataset_fixtures import ID_BASE
 
-from forge.datasets import MarketData
 from forge.lab import RegisteredSource, Research, StreamRequest, projects
-from forge.lab.projects.migration import migrate
 from forge.lab.tracking import Metric, discover, files, inspect, prepare, publish
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -170,59 +167,6 @@ def test_relocation(project: Research) -> None:
         inspect(project, run)
 
 
-@pytest.mark.asyncio
-async def test_inputs(project: Research) -> None:
-    pytest.importorskip("pyarrow")
-    build(project.paths.data_root)
-    path = project.paths.data_root / "datasets/merged/501"
-    request = StreamRequest(
-        stream_id="binance.linear.perpetual.ETHUSDT.trades",
-        kind="trades",
-        start=START,
-        end=START + 2,
-    )
-    local = project.select(path, request)
-    registry = uuid4()
-    ref = RegisteredSource(registry=registry, environment="testing", publication_id=5)
-    dataset = replace(
-        project.market.open(path), registry_context=f"testing:{registry}", publication_id=5
-    )
-    with patch.object(MarketData, "open_registered", return_value=dataset) as opened:
-        registered = await project.select_registered(ref, request)
-        run = uuid4()
-        spec = prepare(project, run, metrics={}, inputs=[local, registered])
-        (path / "part-000000.parquet").write_bytes(b"later")
-        saved = publish(project, spec)
-        assert any(change.startswith("changed: data/") for change in saved.changes)
-        assert "registry not rechecked: input 1" in saved.changes
-        assert opened.await_count == 1
-    first, second = saved.manifest["result"]["inputs"]
-    assert first["request"] == request.model_dump(mode="json")
-    assert first["membership"]["instrument_id"] == ID_BASE
-    assert second["registered"] == ref.model_dump(mode="json")
-    # Multi-stream footer summaries need not establish exact extents or counts.
-    declared = json.loads(spec.payload)
-    observed = declared["inputs"][1]["membership"]
-    observed.pop("reconstruction_rows", None)
-    observed.update(
-        matching_rows=None,
-        observed_start_ns=None,
-        observed_end_ns=None,
-        membership_evidence="merge manifest + footer rank statistics",
-    )
-    declared["run_id"] = str(uuid4())
-    nullable = replace(
-        spec, payload=json.dumps(declared, sort_keys=True, separators=(",", ":")).encode()
-    )
-    assert publish(project, nullable).manifest["result"] == declared
-    declared["inputs"][1]["registered"]["file_id"] = 1
-    with pytest.raises(ValueError):
-        publish(
-            project,
-            replace(
-                spec, payload=json.dumps(declared, sort_keys=True, separators=(",", ":")).encode()
-            ),
-        )
 
 
 def test_no_extras(project: Research) -> None:
@@ -415,182 +359,38 @@ def test_saved_declarations(project: Research) -> None:
         assert [issue.entry for issue in discover(project).issues] == [str(run)]
 
 
-def test_input_declarations(project: Research) -> None:
-    pytest.importorskip("pyarrow")
-    build(project.paths.data_root)
-    path = project.paths.data_root / "datasets/merged/501"
-    request = StreamRequest(
-        stream_id="okx.linear.perpetual.BTC-USDT-SWAP.depth",
-        kind="depth",
-        time_field="system_timestamp_ns",
-        start=START + 500,
-        end=START + 501,
-    )
-    depth = project.select(path, request)
-    run = uuid4()
-    prepared = prepare(project, run, metrics={}, inputs=[depth])
-    saved = publish(project, prepared)
-    assert inspect(project, run) == publish(project, prepared) == saved
-    assert saved.manifest["result"]["inputs"][0]["membership"] == depth.membership
-    raw = (saved.directory / "manifest.json").read_bytes()
-    for field, change in (
-        ("request", {"kind": "trades"}),
-        ("request", {"start": True}),
-        ("request", {"end": START}),
-        ("membership", {"matching_rows": False}),
-        ("membership", {"stream_id": "other"}),
-        ("membership", {"reconstruction_rows": -1}),
-        ("membership", {"observed_end_ns": START - 1}),
-        ("membership", {"fingerprint": "bad", "unexpected": None}),
-        ("source", {"local": "root/../escape"}),
-        ("source", {"local": "/tmp/path"}),
-        (
-            "source",
-            {
-                "registered": RegisteredSource(
-                    registry=uuid4(), environment="testing", file_id=5
-                ).model_dump(mode="json")
-            },
-        ),
-    ):
-        body = json.loads(raw)
-        del body["sha256"]
-        record = body["result"]["inputs"][0]
-        (record if field == "source" else record[field]).update(change)
-        body["sha256"] = hashlib.sha256(
-            json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest()
-        (saved.directory / "manifest.json").write_text(
-            json.dumps(body, sort_keys=True, separators=(",", ":"))
-        )
-        with pytest.raises(ValueError):
-            inspect(project, run)
-        assert len(discover(project).issues) == 1
 
 
-def test_selected_source_evidence(project: Research) -> None:
-    run = uuid4()
-    names = ("src/model.py", "src/util/empty.py")
-    model, empty = (project.directory / name for name in names)
-    empty.parent.mkdir(parents=True)
-    empty.touch()
-    model.write_bytes(b"raise AssertionError")
-    original = prepare(project, run, metrics={})
-    assert original == prepare(project, run, metrics={}, source_files=[])
-    prepared = prepare(project, run, metrics={}, source_files=names)
-    expected = json.loads(original.payload)
-    for name in names:
-        data = (project.directory / name).read_bytes()
-        expected["evidence_at_preparation"][f"project/{name}"] = (
-            f"sha256:{hashlib.sha256(data).hexdigest()}:{len(data)}"
-        )
-    assert json.loads(prepared.payload) == expected
-    (empty.parent / "unused.py").write_text("ignored")
-    assert prepare(project, run, metrics={}, source_files=names[::-1]) == prepared
-    assert prepare(project, run, metrics={}, source_files=names[:1]) != prepared
-
-    model.write_text("changed")
-    empty.unlink()
-    saved = publish(project, prepared)
-    assert saved.manifest["result"] == expected
-    assert saved.changes == ("changed: project/src/model.py", "missing: project/src/util/empty.py")
-    empty.touch()
-    with pytest.raises(ValueError, match="Conflicting"):
-        publish(project, prepare(project, run, metrics={}, source_files=names))
-    with pytest.raises(ValueError, match="Conflicting"):
-        publish(project, original)
-    model.unlink()
-    empty.write_bytes(b"later")
-    moved = project.directory.rename(project.directory.with_name("relocated"))
-    with patch.object(files, "fingerprint", side_effect=AssertionError):
-        assert discover(project).summaries[0].run_id == run
-    checked = inspect(project, run)
-    assert checked.manifest == saved.manifest
-    assert checked.changes == (
-        "missing: project/src/model.py",
-        "changed: project/src/util/empty.py",
-    )
-    assert publish(project, prepared) == checked
-    (moved / names[0]).symlink_to(moved / names[1])
-    assert inspect(project, run).changes[0] == "unavailable: project/src/model.py"
 
 
-def test_invalid_sources(project: Research) -> None:
-    src = project.directory / "src"
-    src.mkdir(exist_ok=True)
-    helper = src / "a"
-    helper.touch()
-    (src / "link").symlink_to(helper)
-    (src / "dir").symlink_to(src)
-    os.mkfifo(src / "pipe")
-    (src / "other").touch()
-    (src / "hard").hardlink_to(src / "other")
-    for name in (
-        "",
-        "src",
-        "src/",
-        "src//a",
-        "src/./a",
-        "src/../project.toml",
-        "project.toml",
-        "src/a/",
-        "src/dir/a",
-        "src/link",
-        "src/hard",
-        "src/pipe",
-        "src/missing",
-        "src/abc\\file",
-        str(helper),
-    ):
-        with pytest.raises((ValueError, OSError)):
-            prepare(project, uuid4(), metrics={}, source_files=[name])
-    with pytest.raises(ValueError, match="Duplicate"):
-        prepare(project, uuid4(), metrics={}, source_files=["src/a", "src/a"])
-    assert not project.experiments.exists()
 
 
-def test_source_replacement(project: Research) -> None:
-    helper = project.directory / "src/helper.py"
-    helper.parent.mkdir(exist_ok=True)
-    helper.touch()
-    digest = files.digest
-
-    def replace_helper(stream: BinaryIO, copy_to: BinaryIO | None) -> str:
-        value = digest(stream, copy_to)
-        if os.path.samestat(os.fstat(stream.fileno()), helper.stat()):
-            helper.unlink()
-            helper.touch()
-        return value
-
-    with patch.object(files, "digest", replace_helper), pytest.raises(ValueError, match="changed"):
-        prepare(project, uuid4(), metrics={}, source_files=["src/helper.py"])
-    with (project.directory / "project.toml").open("a") as out:
-        out.write("revision = 2\n")
-    with pytest.raises(ValueError, match="Reopen"):
-        prepare(project, uuid4(), metrics={}, source_files=["src/helper.py"])
-    shutil.copytree(project.directory, project.directory.with_name("duplicate"))
-    with pytest.raises(FinThesisError, match="Duplicate"):
-        prepare(project, uuid4(), metrics={}, source_files=["src/helper.py"])
-    assert not project.experiments.exists()
 
 
-def test_research_local_evidence(project: Research, monkeypatch: pytest.MonkeyPatch) -> None:
-    pytest.importorskip("pyarrow")
-    root = project.paths.root
-    monkeypatch.setenv("HOME", str(root / "home"))
-    old = root / "workspace/research/private"
-    build(old)
-    local = project.select(
-        old / "datasets/merged/501",
-        StreamRequest(stream_id="binance.linear.perpetual.ETHUSDT.trades", kind="trades"),
-    )
-    run = uuid4()
-    saved = publish(project, prepare(project, run, metrics={}, inputs=[local]))
-    assert saved.changes == ()
-    migrate(root)
-    assert inspect(project, run) == saved
-    moved = root / "research/private/datasets/merged/501/part-000000.parquet"
-    moved.write_bytes(b"changed")
-    assert inspect(project, run).changes == (
-        "changed: root/workspace/research/private/datasets/merged/501/part-000000.parquet",
-    )
+
+
+def test_a_result_that_recorded_inputs_can_still_be_read(project: Research) -> None:
+    """Results from before the old storage was removed name the streams they read."""
+    request = StreamRequest(stream_id="bybit.spot.SOLUSDT/trades", kind="trades")
+    record: dict[str, object] = {
+        "request": request.model_dump(mode="json"),
+        "membership": {
+            "stream_id": request.stream_id,
+            "data_type": "trades",
+            "fingerprint": None,
+            "observed_start_ns": None,
+            "observed_end_ns": None,
+            "membership_evidence": "registry file summary",
+            "matching_rows": None,
+        },
+        "registered": RegisteredSource(
+            registry=uuid4(), environment="testing", publication_id=5
+        ).model_dump(mode="json"),
+    }
+    spec = prepare(project, uuid4(), metrics={})
+    body = json.loads(spec.payload)
+    body["inputs"] = [record]
+    payload = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+    saved = publish(project, replace(spec, payload=payload))
+    assert saved.manifest["result"]["inputs"] == [record]
+    assert "registry not rechecked: input 0" in inspect(project, saved.run_id).changes

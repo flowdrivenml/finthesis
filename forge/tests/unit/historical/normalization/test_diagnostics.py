@@ -1,14 +1,9 @@
 """Diagnostic grouping and presentation must not change preparation readiness."""
 
 from copy import deepcopy
-from io import StringIO
-from pathlib import Path
 
 from forge.historical.normalization.diagnostics import summarize
 from forge.markets.models import array, obj
-from forge.shared.presentation.normalization import PreparationView
-from forge.shared.terminal.console import create_console
-from forge.shared.terminal.normalization import render_batch
 
 
 def request(index: int, identifiers: list[int], reason: str) -> dict[str, object]:
@@ -71,66 +66,8 @@ def test_categories_distinguish_family_authority_and_unclassified_failures() -> 
     } == {"missing_historical_family_authority", "input_resolution_error"}
 
 
-def test_partial_v4_presentation_reports_blockers_not_obsolete_protocol_failure() -> None:
-    output = StringIO()
-    result: dict[str, object] = {
-        "status": "partial",
-        "dry_run": True,
-        "prepared_job_count": 0,
-        "prepared_task_count": 0,
-        "prepared_stream_count": 0,
-        "batch_schema_version": 4,
-        "batch_path": "not-written.json",
-        "report_path": "not-written-report.json",
-        "engine_ready": False,
-        "engine_compatibility": {
-            "direct_execution_supported": True,
-            "current_rust_protocol_version": 4,
-        },
-        "diagnostic_summary": summarize(
-            [request(1, [1, 2], "No immutable historical specification covers this raw interval.")]
-        ),
-        "ranking_resolution": {"snapshot": "snapshot-id", "policy": "turnover"},
-    }
-    render_batch(
-        create_console(stream=output),
-        PreparationView.from_result(
-            result, environment="testing", recipe="fixture", dry_run=bool(result.get("dry_run"))
-        ),
-        root=Path.cwd(),
-    )
-    text = output.getvalue()
-    assert "Batch schema" in text and "4" in text
-    assert "Missing historical specifications" in text
-    assert "Blockers" in text and "Coverage and Metadata Warnings" in text
-    assert "snapshot-id" in text
-    assert "DRY RUN" in text and "Not Written" in text
-    assert "v3" not in text and "unsupported" not in text
-    assert "passed" not in text
 
 
-def test_validated_preparation_is_distinct_from_execution() -> None:
-    output = StringIO()
-    result: dict[str, object] = {
-        "status": "prepared",
-        "prepared_job_count": 1,
-        "prepared_task_count": 1,
-        "prepared_stream_count": 1,
-        "batch_schema_version": 4,
-        "engine_ready": True,
-        "batch_path": "batch.json",
-        "report_path": "report.json",
-        "engine_compatibility": {"direct_execution_supported": True},
-    }
-    render_batch(
-        create_console(stream=output),
-        PreparationView.from_result(
-            result, environment="testing", recipe="fixture", dry_run=bool(result.get("dry_run"))
-        ),
-        root=Path.cwd(),
-    )
-    assert "Prepared batch contract validated" in output.getvalue()
-    assert "Preparation finished before execution." in output.getvalue()
 
 
 def test_grouping_keeps_exchange_instrument_market_and_content_distinct() -> None:

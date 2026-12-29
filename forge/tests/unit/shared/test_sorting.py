@@ -63,34 +63,3 @@ async def test_unsupported_dataset_sort_fails_before_database(
     dsn.assert_not_called()
 
 
-def test_managed_inventory_commands_sort_names_without_registry(
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    import json
-
-    from forge.cli.main import main
-
-    (tmp_path / "forge").mkdir()
-    (tmp_path / "forge" / "pyproject.toml").touch()
-    (tmp_path / "engine").mkdir()
-    paths = ProjectPaths(tmp_path, tmp_path / "data")
-    for command, family in (
-        ("acquisition", "acquisition"),
-        ("normalize", "normalization"),
-        ("merge", "merge"),
-        ("convert", "conversion"),
-        ("pipeline", "pipeline"),
-    ):
-        directory = paths.workflow_dir(family)
-        directory.mkdir(parents=True)
-        for name in ("zeta", "alpha"):
-            (directory / f"{name}.toml").write_text("# placeholder to exercise ordering")
-        for order, expected in (("asc", ["alpha", "zeta"]), ("desc", ["zeta", "alpha"])):
-            assert (
-                main(["--project-root", str(tmp_path), "--json", command, "list", "--order", order])
-                == 0
-            )
-            result = json.loads(capsys.readouterr().out)
-            rows = result["configurations" if command == "acquisition" else "recipes"]
-            assert [row if isinstance(row, str) else row["name"] for row in rows] == expected

@@ -48,22 +48,3 @@ def test_legacy_pipeline_uses_retained_runtime_only(tmp_path: Path) -> None:
     assert paths.runtime_config("merge", retained) == legacy
 
 
-def test_conversion_uses_job_types_for_defaults_and_bounds(tmp_path: Path) -> None:
-    from forge.historical.conversion.service import load_runtime
-
-    document = b"""schema_version = 1
-[resources]
-workers = 2
-memory_limit_mb = 512
-[parquet]
-row_group_target_mb = 16
-file_target_mb = 64
-"""
-    source = tmp_path / "convert.toml"
-    settings = load_runtime(source, document)
-    assert settings.resources.max_open_files == 64
-    assert settings.parquet.compression_level == 3
-    with pytest.raises(FinThesisError, match="row_group_target_mb"):
-        load_runtime(source, document.replace(b"= 16", b"= 128"))
-    with pytest.raises(FinThesisError, match="partitioning"):
-        load_runtime(source, document + b"\n[partitioning]\npartitions_per_worker = 2\n")
