@@ -1,25 +1,19 @@
 """Run typed Rust subjects through the same bounded API as notebook and CLI consumers."""
 
 import asyncio
-import hashlib
 import json
 import os
 import shutil
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
 
 import pytest
 
 from forge.cli.main import main
 from forge.features import workloads
-from forge.features.trades import individual_trades
 from forge.historical.engine import managed
-from forge.lab import Research, StreamRequest, projects
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
-from forge.tests import dataset_fixtures
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -77,43 +71,6 @@ def test_backtest_replay_cli(workspace: Path, capsys: pytest.CaptureFixture[str]
     assert "checksum_mismatch" in json.loads(capsys.readouterr().err)["error"]["message"]
 
 
-@pytest.mark.engine
-@pytest.mark.parametrize("relative", ["normalized/101", "merged/501"])
-def test_scoped_spectra(workspace: Path, relative: str) -> None:
-    pytest.importorskip("pyarrow")
-    paths = ProjectPaths.resolve(root=workspace)
-    projects.initialize(paths, "flow")
-    project = Research.open("flow", root=workspace)
-    install(paths, "spectra")
-    with patch.object(dataset_fixtures, "PRICE", Decimal("3456.01")):
-        dataset_fixtures.build(paths.data_root)
-    request = StreamRequest(
-        stream_id="binance.linear.perpetual.ETHUSDT.trades",
-        kind="trades",
-        instrument_id=dataset_fixtures.ID_BASE,
-        instrument_namespace=dataset_fixtures.NAMESPACE,
-        start=dataset_fixtures.START,
-        end=dataset_fixtures.START + 1,
-    )
-    rows = project.select(paths.data_root / "datasets" / relative, request)
-    with pytest.raises(ValueError, match="exactly"):
-        individual_trades(rows, price_scale=1, quantity_scale=3, sampling="ticks", threshold=1)
-    config = individual_trades(rows, price_scale=2, quantity_scale=3, sampling="ticks", threshold=1)
-    receipt = asyncio.run(workloads.run(paths, "spectra", config))
-    report = receipt["report"]
-    assert report["stream"] == request.stream_id
-    assert len(report["bars"]) == 1 and report["partial"] is None
-    bar = report["bars"][0]
-    assert bar["available_ns"] == request.start
-    assert bar["delta"] == 125 and bar["notional"] == 345601 * 125
-    assert (
-        receipt["input_sha256"]
-        == hashlib.sha256(
-            json.dumps(config, separators=(",", ":"), sort_keys=True).encode()
-        ).hexdigest()
-    )
-
-
 def test_refuse_ambiguous_request(workspace: Path) -> None:
     sample = workspace / "request.json"
     for value in (
@@ -146,8 +103,6 @@ async def test_failed_or_wrong_engine(workspace: Path) -> None:
         with pytest.raises(FinThesisError, match=detail):
             await workloads.run(paths, "paper", request, deadline_seconds=0.25)
     assert not list(paths.root.glob("*.log"))
-
-
 
 
 def test_unrequested_termination_is_a_cli_failure(

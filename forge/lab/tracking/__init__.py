@@ -238,13 +238,6 @@ def _names(names: Sequence[str]) -> None:
         raise ValueError("Invalid or ambiguous name.")
 
 
-def _path(project: Research, path: Path) -> str:
-    for label, base in (("data", project.paths.data_root), ("root", project.paths.root)):
-        if path.is_relative_to(base) and ".." not in path.parts:
-            return f"{label}/{path.relative_to(base)}"
-    raise ValueError("Select a local input within the checkout or configured data root.")
-
-
 def _current(project: Research) -> projects.Project:
     return projects.resolve(project.paths, project.project.id)
 
