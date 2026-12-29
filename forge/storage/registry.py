@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import LiteralString
 
-from forge.historical.archives.storage.acquire import root_key
+from forge.archives.transfer import root_key
 from forge.markets.filters import symbol_pattern
 from forge.shared import compatibility
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row

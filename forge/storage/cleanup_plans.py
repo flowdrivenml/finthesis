@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from forge.historical.archives.storage.files import publish
+from forge.archives.files import publish
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.storage.managed_files import FileSnapshot

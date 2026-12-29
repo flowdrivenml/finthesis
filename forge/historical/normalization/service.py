@@ -5,7 +5,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from forge.historical.archives.storage.files import publish
+from forge.archives.files import publish
 from forge.historical.normalization.config import PreparationRequest
 from forge.historical.normalization.resolution import require
 from forge.shared.config.models import HttpSettings

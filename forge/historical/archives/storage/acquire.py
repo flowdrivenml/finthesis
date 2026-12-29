@@ -1,7 +1,5 @@
 """Immutable acquisitions with SQLite reservations and crash recovery."""
 
-import hashlib
-import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -9,17 +7,16 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from forge.historical.archives.registry import CachedRemoteArchive
-from forge.historical.archives.storage.files import (
-    CHUNK_SIZE,
+from forge.archives.files import (
     ArchiveFileError,
     contained,
     disk,
     fingerprint,
     publish,
-    sync_file,
     validate_file,
 )
+from forge.archives.transfer import download_filename, root_key, transfer
+from forge.historical.archives.registry import CachedRemoteArchive
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, class_row
 from forge.shared.http.client import HttpClient
 
@@ -46,10 +43,6 @@ class AcquisitionResult:
     external_archive_id: int | None = None
     source_etag: str | None = None
     source_last_modified: datetime | None = None
-
-
-def root_key(root: Path) -> str:
-    return hashlib.sha256(str(root.resolve()).encode()).hexdigest()
 
 
 async def complete(connection: AsyncConnection[TupleRow], local_id: int) -> None:
@@ -145,48 +138,6 @@ async def reuse_registered(
                 local.source_etag,
                 local.source_last_modified,
             )
-
-
-def download_filename(filename: str) -> str:
-    """Canonical downloader destination name (also used to prove partial ownership)."""
-    name = re.sub(r"[^A-Za-z0-9_.-]", "_", filename)[-160:]
-    return "archive" if name in {"", ".", ".."} else name
-
-
-async def transfer(
-    http: HttpClient, url: str, partial: Path, *, on_bytes: Callable[[int], None] | None = None
-) -> tuple[int, str]:
-    """Stream one archive into ``partial``, which must not exist, and check it.
-
-    Returns its size and SHA-256. The caller publishes or removes the file.
-    ``on_bytes`` hears each piece's size and may raise to stop.
-    """
-    digest = hashlib.sha256()
-    size = 0
-    async with http.stream(url) as response:
-        if response.status_code != 200:
-            raise ArchiveFileError("Archive transfer requires a full HTTP 200 response.")
-        content_type = response.headers.get("content-type", "").lower()
-        if "html" in content_type or "application/json" in content_type:
-            raise ArchiveFileError("Upstream returned an error document instead of an archive.")
-        output = await disk(partial.open, "xb")
-        try:
-            async for chunk in response.aiter_raw(chunk_size=CHUNK_SIZE):
-                await disk(output.write, chunk)
-                digest.update(chunk)
-                size += len(chunk)
-                if on_bytes is not None:
-                    on_bytes(len(chunk))
-        finally:
-            await disk(output.close)
-    length = response.headers.get("content-length")
-    if length is not None and (
-        not length.isascii() or not length.isdigit() or int(length) != size
-    ):
-        raise ArchiveFileError("Archive transfer length does not match its response header.")
-    await disk(validate_file, partial)
-    await disk(sync_file, partial)
-    return size, digest.hexdigest()
 
 
 async def acquire(

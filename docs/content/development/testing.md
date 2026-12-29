@@ -38,9 +38,9 @@ FINTHESIS_TEST_CONVERT_BINARY="$PWD/target/debug/finthesis-convert" \
 Use pytest `-k` to filter names or give an exact `path::test_name`. Check the test count, skips, and exit status. For a changed Python source, run the configured Ruff linter and formatter and strict Pyright on the affected paths. For example:
 
 ```bash
-uv run --project forge --locked --group dev ruff check forge/historical/archives/sources
-uv run --project forge --locked --group dev ruff format --check forge/historical/archives/sources
-uv run --project forge --locked --group dev pyright -p forge/pyproject.toml forge/historical/archives/sources
+uv run --project forge --locked --group dev ruff check forge/archives/sources
+uv run --project forge --locked --group dev ruff format --check forge/archives/sources
+uv run --project forge --locked --group dev pyright -p forge/pyproject.toml forge/archives/sources
 ```
 
 Pyright's configuration targets Python 3.12 and names the repository-root `.venv`. If your project environment lives elsewhere, use Pyright's `--pythonpath` to point to that environment's interpreter, such as `forge/.venv/bin/python`.

@@ -13,13 +13,13 @@ from urllib.parse import quote, unquote, urljoin, urlsplit
 
 import httpx
 
-from forge.historical.archives.config import (
+from forge.archives.config import (
     AcquisitionInterval,
     ArchiveRequest,
     ArchiveScope,
 )
-from forge.historical.archives.models import DiscoveredArchive
-from forge.historical.archives.sources.base import (
+from forge.archives.models import DiscoveredArchive
+from forge.archives.sources.base import (
     DiscoveryError,
     ProbeEvent,
     UnsupportedRequestError,

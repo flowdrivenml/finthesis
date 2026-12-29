@@ -12,9 +12,21 @@ from typing import NotRequired, TypedDict, cast
 
 import httpx
 
-from forge.historical.archives.config import AcquisitionConfig, ArchiveRequest
+from forge.archives.config import AcquisitionConfig, ArchiveRequest
+from forge.archives.files import ArchiveFileError, contained, disk, fingerprint
+from forge.archives.models import archive_scope_key
+from forge.archives.sources.base import (
+    DiscoveryError,
+    ProbeEvent,
+    UnsupportedRequestError,
+)
+from forge.archives.sources.exchanges import (
+    HISTORICAL_EXCHANGES,
+    RATE_CAPS,
+    ExchangeSource,
+)
+from forge.archives.transfer import root_key
 from forge.historical.archives.discovery import DiscoveryResult, discover, scan_archives
-from forge.historical.archives.models import archive_scope_key
 from forge.historical.archives.progress import (
     ProgressEvent,
     ProgressObserver,
@@ -28,18 +40,7 @@ from forge.historical.archives.selection import (
     request_key,
     revision_time,
 )
-from forge.historical.archives.sources.base import (
-    DiscoveryError,
-    ProbeEvent,
-    UnsupportedRequestError,
-)
-from forge.historical.archives.sources.exchanges import (
-    HISTORICAL_EXCHANGES,
-    RATE_CAPS,
-    ExchangeSource,
-)
-from forge.historical.archives.storage.acquire import acquire, root_key
-from forge.historical.archives.storage.files import ArchiveFileError, contained, disk, fingerprint
+from forge.historical.archives.storage.acquire import acquire
 from forge.orchestration.artifacts import RunArtifacts
 from forge.orchestration.registry import (
     begin,

@@ -10,8 +10,8 @@ import pytest
 import tomlkit
 from tomlkit.exceptions import ConvertError
 
+from forge.archives.config import ArchiveRequest
 from forge.catalog import models as catalogue
-from forge.historical.archives.config import ArchiveRequest
 from forge.historical.engine.runtime import read_document
 from forge.historical.imports.models import load_import
 from forge.historical.merge.service import load_recipe as load_merge
@@ -23,7 +23,7 @@ from forge.shared.config.models import SettingsModel
 from forge.shared.config.toml import dumps
 
 ROOT = Path(__file__).resolve().parents[4]
-EXAMPLES = ROOT / "docs/content/examples"
+EXAMPLES = ROOT / "forge/tests/examples"
 INTERVAL = {
     "start": datetime.fromisoformat("2026-11-20T00:00:00+00:00"),
     "end": datetime.fromisoformat("2026-11-23T00:00:00+00:00"),
@@ -52,8 +52,6 @@ market_category = "spot"
 data_type = "trades"
 scope = { kind = "instrument", identifier = "SOLUSDT" }
 """
-
-
 
 
 def _normalization(path: Path) -> SettingsModel:
@@ -283,9 +281,3 @@ def test_nested_tables_and_exact_scalar_types() -> None:
         dumps({"unsupported": datetime.fromisoformat("2026-11-20T00:00:00+00:00:01")})
     precise = "timestamp = 2026-11-20T00:00:00.123456789Z\n"
     assert dumps({"timestamp": tomlkit.parse(precise).item("timestamp")}) == precise
-
-
-
-
-
-

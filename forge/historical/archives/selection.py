@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from forge.historical.archives.config import ArchiveRequest, ArchiveSource, ArchiveSourceOptions
+from forge.archives.config import ArchiveRequest, ArchiveSource, ArchiveSourceOptions
 from forge.shared.config.models import SettingsModel
 from forge.shared.errors import FinThesisError
 

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from forge.historical.archives.storage.acquire import root_key
+from forge.archives.transfer import root_key
 from forge.historical.metadata.policy import native_family, valid_spec
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
 from forge.shared.errors import FinThesisError

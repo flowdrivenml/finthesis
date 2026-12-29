@@ -89,7 +89,7 @@ async def test_bulk_workers_are_concurrent_and_bounded(
 ) -> None:
     import asyncio
 
-    from forge.historical.archives.config import load_acquisition
+    from forge.archives.config import load_acquisition
     from forge.historical.archives.operation import run_acquisition
 
     started = asyncio.Event()
@@ -156,7 +156,7 @@ async def test_operation_cancellation_records_and_recovers(
     import asyncio
     from collections.abc import AsyncIterator
 
-    from forge.historical.archives.config import load_acquisition
+    from forge.archives.config import load_acquisition
     from forge.historical.archives.operation import run_acquisition
 
     started = asyncio.Event()
@@ -227,7 +227,7 @@ async def test_independent_requests_overlap_and_coalesce_duplicate_acquisitions(
 ) -> None:
     import asyncio
 
-    from forge.historical.archives.config import load_acquisition
+    from forge.archives.config import load_acquisition
     from forge.historical.archives.operation import run_acquisition
     from forge.historical.archives.progress import ProgressSnapshot
 

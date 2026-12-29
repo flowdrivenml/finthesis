@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any, cast
 
-from forge.historical.archives.storage.files import disk
+from forge.archives.files import disk
 from forge.shared.database.connection import registry_id
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import FinThesisError

@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from forge.historical.archives.config import ArchiveRequest, ArchiveScope
+from forge.archives.config import ArchiveRequest, ArchiveScope
 
 type GetType = Literal["spot", "perpetual", "future", "option", "stock"]
 type GetCategory = Literal["spot", "linear", "inverse", "option", "stock"]

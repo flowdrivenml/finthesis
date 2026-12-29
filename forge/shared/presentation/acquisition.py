@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from forge.historical.archives.config import AcquisitionConfig, load_acquisition
+from forge.archives.config import AcquisitionConfig, load_acquisition
 from forge.orchestration.registry import rows, status_of
 from forge.orchestration.run_summary import mapping, when
 from forge.shared.config.library import ConfigurationNameError, resolve_config_file

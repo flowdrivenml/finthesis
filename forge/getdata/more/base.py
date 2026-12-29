@@ -20,8 +20,8 @@ from typing import Any
 import httpx
 from pydantic import BaseModel, Field, computed_field
 
+from forge.archives.files import publish
 from forge.datastore.store import Store
-from forge.historical.archives.storage.files import publish
 from forge.shared.config.models import HttpSettings
 from forge.shared.errors import FinThesisError
 from forge.shared.http.client import HttpClient

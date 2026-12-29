@@ -8,9 +8,9 @@ from pathlib import Path
 import httpx
 import pytest
 
-from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
-from forge.historical.archives.sources.base import DiscoveryError
-from forge.historical.archives.sources.exchanges import ExchangeSource
+from forge.archives.config import AcquisitionInterval, ArchiveRequest
+from forge.archives.sources.base import DiscoveryError
+from forge.archives.sources.exchanges import ExchangeSource
 from forge.shared.http.client import open_http_client
 from forge.shared.http.rate_limit import RequestRateLimiter
 

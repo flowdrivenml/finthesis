@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from forge.historical.archives.storage.files import ArchiveFileError, disk, validate_file
+from forge.archives.files import ArchiveFileError, disk, validate_file
 
 
 @pytest.mark.parametrize(

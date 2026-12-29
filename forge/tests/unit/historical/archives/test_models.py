@@ -5,8 +5,8 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
-from forge.historical.archives.models import DiscoveredArchive
+from forge.archives.config import AcquisitionInterval, ArchiveRequest
+from forge.archives.models import DiscoveredArchive
 
 
 @pytest.fixture

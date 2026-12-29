@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
-from forge.historical.archives.models import archive_scope_document, archive_scope_key
+from forge.archives.config import AcquisitionInterval, ArchiveRequest
+from forge.archives.models import archive_scope_document, archive_scope_key
 from forge.historical.archives.registry import ArchiveRegistryError
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, class_row, json_text
 

@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from forge.historical.archives.config import AcquisitionConfig, AcquisitionInterval, ArchiveRequest
+from forge.archives.config import AcquisitionConfig, AcquisitionInterval, ArchiveRequest
 from forge.historical.archives.selection import ArchiveSelection
 from forge.historical.metadata.scope import EnrichmentScope, archives
 from forge.historical.metadata.scope import request as archive_request

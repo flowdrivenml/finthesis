@@ -5,8 +5,8 @@ from uuid import uuid4
 
 import pytest
 
-from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
-from forge.historical.archives.models import DiscoveredArchive
+from forge.archives.config import AcquisitionInterval, ArchiveRequest
+from forge.archives.models import DiscoveredArchive
 from forge.historical.archives.registry import (
     ArchiveRegistryError,
     list_available_remote_archives,

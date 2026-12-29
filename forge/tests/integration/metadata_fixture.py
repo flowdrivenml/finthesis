@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
-from forge.historical.archives.storage.acquire import root_key
+from forge.archives.transfer import root_key
 from forge.historical.metadata.scope import Connection, Request
 from forge.shared.paths import ProjectPaths
 

@@ -8,8 +8,8 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, TypeAdapter, field_validator, model_validator
 
+from forge.archives.config import AcquisitionInterval
 from forge.catalog.models import reference
-from forge.historical.archives.config import AcquisitionInterval
 from forge.historical.normalization.config import NormalizationRecipe
 from forge.historical.normalization.recipes import recipe_path
 from forge.shared.config.loader import configuration_errors

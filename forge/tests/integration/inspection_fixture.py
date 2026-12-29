@@ -5,8 +5,8 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import Any
 
+from forge.archives.files import disk
 from forge.datasets.registration import prepare_publication, register_files
-from forge.historical.archives.storage.files import disk
 from forge.historical.engine.managed import checksum
 from forge.shared.database.connection import database_connection, database_dsn
 from forge.shared.ownership import WorkspaceOwnership

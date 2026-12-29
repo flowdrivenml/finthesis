@@ -9,7 +9,7 @@ Forge requests archive listings and downloads over HTTP, stores managed copies a
 | Boundary | Ownership and implementation |
 | --- | --- |
 | Request and orchestration | `forge/cli/main.py` parses commands and loads the application context. Services under `forge/historical/` resolve recipes, authorities and paths, supervise subprocesses, and retain reports. CLI JSON and exit status expose application outcomes. |
-| Source archives | `forge/historical/archives/sources/` validates provider requests and listings. Storage services manage copies and hashes. Manually supplied archives enter through registration and import instead of provider discovery. |
+| Source archives | `forge/archives/sources/` validates provider requests and listings. Storage services manage copies and hashes. |
 | Catalogue and registry | `forge/shared/database/sql/core/` establishes metadata, provenance and file relationships. Catalogue and registration services resolve instrument and specification evidence. SQLite stores metadata and paths, while files hold source bytes and committed output. |
 | Configuration and profile interpretation | Forge validates recipe models and resolves configuration libraries. Rust compiles installed format profiles and validates job contracts before interpreting source records. |
 | Historical processing | The Engine binaries dispatch into `engine/src/lab/` and reuse format, conversion and persistence code under `engine/src/shared/`. Engine errors surface through exit status and operation-specific diagnostics. |

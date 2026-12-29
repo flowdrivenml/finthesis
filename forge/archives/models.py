@@ -6,7 +6,7 @@ from typing import Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
+from forge.archives.config import AcquisitionInterval, ArchiveRequest
 
 
 def archive_scope_document(request: ArchiveRequest) -> dict[str, str]:

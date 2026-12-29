@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 
-from forge.historical.archives.storage.acquire import root_key
+from forge.archives.transfer import root_key
 from forge.historical.engine.managed import checksum
 from forge.historical.normalization import datasets
 from forge.shared.database.sqlite import AsyncConnection, TupleRow

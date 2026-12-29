@@ -6,10 +6,10 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
-from forge.historical.archives.config import AcquisitionConfig, AcquisitionInterval, ArchiveRequest
+from forge.archives.config import AcquisitionConfig, AcquisitionInterval, ArchiveRequest
+from forge.archives.sources.base import UnsupportedRequestError
+from forge.archives.sources.exchanges import validate_request
 from forge.historical.archives.selection import request_key
-from forge.historical.archives.sources.base import UnsupportedRequestError
-from forge.historical.archives.sources.exchanges import validate_request
 from forge.historical.conversion.contract import Policy, Resources
 from forge.historical.conversion.selection import ReferenceOptions
 from forge.historical.merge.config import TimelineOrdering, unix_ns

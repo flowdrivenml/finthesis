@@ -7,8 +7,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal, Protocol, cast
 from urllib.parse import parse_qs, urlsplit
 
-from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
-from forge.historical.archives.models import DiscoveredArchive
+from forge.archives.config import AcquisitionInterval, ArchiveRequest
+from forge.archives.models import DiscoveredArchive
 from forge.shared.errors import FinThesisError
 
 

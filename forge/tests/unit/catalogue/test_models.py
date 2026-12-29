@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from forge.catalog.models import Exchange, Specification, reference
 from forge.historical.imports.models import ImportError, load_import
 
-EXAMPLES = Path(__file__).resolve().parents[4] / "docs/content/examples/catalogue"
+EXAMPLES = Path(__file__).resolve().parents[2] / "examples/catalogue"
 
 
 

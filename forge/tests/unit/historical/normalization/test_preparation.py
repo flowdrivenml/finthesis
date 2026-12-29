@@ -358,7 +358,7 @@ def test_checked_in_forge_example_uses_current_task_shape() -> None:
         json.loads(
             (
                 Path(__file__).resolve().parents[5]
-                / "docs/content/examples/forge/normalize-batch-v4.example.json"
+                / "forge/tests/examples/forge/normalize-batch-v4.example.json"
             ).read_text()
         )
     )

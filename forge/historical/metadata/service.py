@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from forge.historical.archives.storage.files import disk
+from forge.archives.files import disk
 from forge.historical.metadata.discovery import discover
 from forge.historical.metadata.policy import (
     NAMESPACE,

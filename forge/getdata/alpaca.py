@@ -23,9 +23,9 @@ from pathlib import Path
 
 import httpx
 
+from forge.archives.files import publish
 from forge.datastore.formats import arrow, schema
 from forge.datastore.store import MANIFEST, Store
-from forge.historical.archives.storage.files import publish
 from forge.instruments import alpaca
 from forge.instruments.values import array, obj
 from forge.shared.config.models import HttpSettings

@@ -5,9 +5,9 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
-from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
-from forge.historical.archives.sources.base import DiscoveryError
-from forge.historical.archives.sources.exchanges import ExchangeSource
+from forge.archives.config import AcquisitionInterval, ArchiveRequest
+from forge.archives.sources.base import DiscoveryError
+from forge.archives.sources.exchanges import ExchangeSource
 from forge.shared.http.client import open_http_client
 from forge.shared.http.rate_limit import RequestRateLimiter
 
@@ -307,7 +307,7 @@ async def test_gateio_only_probes_existence(interval: AcquisitionInterval) -> No
 
 
 def test_signed_url_expiration_is_metadata_not_identity() -> None:
-    from forge.historical.archives.sources.base import archive
+    from forge.archives.sources.base import archive
 
     start = datetime(2026, 9, 1, tzinfo=UTC)
     first = archive(

@@ -3,7 +3,7 @@
 import tomllib
 from pathlib import Path
 
-from forge.historical.archives.config import load_acquisition
+from forge.archives.config import load_acquisition
 from forge.historical.archives.templates import ACQUISITION_TEMPLATE
 from forge.historical.normalization.config import (
     ExactRecipe,

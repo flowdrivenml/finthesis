@@ -7,7 +7,7 @@ from typing import cast
 
 import pytest
 
-from forge.historical.archives.config import AcquisitionConfig
+from forge.archives.config import AcquisitionConfig
 from forge.historical.normalization.batch import dense_ranks, plan_batch, publish_batch, used_ids
 from forge.historical.normalization.mapping import ResolvedArchive
 from forge.markets.models import array, obj

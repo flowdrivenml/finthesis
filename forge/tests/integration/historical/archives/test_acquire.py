@@ -9,14 +9,14 @@ import pytest
 import pytest_asyncio
 
 import forge.historical.archives.storage.acquire as acquire_module
-from forge.historical.archives.models import DiscoveredArchive
+from forge.archives.files import ArchiveFileError
+from forge.archives.models import DiscoveredArchive
 from forge.historical.archives.registry import (
     CachedRemoteArchive,
     list_available_remote_archives,
     register_remote_archive,
 )
 from forge.historical.archives.storage.acquire import acquire
-from forge.historical.archives.storage.files import ArchiveFileError
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.http.client import open_http_client
 from forge.shared.http.rate_limit import RequestRateLimiter
@@ -243,7 +243,7 @@ async def test_revised_remote_etag_preserves_old_acquisition(
 async def test_hard_interruption_discards_unverified_partial_reservation(
     connection: AsyncConnection[TupleRow], remote: CachedRemoteArchive, tmp_path: Path
 ) -> None:
-    from forge.historical.archives.storage.acquire import root_key
+    from forge.archives.transfer import root_key
 
     relative = "interrupted/archive.csv.gz"
     partial = tmp_path / (relative + ".part")

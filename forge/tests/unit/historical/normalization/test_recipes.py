@@ -59,8 +59,6 @@ async def test_no_published_snapshot_is_optional() -> None:
     assert c.execute.await_count == 1
 
 
-
-
 @pytest.mark.asyncio
 async def test_dry_run_and_publication_share_read_only_planner(
     tmp_path: Path,
@@ -74,7 +72,7 @@ async def test_dry_run_and_publication_share_read_only_planner(
     from typing import cast
     from unittest.mock import AsyncMock, patch
 
-    from forge.historical.archives.config import AcquisitionConfig
+    from forge.archives.config import AcquisitionConfig
     from forge.historical.archives.templates import ACQUISITION_TEMPLATE
     from forge.historical.normalization.batch import BatchPlan, prepare_batch
     from forge.shared.database.sqlite import AsyncConnection, TupleRow

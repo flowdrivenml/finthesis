@@ -9,10 +9,10 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
-from forge.historical.archives.config import AcquisitionInterval
-from forge.historical.archives.models import DiscoveredArchive
-from forge.historical.archives.sources.base import daily, overlaps
-from forge.historical.archives.sources.exchanges import ExchangeSource
+from forge.archives.config import AcquisitionInterval
+from forge.archives.models import DiscoveredArchive
+from forge.archives.sources.base import daily, overlaps
+from forge.archives.sources.exchanges import ExchangeSource
 from forge.shared.errors import FinThesisError
 
 from .targets import DataTarget
