@@ -67,7 +67,9 @@ def test_unified_storage_and_diagnostics(tmp_path: Path) -> None:
     root = _make_workspace(tmp_path)
     ctx = build_context(project_root=root, testing=True)
     env = tracking.notebook_env(ctx)
-    assert env["MLFLOW_TRACKING_URI"] == f"sqlite:///{root.resolve()}/data/tracking/testing/mlflow.db"
+    assert (
+        env["MLFLOW_TRACKING_URI"] == f"sqlite:///{root.resolve()}/data/tracking/testing/mlflow.db"
+    )
     assert env["MLFLOW_ARTIFACT_ROOT"].startswith("file://")
     assert "FINTHESIS_OPTUNA_STORAGE" not in env
     assert Path(env["FINTHESIS_TRACKING_DIR"]).is_dir()
@@ -95,7 +97,7 @@ def test_minimal_blank_notebook_has_no_bloat() -> None:
     for banned in ("polars", "altair", "mlflow", "optuna", "provenance", "Observations"):
         assert banned not in blank_src.lower()
     explore_src = templates["exploration"].decode().split("\0")[0]
-    assert "polars" in explore_src and "Observations" not in explore_src
+    assert "research_project" in explore_src and "Observations" not in explore_src
     opt_src = templates["optimize"].decode().split("\0")[0]
     assert "run_button" in opt_src and "example-study" not in opt_src
 
@@ -118,12 +120,13 @@ def test_managed_study_auto_mlflow_tracking_and_extra_metrics(
     defn = _sample_definition(proj.id, sid)
 
     with open_study(research, defn) as session:
+
         def objective(trial: object) -> float:
             t = trial  # type: ignore[assignment]
             x = t.suggest_float("x", -1.0, 1.0)  # type: ignore[attr-defined]
             # Extra metric attaches to the active trial run (no duplicate run!)
             mlflow.log_metric("abs_x", abs(x))
-            return float(-(x - 0.25) ** 2)
+            return float(-((x - 0.25) ** 2))
 
         session.optimize(objective, n_trials=3, experiment_name="alpha-exp")
         summary = session.summary()
@@ -133,7 +136,11 @@ def test_managed_study_auto_mlflow_tracking_and_extra_metrics(
 
     # Resume executes only new trials; no duplicates
     with open_study(research, defn, resume_digest=digest) as session:
-        session.optimize(lambda t: float(-t.suggest_float("x", -1.0, 1.0) ** 2), n_trials=1, experiment_name="alpha-exp")
+        session.optimize(
+            lambda t: float(-(t.suggest_float("x", -1.0, 1.0) ** 2)),
+            n_trials=1,
+            experiment_name="alpha-exp",
+        )
         assert session.summary()["completed"] == 4
 
     client = MlflowClient(tracking_uri=paths.mlflow_uri)

@@ -129,7 +129,7 @@ async def test_library_api(workspace: Path) -> None:
         assert (await client.post("/projects", json=unknown)).status_code == 422
         body = {"name": "carry", "starter": "basis-and-carry", "description": "Why"}
         made = (await client.post("/projects", json=body)).raise_for_status().json()
-        assert made["description"] == "Why" and len(made["notebooks"]) == 3
+        assert made["description"] == "Why" and len(made["notebooks"]) == 2
 
 
 @pytest.mark.parametrize("key", list(starters.STARTERS))

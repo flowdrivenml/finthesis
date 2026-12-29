@@ -82,6 +82,8 @@ def _removed(tokens: Sequence[str]) -> str | None:
         if word in ("--project-root", "--config"):
             next(words, None)
         elif not word.startswith("-"):
+            if word == "data" and next(words, None) == "old":
+                return "The old storage was removed. Use: ft data list"
             return REMOVED.get(word)
     return None
 

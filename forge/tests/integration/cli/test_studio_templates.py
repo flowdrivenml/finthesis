@@ -1,6 +1,9 @@
 """Trusted local gallery routes, editable copies and static notebook imports."""
 
 import json
+import runpy
+import subprocess
+import sys
 from pathlib import Path
 from uuid import UUID
 
@@ -8,7 +11,7 @@ import httpx
 import pytest
 
 from forge.cli.main import main
-from forge.lab import Research, editors, projects
+from forge.lab import editors, projects
 from forge.lab.projects import gallery, templates
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -239,37 +242,24 @@ def test_native_import_does_not_execute(
 
 
 @pytest.mark.parametrize("editor", ["marimo", "jupyter"])
-def test_explicit_rebinding_and_stale_review(workspace: Path, editor: editors.Editor) -> None:
+def test_a_template_moves_to_another_project(workspace: Path, editor: editors.Editor) -> None:
     pytest.importorskip("nbformat")
     paths = ProjectPaths.resolve(root=workspace)
     a = projects.initialize(paths, "one")
     b = projects.initialize(paths, "two")
     args = (paths, a.id, "bound", "exploration", dict[str, object]())
-    plan = templates.generate(*args, editor=editor, selection="unique-reviewed-data")
-    original = templates.generate(
-        *args, plan.preview, editor=editor, selection="unique-reviewed-data"
-    ).notebook
+    plan = templates.generate(*args, editor=editor)
+    original = templates.generate(*args, plan.preview, editor=editor).notebook
     raw = original.read_bytes()
     options = gallery.GallerySubmission(
-        name="copy", editor=editor, project=UUID(a.id), notebook="notebooks/" + original.name
+        name="copy",
+        editor=editor,
+        project=UUID(a.id),
+        notebook="notebooks/" + original.name,
+        rebind=True,
     )
-    with pytest.raises(FinThesisError):
-        gallery.publish(paths, options)
-    options.rebind = True
-    modified = raw.decode()
-    if editor == "marimo":
-        modified = modified.replace(
-            "return research_inputs, research_project",
-            "code = 1\n    return research_inputs, research_project",
-        )
-    else:
-        doc = json.loads(raw)
-        doc["cells"][0]["source"] += "code = 1\n"
-        modified = json.dumps(doc)
-    with pytest.raises(FinThesisError):
-        gallery.publish(paths, options.model_copy(update={"notebook": "", "upload": modified}))
     saved = gallery.publish(paths, options)
-    assert a.id not in saved.source and "unique-reviewed-data" not in saved.source
+    assert a.id not in saved.source
     options.confirm = saved.digest
     options.description = "modified"
     with pytest.raises(FinThesisError, match="changed"):
@@ -278,16 +268,40 @@ def test_explicit_rebinding_and_stale_review(workspace: Path, editor: editors.Ed
     gallery.publish(paths, options)
     assert original.read_bytes() == raw
     args = (paths, b.id, "analysis", "workspace:copy", dict[str, object]())
-    first = templates.generate(*args, editor=editor, selection="new-reviewed-data")
-    new = templates.generate(
-        *args, first.preview, editor=editor, selection="new-reviewed-data"
-    ).notebook
-    assert "new-reviewed-data" in new.read_text() and "unique-reviewed-data" not in new.read_text()
-    if editor == "marimo":
-        assert "new-reviewed-data" in new.read_text()
-    else:
-        doc = json.loads(new.read_text())
-        assert len([c for c in doc["cells"] if c["id"] == "forge-data"]) == 1
+    first = templates.generate(*args, editor=editor)
+    new = templates.generate(*args, first.preview, editor=editor).notebook
+    assert a.id not in new.read_text()
+    assert editor == "jupyter" or b.id in new.read_text()
+
+
+def test_a_notebook_from_the_old_storage_loses_its_data_cell(workspace: Path) -> None:
+    paths = ProjectPaths.resolve(root=workspace)
+    project = projects.initialize(paths, "one")
+    old = """import marimo
+
+app = marimo.App()
+
+
+@app.cell
+async def _():
+    from forge.lab.handoff import reopen as _reopen
+
+    research_project, research_inputs = await _reopen(
+        "unique-reviewed-data"
+    )
+    return research_inputs, research_project
+"""
+    (project.directory / "notebooks").mkdir(exist_ok=True)
+    (project.directory / "notebooks/old.py").write_text(old)
+    options = gallery.GallerySubmission(
+        name="copy", editor="marimo", project=UUID(project.id), notebook="notebooks/old.py"
+    )
+    with pytest.raises(FinThesisError, match="old data cell"):
+        gallery.publish(paths, options)
+    options.rebind = True
+    saved = gallery.publish(paths, options)
+    assert "unique-reviewed-data" not in saved.source and "_reopen" not in saved.source
+    assert (project.directory / "notebooks/old.py").read_text() == old
 
 
 @pytest.mark.parametrize("editor", ["marimo", "jupyter"])
@@ -327,82 +341,23 @@ def test_opt_in_scalar_literals(workspace: Path, editor: editors.Editor) -> None
         )
 
 
-def test_cross_exchange_uses_public_stream_membership(
-    workspace: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("template", ["blank", "exploration", "optimize", "studies"])
+def test_built_in_marimo_notebooks_run(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch, template: str
 ) -> None:
-    import runpy
-    from decimal import Decimal
-    from unittest.mock import Mock
-
     pytest.importorskip("marimo")
-    pytest.importorskip("altair")
-    pl = pytest.importorskip("polars")
     paths = ProjectPaths.resolve(root=workspace)
+    project = projects.initialize(paths, "gallery")
     monkeypatch.setenv("FINTHESIS_PROJECT_ROOT", str(workspace))
-    project = projects.initialize(paths, "compare")
-    path = editors.notebook(paths, project.id, "compare", "marimo", "cross-exchange")
-    app = runpy.run_path(str(path))["app"]
-    sources: list[Mock] = []
-    for ident, exchange in enumerate(("bybit", "binance"), 1):
-        source = Mock()
-        source.membership = {"base_asset": "BTC", "quote_asset": "USDT", "exchange": exchange}
-        source.request.kind = "trades"
-        source.request.stream_id = exchange + ".trades"
-        source.request.time_field = "event_timestamp_ns"
-        source.head.return_value = pl.DataFrame(
-            {
-                "event_timestamp_ns": [220, 210],
-                "instrument_id": [ident, ident],
-                "price": [Decimal("9.38"), Decimal("9.30")],
-            }
-        )
-        sources.append(source)
-    _, state = app.run(
-        defs={
-            "Research": Research,
-            "research_project": Research.open(project.id),
-            "research_inputs": (tuple(sources),),
-        }
+    path = editors.notebook(paths, project.id, "new", "marimo", template)
+    assert str(workspace) not in path.read_text()
+    checked = subprocess.run(
+        [sys.executable, "-m", "marimo", "check", "--strict", str(path)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
     )
-    frame = state["prices_by_second"]
-    assert sorted(frame["venue"].to_list()) == ["binance", "bybit"]
-    assert frame["quote"].to_list() == ["USDT"] * 2
-    assert frame["price"].to_list() == ["9.38"] * 2
-
-
-@pytest.mark.asyncio
-async def test_dataset_inspection_explicit_local_selection(
-    workspace: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import asyncio
-    import runpy
-    from types import SimpleNamespace
-
-    from forge.shared.database.connection import selected_registry_id
-    from forge.tests.integration.inspection_fixture import starter
-
-    pytest.importorskip("marimo")
-    pytest.importorskip("altair")
-    pytest.importorskip("pyarrow")
-    pytest.importorskip("polars")
-    paths = ProjectPaths.resolve(root=workspace)
-    p = projects.initialize(paths, "inspect")
-    publication_id = await starter(paths)
-    monkeypatch.setenv("FINTHESIS_PROJECT_ROOT", str(workspace))
-    monkeypatch.setenv("FINTHESIS_RESEARCH_PROJECT", p.id)
-    monkeypatch.setenv(
-        "FINTHESIS_RESEARCH_REGISTRY", "testing:" + await selected_registry_id(workspace)
-    )
-    monkeypatch.setenv("FINTHESIS_RESEARCH_DATA_ROOT", str(paths.data_root))
-    path = editors.notebook(paths, p.id, "inspect", "marimo", "dataset-inspection")
-    app = runpy.run_path(str(path))["app"]
-    _, state = await asyncio.to_thread(app.run, defs={"discover": SimpleNamespace(value=1)})
-    assert str(publication_id) in state["publication"].options
-    _, state = await asyncio.to_thread(
-        app.run,
-        defs={
-            "discover": SimpleNamespace(value=1),
-            "publication": SimpleNamespace(value=str(publication_id)),
-        },
-    )
-    assert state["research_project"].project.id == p.id
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+    _, definitions = runpy.run_path(str(path))["app"].run()
+    assert definitions["research_project"].project.id == project.id

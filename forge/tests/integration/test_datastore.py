@@ -385,8 +385,6 @@ def test_commands_leave_the_current_registry_alone(
     assert run("list")[0]["name"] == NAME
     assert run("show", NAME)["kind"] == "raw"
     assert run("check", "--full")[0]["state"] == "ready"
-    old = run("old")
-    assert {o["stage"] for o in old} >= {"Merged"}
     assert run("remove", NAME)["kind"] == "raw"
     assert run("rebuild") == {"datasets": 0}
     assert current.read_bytes() == before

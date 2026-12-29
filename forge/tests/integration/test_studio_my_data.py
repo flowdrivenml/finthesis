@@ -1,6 +1,5 @@
 """My data: the new registry alone, and the line added to a notebook."""
 
-import asyncio
 import json
 import os
 from collections.abc import AsyncGenerator
@@ -16,7 +15,6 @@ from forge.lab import projects
 from forge.shared.database.connection import database_dsn
 from forge.startup.context import ApplicationContext, build_context
 from forge.studio import lab, my_data
-from forge.tests.integration.inspection_fixture import starter
 from forge.tests.integration.test_datastore import NAME, adapter_folder, write
 
 
@@ -59,47 +57,6 @@ def contents(path: Path, new: bytes | None = None) -> bytes:
     if new is not None:
         path.write_bytes(new)
     return path.read_bytes()
-
-
-@pytest.mark.asyncio
-async def test_old_datasets_are_never_mixed_in(
-    client: httpx.AsyncClient, context: ApplicationContext, tmp_path: Path
-) -> None:
-    async def older() -> bool:
-        return (await client.get("/my-data/older")).raise_for_status().json()
-
-    # No old registry at all, and an empty new one.
-    assert await listed(client) == [] and not await older()
-    await starter(context.paths)
-    before = contents(old_registry(context))
-    assert await listed(client) == [] and await older()
-    canonical(context, tmp_path)
-    new = [(NAME, "ready")]
-    assert await listed(client) == new
-    assert await listed(client, "?source=kraken") == []
-    assert await listed(client, "?type=trades&source=binance&state=ready") == new
-    assert await listed(client, "?search=btcusdt-perp") == new
-    assert contents(old_registry(context)) == before
-
-
-@pytest.mark.asyncio
-async def test_a_broken_or_slow_old_registry_changes_nothing(
-    client: httpx.AsyncClient,
-    context: ApplicationContext,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    canonical(context, tmp_path)
-    contents(old_registry(context), b"this is not a database" * 100)
-    assert await listed(client) == [(NAME, "ready")]
-    assert (await client.get("/my-data/older")).json() is False
-
-    async def never(*_: object, **__: object) -> None:
-        await asyncio.sleep(60)
-
-    monkeypatch.setattr("forge.datasets.workspace_inventory.stage_page", never)
-    monkeypatch.setattr(my_data, "OLD_WAIT_SECONDS", 0.05)
-    assert (await client.get("/my-data/older")).json() is False
 
 
 @pytest.mark.asyncio

@@ -23,21 +23,6 @@ SUMMARIES = {
     "engine build": "Compile and install managed Engine binaries.",
 }
 
-for entity, label in (
-    ("exchange", "exchange"),
-    ("instrument", "instrument"),
-    ("specs", "historical specification"),
-):
-    SUMMARIES.update(
-        {
-            f"catalog {entity}": f"Manage {label} declarations.",
-            f"catalog {entity} add": f"Register {label} metadata.",
-            f"catalog {entity} list": f"List registered {label} records.",
-            f"catalog {entity} show": f"Inspect registered {label} metadata.",
-            f"catalog {entity} validate": f"Validate a declaration file for {label} metadata.",
-        }
-    )
-
 EXAMPLES = {
     "practice": ("ft practice guide", "ft practice today", "ft practice suggest cards.json"),
     "env": ("ft env list", "ft env create signals --python 3.13", "ft env packages signals"),

@@ -11,6 +11,7 @@ from forge.lab import Research, projects
 from forge.lab.projects.migration import migrate
 from forge.lab.tracking import Metric, prepare, publish, registry
 from forge.shared.paths import ProjectPaths
+from forge.tests.old_results import register
 
 
 async def _project(database: registry.Connection, tmp_path: Path) -> Research:
@@ -40,25 +41,25 @@ async def test_registration(database: registry.Connection, tmp_path: Path) -> No
     snapshot = publish(project, prepared)
     digest = snapshot.manifest["sha256"]
     with pytest.raises(ValueError, match="digest"):
-        await project.register_result(database, run, digest="wrong")
+        await register(database, project, run, digest="wrong")
     assert await registry.results(database, UUID(proj.id)) == []
     with pytest.raises(RuntimeError):
         async with database.transaction():
-            await project.register_result(database, run, digest=digest)
+            await register(database, project, run, digest=digest)
             raise RuntimeError
     assert await registry.results(database, UUID(proj.id)) == []
-    saved = await project.register_result(database, run, digest=digest)
+    saved = await register(database, project, run, digest=digest)
     first = UUID(saved["result_id"])
     assert saved["payload"]["metrics"]["fee"]["value"] == dict(type="Decimal", value="1.000")
-    assert await project.register_result(database, run, digest=digest) == saved
+    assert await register(database, project, run, digest=digest) == saved
     with pytest.raises(ValueError, match="Conflicting"):
-        await project.register_result(database, run, digest=digest, environment={"x": "2"})
+        await register(database, project, run, digest=digest, environment={"x": "2"})
     with pytest.raises(sqlite3.IntegrityError):
         async with database.transaction():
             await database.execute("DELETE FROM research_results WHERE result_id=?", (first,))
     (snapshot.directory / "artifacts/notes").write_text("different")
     with pytest.raises(ValueError, match="Corrupt"):
-        await project.register_result(database, run, digest=digest)
+        await register(database, project, run, digest=digest)
     assert (await registry.detail(database, first))["payload"] == saved["payload"]
     other = uuid4()
     snapshot2 = publish(
@@ -69,8 +70,8 @@ async def test_registration(database: registry.Connection, tmp_path: Path) -> No
             metrics={"fee": Metric(value=12, unit="EUR", meaning="Entry commission")},
         ),
     )
-    second = await project.register_result(
-        database, other, digest=snapshot2.manifest["sha256"], reproduced_from=first
+    second = await register(
+        database, project, other, digest=snapshot2.manifest["sha256"], reproduced_from=first
     )
     assert len(await registry.results(database, UUID(proj.id), limit=1, offset=1)) == 1
     comparison = await registry.compare(database, first, UUID(second["result_id"]))
@@ -138,8 +139,8 @@ async def test_selected_registration(
         session.optimize(lambda trial: float(trial.suggest_int("x", 2, 2)), n_trials=1)
         selection = session.selection(0, method="minimum loss")
         session.optimize(lambda _: 1.0, n_trials=1)
-    registered = await project.register_result(
-        database, run, digest=snapshot.manifest["sha256"], selection=selection
+    registered = await register(
+        database, project, run, digest=snapshot.manifest["sha256"], selection=selection
     )
     if upgrade:
         # Exercise the previous path layout with real trial storage, a checksummed snapshot
@@ -165,13 +166,11 @@ async def test_selected_registration(
     }
     # The original request keeps its original count after the third trial.
     assert (
-        await project.register_result(
-            database, run, digest=snapshot.manifest["sha256"], selection=selection
+        await register(
+            database, project, run, digest=snapshot.manifest["sha256"], selection=selection
         )
         == registered
     )
     assert saved["payload"]["selection"]["objectives"] == [2.0]
     with pytest.raises(ValueError, match="Conflicting"):
-        await project.register_result(
-            database, run, digest=snapshot.manifest["sha256"], selection=later
-        )
+        await register(database, project, run, digest=snapshot.manifest["sha256"], selection=later)

@@ -211,7 +211,6 @@ def start(paths: ProjectPaths, options: GalleryOptions) -> GalleryDraft:
                 item.reference,
                 item.fingerprint,
                 item.descriptor.resolve({}),
-                None,
                 bound=[
                     key for key, spec in item.descriptor.parameters.items() if spec.bind_literal
                 ],

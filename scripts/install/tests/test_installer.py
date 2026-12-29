@@ -4,17 +4,14 @@ from __future__ import annotations
 
 import os
 import shutil
-import sqlite3
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from scripts.install import builds, desktop, setup
 
-from forge.shared.database.migrations import migrate_database
-from forge.shared.database.status import inspect_database
 from forge.shared.errors import FinThesisError
-from scripts.install import builds, desktop, provision, setup
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = ROOT / "scripts/install"
@@ -52,10 +49,10 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 @pytest.mark.parametrize(
     ("arguments", "expected", "code"),
     [
-        (["--dry-run"], "Registry: production", 0),
+        (["--dry-run"], "Environment: production", 0),
         (
             ["--dev", "--dry-run", "--skip-market-init"],
-            "Registry: testing",
+            "Environment: testing",
             0,
         ),
         (["--help"], "Usage:", 0),
@@ -63,10 +60,9 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         (["--minimal", "--dev"], "cannot be combined", 1),
         (["--minimal", "--dry-run"], "Mode: minimal", 0),
         (["--unknown"], "Unknown option", 1),
-        (["--skip-market-init", "--init-markets"], "cannot be combined", 1),
         (["--minimal", "--desktop"], "requires Studio", 1),
-        (["--init-markets", "--dry-run"], "initialize production market metadata", 0),
-        (["--no-launch", "--dry-run"], "defer market synchronization", 0),
+        (["--init-markets", "--dry-run"], "Instruments keeps the list", 0),
+        (["--no-launch", "--dry-run"], "Dry run complete", 0),
     ],
 )
 def test_arguments_and_nonmutating_commands(
@@ -87,9 +83,7 @@ def test_arguments_and_nonmutating_commands(
     assert before == sorted(workspace.rglob("*"))
     if "--dry-run" in arguments:
         assert "managed normalize/merge/convert" in result.stdout
-    if "--skip-market-init" in arguments and code == 0:
-        assert "SQLite registry" in result.stdout
-        assert "skip market initialization" in result.stdout
+    assert "registry" not in result.stdout.lower()
 
 
 @pytest.mark.parametrize(
@@ -224,23 +218,6 @@ def test_python_resolution_and_locked_sync(
     assert (tmp_path / "installed").exists() is not python_found
 
 
-@pytest.mark.parametrize("code", [0, 1])
-def test_sqlite_stage_stops_on_failure(code: int) -> None:
-    result = bash(
-        """
-        root=$1; source "$root/database.sh"
-        environment=testing; install_python=database_helper; ft_path=ft; state=$2
-        database_helper() { [[ $2 == migrate && $4 == testing ]] || exit 2; echo fixture; return "$state"; }
-        ensure_database
-        echo "$registry_identity"
-        """,
-        str(SCRIPTS),
-        str(code),
-    )
-    assert result.returncode == code
-    assert ("fixture" in result.stdout) == (code == 0)
-
-
 def test_workspace_migrates_research(
     workspace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -295,82 +272,6 @@ def test_workspace_and_launcher_reuse(
     with pytest.raises(FinThesisError):
         setup.launchers(workspace, "dev")
     assert launcher.read_text() == "unrelated"
-
-
-@pytest.mark.parametrize("testing", [True, False])
-def test_sqlite_initialization_and_reuse(workspace: Path, testing: bool) -> None:
-    assert not provision.preflight(workspace, testing).initialized
-    with pytest.raises(FinThesisError):
-        provision.preflight(workspace, testing, ready=True)
-    migrate_database(project_root=workspace, testing=testing)
-    state = provision.preflight(workspace, testing, ready=True)
-    assert state.purpose == ("testing" if testing else "production")
-    assert not migrate_database(project_root=workspace, testing=testing).applied
-    assert provision.preflight(workspace, testing, ready=True) == state
-    assert not (workspace / ".secrets").exists()
-    assert not inspect_database(project_root=workspace, testing=not testing).initialized
-
-
-def test_reject_foreign_file(workspace: Path) -> None:
-    directory = workspace / "data/database"
-    directory.mkdir(parents=True)
-    with sqlite3.connect(directory / "finthesis.sqlite3") as db:
-        db.execute("CREATE TABLE unrelated(id INTEGER)")
-    with pytest.raises(FinThesisError):
-        provision.preflight(workspace, False)
-    with pytest.raises(FinThesisError):
-        migrate_database(project_root=workspace, testing=False)
-
-
-@pytest.mark.parametrize(
-    ("cli_status", "exit_status"), [(0, 0), (1, 3), (2, 3), (130, 130)]
-)
-def test_market_initialization_results(cli_status: int, exit_status: int) -> None:
-    result = bash(
-        """
-        source "$1/common.sh"
-        root=$1; mode=runtime; environment=production
-        install_python=fixture; ft_path=ft; registry_identity=fixture
-        cli_status=$2
-        fixture() {
-            [[ $2 == initialize && $4 == production && $6 == fixture ]] || exit 11
-            echo "Bybit progress"
-            return "$cli_status"
-        }
-        market_init
-        """,
-        str(SCRIPTS),
-        str(cli_status),
-    )
-    assert result.returncode == exit_status
-    assert "Bybit progress" in result.stdout
-    assert ("rankings ready" in result.stdout) == (exit_status == 0)
-    if exit_status:
-        assert "Local installation and migrations completed" in result.stderr
-
-
-def test_eager_initialization_rechecks_registry_and_ignores_old_marker(
-    workspace: Path,
-) -> None:
-    migrate_database(project_root=workspace, testing=True)
-    state = provision.preflight(workspace, True, ready=True)
-    identity = provision.registry_identity(state)
-    (workspace / ".install").mkdir()
-    (workspace / ".install/market-init-testing").write_text(identity)
-    command = workspace / "ft"
-    executable(
-        command, "[[ $3 == init && $4 == --testing && $# == 4 ]] || exit 11; exit 42"
-    )
-    assert (
-        provision.registry_command(
-            "initialize", workspace, True, [str(command), identity]
-        )
-        == 42
-    )
-    with pytest.raises(FinThesisError, match="changed"):
-        provision.registry_command(
-            "initialize", workspace, True, [str(command), "other"]
-        )
 
 
 def test_launcher_upgrade(

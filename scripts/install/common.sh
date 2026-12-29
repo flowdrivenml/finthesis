@@ -13,19 +13,17 @@ need() { have "$1" || fail "Cannot find $1 on PATH. Install it or make it availa
 usage() {
     cat <<'HELP'
 Usage: ./install.sh [--dev | --minimal] [--dry-run] [--no-launch]
-                    [--skip-market-init | --init-markets] [--desktop | --remove-desktop]
+                    [--desktop | --remove-desktop]
   Default             Set up local Studio, Python, marimo, JupyterLab, CLI and Engine.
                       Open Studio on an interactive desktop. Defer provider collection.
   --minimal           Install the CLI, core Python API and managed Engine only.
-  --dev               Add contributor tools and select the testing registry.
+  --dev               Add contributor tools and select the testing environment.
   --no-launch         Finish without starting Studio.
-  --desktop           Add a Linux application menu entry for the selected registry.
+  --desktop           Add a Linux application menu entry for the selected environment.
   --remove-desktop    Remove this installation's Linux application menu entry.
   --dry-run           Inspect executable availability and print the plan.
-  --init-markets      Request full provider collection, enrichment and rankings.
-  --skip-market-init  Explicitly skip provider collection and rankings.
   --stop-studio       Gracefully stop verified Studio and managed notebook
-                      servers before migrations (never force-closes).
+                      servers before installing (never force-closes).
   --help              Show this help.
 HELP
 }
@@ -44,14 +42,6 @@ print_plan() {
     fi
     if [[ $mode == dev ]]; then
         printf '  Plan: dev group, Rust formatting/lint components.\n'
-    fi
-    printf '  Plan: initialize, migrate and verify the %s SQLite registry in data/database.\n' "$environment"
-    if "$init_markets"; then
-        printf '  Plan: initialize %s market metadata and rankings.\n' "$environment"
-    elif "$skip_market_init"; then
-        printf '  Plan: skip market initialization.\n'
-    else
-        printf '  Plan: defer market synchronization.\n'
     fi
     if [[ $desktop != none ]]; then printf '  Plan: %s.\n' "$desktop"; fi
     if should_launch; then printf '  Plan: open Studio after installation.\n'; fi
@@ -212,18 +202,6 @@ install_engines() {
     "$install_python" -I "$root/scripts/install/builds.py" engine "$root"
 }
 
-market_init() {
-    local rc=0
-    "$install_python" "$root/scripts/install/provision.py" initialize "$root" "$environment" "$ft_path" "$registry_identity" || rc=$?
-    if [[ $rc != 0 ]]; then
-        printf '  Market initialization failed or incomplete (exit %s). Local installation and migrations completed.\n' "$rc" >&2
-        print_next_steps >&2
-        if [[ $rc == 130 ]]; then exit 130; fi
-        exit 3
-    fi
-    printf '  Market catalogue and rankings ready.\n'
-}
-
 should_launch() {
     "$launch" && [[ $mode != minimal && -z ${CI-} && -z ${SSH_CONNECTION-} && -t 0 && -t 1 ]] || return 1
     case "$(uname -s)" in
@@ -246,7 +224,7 @@ print_next_steps() {
     if [[ $mode != minimal ]]; then
         printf 'Open Studio: ft studio --%s\n' "$environment"
     fi
-    printf 'CLI: ft --help\nFull market synchronization: ft init --%s\n' "$environment"
+    printf 'CLI: ft --help\nList of everything that can be traded: ft instruments refresh\n'
     if [[ $mode == dev ]]; then
         printf 'Development tools: %s/bin\nDocumentation setup: %s/docs/README.md\n' "$install_env" "$root"
     fi

@@ -41,8 +41,7 @@ def test_root_groups_cover_each_registered_command_once() -> None:
     assert len(listed) == len(set(listed))
     for option in ("-h, --help", "--version", "--project-root", "--config", "--json"):
         assert option in root
-    assert "Production is the default" in root
-    assert "ft database status --testing" in root
+    assert "ft data list" in root
     assert "{tui," not in root
 
 
@@ -113,23 +112,8 @@ def test_all_examples_and_related_topics_use_the_actual_parser(
 
 def test_argument_details_reflect_parser_metadata() -> None:
     inventory = dict(hierarchy(build_parser()))
-    restore = inventory["database restore"].format_help()
-    assert "--destination DESTINATION" in restore
-    assert "Required." in restore
-    assert "BACKUP_PATH" in restore
-    migration = inventory["database migrate"].format_help()
-    assert "(--testing | --production)" in migration
-    assert "Select the production database (default)." in migration
-    datasets = inventory["datasets list"].format_help()
-    assert "--operation {normalize,merge,convert}" in datasets
-    assert "--view {timelines,publications,files}" in datasets
-    assert "legacy file page" in datasets
-    assert "Repeat to select several" in inventory["datasets head"].format_help()
-    assert "Default 10." in inventory["datasets head"].format_help()
-    assert "--header, --no-header" in inventory["normalize profiles sample"].format_help()
-    assert "--limit" not in inventory["markets sync"].format_help()
-    assert "--sort" not in inventory["markets sync"].format_help()
-    assert "repeatable exchange filter" in inventory["markets list"].format_help()
+    doctor = inventory["doctor"].format_help()
+    assert "Select the production database (default)." in doctor
     parser = HelpParser()
     parser.add_argument("--item", action="append")
     assert "Repeatable." in parser.format_help()
@@ -144,8 +128,8 @@ def test_help_is_read_only_and_short_help_is_equivalent(
         [],
         ["engine"],
         ["engine", "build"],
-        ["acquisition", "import"],
-        ["markets", "rank"],
+        ["data", "add"],
+        ["instruments", "list"],
     ):
         rendered: list[str] = []
         for flag in ("-h", "--help"):
@@ -166,9 +150,9 @@ def test_help_is_read_only_and_short_help_is_equivalent(
     [
         ["engine", "build", "--jobs", "0"],
         ["engine", "--unknown"],
-        ["pipeline", "validate"],
-        ["database", "status", "--testing", "--production"],
-        ["datasets", "list", "--json"],
+        ["data", "show"],
+        ["doctor", "--testing", "--production"],
+        ["data", "list", "--unknown"],
     ],
 )
 def test_parser_failures_still_use_stderr_and_exit_two(

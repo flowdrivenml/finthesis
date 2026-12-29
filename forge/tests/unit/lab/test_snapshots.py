@@ -167,8 +167,6 @@ def test_relocation(project: Research) -> None:
         inspect(project, run)
 
 
-
-
 def test_no_extras(project: Research) -> None:
     code = """
 import sys
@@ -359,16 +357,6 @@ def test_saved_declarations(project: Research) -> None:
         assert [issue.entry for issue in discover(project).issues] == [str(run)]
 
 
-
-
-
-
-
-
-
-
-
-
 def test_a_result_that_recorded_inputs_can_still_be_read(project: Research) -> None:
     """Results from before the old storage was removed name the streams they read."""
     request = StreamRequest(stream_id="bybit.spot.SOLUSDT/trades", kind="trades")
@@ -387,10 +375,11 @@ def test_a_result_that_recorded_inputs_can_still_be_read(project: Research) -> N
             registry=uuid4(), environment="testing", publication_id=5
         ).model_dump(mode="json"),
     }
-    spec = prepare(project, uuid4(), metrics={})
+    run = uuid4()
+    spec = prepare(project, run, metrics={})
     body = json.loads(spec.payload)
     body["inputs"] = [record]
     payload = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
     saved = publish(project, replace(spec, payload=payload))
     assert saved.manifest["result"]["inputs"] == [record]
-    assert "registry not rechecked: input 0" in inspect(project, saved.run_id).changes
+    assert "registry not rechecked: input 0" in inspect(project, run).changes

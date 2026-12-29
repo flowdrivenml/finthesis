@@ -35,7 +35,6 @@ def configure(parser: argparse.ArgumentParser) -> None:
     remove.add_argument("name")
     remove.add_argument("--kind", choices=("raw", "canonical"))
     actions.add_parser("rebuild", help="Make the database again from the dataset folders.")
-    actions.add_parser("old", help=argparse.SUPPRESS)
     for action in actions.choices.values():
         add_database_options(action)
     parser.set_defaults(service_handler=run)
@@ -90,7 +89,7 @@ def _run(arguments: argparse.Namespace, context: ApplicationContext) -> tuple[An
     if action == "rebuild":
         count = store.rebuild()
         return {"datasets": count}, [f"Rebuilt the list: {count} datasets."]
-    raise FinThesisError("The old storage was removed. Use: ft data list")
+    raise FinThesisError("Choose a data command.")
 
 
 def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
