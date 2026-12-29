@@ -315,6 +315,8 @@ class _Cell:
 
 
 def _call(source: Source, number: int) -> _Cell:
+    if source.target.source == "databento":
+        return _databento(source, number)
     if isinstance(source.target, SourceTarget):
         return _Cell(
             *more.cell(source.target, source.data, source.folder, source.first, source.last, number)
@@ -405,6 +407,38 @@ def columns(target: DataTarget, data: str) -> list[str]:
     if data == "order-book" and target.source == "gateio":
         return _GATE_SPOT_BOOK if target.category == "spot" else _GATE_FUTURES_BOOK
     return _table(target, data, [])[1] or []
+
+
+_DATABENTO = '''import databento as db
+import matplotlib  # noqa: F401  (draws the chart)
+import pandas as pd
+
+
+def databento_rows(folder, day):
+    """Databento's records of one UTC day, read with its own package. No key, no request."""
+    frames = [db.DBNStore.from_file(path).to_df() for path in files_of(folder, day)]
+    return pd.concat(frames) if frames else pd.DataFrame()'''
+
+
+def _databento(source: Source, number: int) -> _Cell:
+    variable, day_name = f"databento_{number}", f"day_{number}"
+    first = source.first
+    call = f"databento_rows({str(source.folder)!r}, {day_name})"
+    lines = [
+        "# Your agreement with Databento applies. Do not share or publish this data.",
+        "# Times are UTC, to the nanosecond. ts_recv is when Databento received a record,",
+        "# ts_event when the exchange says it happened. symbol is the contract's own name.",
+        "# A front contract changes to the next one over time, so its price jumps then.",
+        "# Databento calls a day degraded when part of it may be wrong or missing.",
+        "# One day at a time: years at once can fill the memory.",
+        f"{day_name} = date({first.year}, {first.month}, {first.day})",
+        f"{variable} = {call}",
+        f"price_{number} = [c for c in ('close', 'price', 'bid_px_00') if c in {variable}]",
+        f"if price_{number}:",
+        f"    {variable}[price_{number}[0]].plot(figsize=(9, 3))",
+        f"{variable}.head()",
+    ]
+    return _Cell(_DATABENTO, "databento_rows", variable, day_name, "\n".join(lines), call)
 
 
 def _alpaca(source: Source, number: int) -> _Cell:
@@ -560,9 +594,16 @@ def loader(source: Source, text: str) -> tuple[str, str, str]:
     ``text``, is changed.
     """
     number = 1
-    while re.search(rf"\b(read_)?{re.sub(r'[^a-z0-9]', '_', source.data)}_{number}\b", text) or (
-        source.target.source == "alpaca"
-        and re.search(rf"\b(read_)?{source.data.partition('-')[0]}_{number}\b", text)
+    while (
+        re.search(rf"\b(read_)?{re.sub(r'[^a-z0-9]', '_', source.data)}_{number}\b", text)
+        or (
+            source.target.source == "alpaca"
+            and re.search(rf"\b(read_)?{source.data.partition('-')[0]}_{number}\b", text)
+        )
+        or (
+            source.target.source == "databento"
+            and re.search(rf"\b(read_)?databento_{number}\b", text)
+        )
     ):
         number += 1
     cell = _call(source, number)
@@ -635,6 +676,7 @@ _GIVEN = {
     _SHEET_BOOK: ["first_sheet_book", "rows"],
     _HOUR_BOOK: ["first_hour_book"],
     _ALPACA: ["alpaca_bars", "alpaca_events", "alpaca_rows"],
+    _DATABENTO: ["databento_rows"],
     **more.GIVEN,
 }
 

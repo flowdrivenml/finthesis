@@ -15,6 +15,7 @@ import { size } from "./time";
 import { myDataPath } from "./tools";
 import "./DataSources.css";
 import Alpaca from "./Alpaca";
+import Databento from "./Databento";
 import MoreSource from "./MoreSource";
 
 const SHOWN = 8;
@@ -170,6 +171,7 @@ export default function DataSources(workspace: Workspace) {
         choice={`${id}/${type}`}
       />
     );
+  if (id === "databento") return <Databento {...workspace} />;
   const source = sources.find((s) => s.id === id);
   if (source?.data.some((d) => d.via === "get-data"))
     return (

@@ -67,6 +67,7 @@ def test_works_means_the_downloader_accepts_it() -> None:
         "hyperliquid": {"trades", "snapshots", "funding", "open_interest"},
         "massive": {"trades", "bars"},
         "kalshi": {"trades", "bars"},
+        "databento": {"trades", "order_book", "order_book_l3", "bars"},
     }
     assert all(
         item.status == "works"

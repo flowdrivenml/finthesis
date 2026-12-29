@@ -46,6 +46,15 @@ stock = "About 2 years on the free plan"
 detail = "US stocks"
 note = "Your own Massive account. Personal use only, no model training."
 
+[[market.source]]
+id = "databento"
+page = true
+future = "US and European futures, stocks and options"
+stock = "US and European futures, stocks and options"
+detail = "Daily, hourly, minute and second bars"
+price = "Paid"
+note = "Your own Databento account. You see the price before you buy."
+
 [[market]]
 id = "mark-index"
 group = "Prices"
@@ -153,6 +162,15 @@ detail = "US stocks"
 price = "Paid plan"
 note = "Your own Massive account. Personal use only, no model training."
 
+[[market.source]]
+id = "databento"
+page = true
+future = "US and European futures, stocks and options"
+stock = "US and European futures, stocks and options"
+detail = "Every trade"
+price = "Paid"
+note = "Your own Databento account. You see the price before you buy."
+
 [[market]]
 id = "option-trades"
 group = "Trades"
@@ -164,6 +182,14 @@ try_day = true
 [[market.source]]
 id = "okx"
 option = "Since late 2021 or earlier"
+
+[[market.source]]
+id = "databento"
+page = true
+option = "US stock options"
+detail = "Every option trade of one stock"
+price = "Paid"
+note = "Your own Databento account. You see the price before you buy."
 
 [[market]]
 id = "liquidations"
@@ -197,6 +223,15 @@ stock = "Since 2016"
 detail = "US stocks and ETFs, the whole market"
 price = "Free key"
 note = "Huge: often many times the trades. Alpaca allows 200 requests a minute, so one busy day can take a long time: choose one day first. Only finished days."
+
+[[market.source]]
+id = "databento"
+page = true
+future = "US and European futures, stocks and options"
+stock = "US and European futures, stocks and options"
+detail = "Best price"
+price = "Paid"
+note = "Your own Databento account. You see the price before you buy."
 
 [[market]]
 id = "order-book"
@@ -246,6 +281,15 @@ perpetual = "Dates vary by file"
 detail = "Their own files"
 price = "You pay Amazon"
 note = "Costs money. CryptoHFTData has Hyperliquid free since Sep 2025."
+
+[[market.source]]
+id = "databento"
+page = true
+future = "US and European futures, stocks and options"
+stock = "US and European futures, stocks and options"
+detail = "10 price levels, or every order"
+price = "Paid"
+note = "Your own Databento account. You see the price before you buy."
 
 [[market]]
 id = "funding"

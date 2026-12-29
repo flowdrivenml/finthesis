@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from forge.datastore import coverage
 from forge.datastore.coverage import Run
 from forge.datastore.store import Cut, Dataset, Store, Weighed
+from forge.getdata import databento
 from forge.shared.errors import FinThesisError
 from forge.studio import lab
 from forge.studio.my_dataset import One, adapter_folder, is_own, target_of
@@ -285,6 +286,19 @@ class Deleting:
             coverage.without(self._runs(held[cut.kind, cut.name], cut), [asked]) for cut in cuts
         )
 
+    def _paid(self, chosen: list[Pair]) -> list[str]:
+        """What was paid for, and what getting it again would cost."""
+        downloads = self.one.data.downloads
+        orders = databento.Orders(
+            self.one.context.paths.data_root, downloads.folder, downloads.store
+        )
+        said: list[str] = []
+        for pair in chosen:
+            if pair.original and pair.original.dataset.source == "databento":
+                name = pair.original.dataset.name
+                said.append(orders.said_on_delete(name, coverage.today()))
+        return [text for text in dict.fromkeys(said) if text]
+
     def _notes(
         self, ask: MyDeleteAsk, chosen: list[Pair], cuts: list[Cut], weighed: Weighed
     ) -> list[str]:
@@ -308,6 +322,8 @@ class Deleting:
                 f"{_count(number, 'file')} changed since FinThesis saved them, so they stay."
             )
         original = [cut for cut in cuts if cut.kind == "raw"]
+        bought = self._paid(chosen) if original else []
+        notes.extend(bought)
         if ask.way == "standard":
             pair = chosen[0]
             again = self.one.converter(pair) == "ready"
@@ -321,7 +337,9 @@ class Deleting:
             notes.append(
                 "The standard format stays. It cannot be made again without a new download."
             )
-        if original and weighed.files:
+        if bought:
+            pass
+        elif original and weighed.files:
             fetched = [pair for pair in chosen if pair.original and self._again(pair)]
             if len(fetched) == len(chosen):
                 notes.append("You can download it again while the source still has it.")

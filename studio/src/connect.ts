@@ -53,6 +53,7 @@ export function firstStep(
   const to = (page: string, values: Record<string, string>) =>
     page + "?" + new URLSearchParams(values).toString();
   return {
+    databento: { label: "See a price", path: "/data-sources/databento" },
     alpaca: {
       label: "Get Apple",
       path: to("/get-data", {

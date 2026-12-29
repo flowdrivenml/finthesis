@@ -30,6 +30,7 @@ from forge.studio import (
     alpaca,
     connect,
     data_sources,
+    databento,
     datasets,
     discovery,
     environments,
@@ -128,6 +129,7 @@ def create_app(
     orders = order.Orders(context, fetching)
     brokerage.removed = lambda: fetching.stop_source("alpaca")
     connecting = connect.Connect(fetching, brokerage)
+    bought = databento.Databento(context, fetching)
     # "For you" follows the specializations chosen in Discover.
     papers = Papers(
         catalogue.store.following,
@@ -349,6 +351,7 @@ def create_app(
     app.include_router(order.router(orders), prefix=API)
     app.include_router(get_data.router(context, fetching), prefix=API)
     app.include_router(alpaca.router(brokerage), prefix=API)
+    app.include_router(databento.router(bought), prefix=API)
     app.include_router(connect.router(connecting), prefix=API)
     app.include_router(research.router(context), prefix=API)
     app.include_router(project_import.router(context, importing, project_data), prefix=API)

@@ -452,27 +452,31 @@
   {
    "id": "databento",
    "name": "Databento",
-   "about": "Professional stock and futures data. Needs a paid account.",
+   "about": "US futures, stocks and options with your own account. You pay Databento for what you buy, and see the price first.",
    "website": "https://databento.com",
    "terms": "Your agreement with Databento decides how you can use it.",
    "access": "paid",
-   "tag": "Paid",
+   "tag": "",
    "data": [
     {
      "type": "trades",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "order_book",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "order_book_l3",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "bars",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     }
    ]
   }

@@ -583,6 +583,86 @@ traps = [
 ]
 
 [[file]]
+source = "databento"
+kinds = ["bars"]
+package = "DBN, zstd"
+holds = "1 day"
+plain = "Databento's own file, as it was sent"
+each = "day"
+row = "one bar"
+opened = [3, 8]
+reads = "day"
+unit = "UTC, to the nanosecond"
+columns = "databento_bars"
+checked = "docs"
+how = "Databento's own description. It costs money, so we did not open a real file."
+traps = ["No row is made for a time without trades."]
+
+[[file]]
+source = "databento"
+kinds = ["trades"]
+package = "DBN, zstd"
+holds = "1 day"
+plain = "Databento's own file, as it was sent"
+each = "day"
+row = "one trade"
+opened = [3, 8]
+reads = "day"
+unit = "UTC, to the nanosecond"
+columns = "databento_trades"
+checked = "docs"
+how = "Databento's own description. It costs money, so we did not open a real file."
+traps = ["A day can be marked degraded: part of it may be wrong or missing."]
+
+[[file]]
+source = "databento"
+kinds = ["quotes"]
+package = "DBN, zstd"
+holds = "1 day"
+plain = "Databento's own file, as it was sent"
+each = "day"
+row = "one change of the best price"
+opened = [3, 8]
+reads = "day"
+unit = "UTC, to the nanosecond"
+columns = "databento_quotes"
+checked = "docs"
+how = "Databento's own description. It costs money, so we did not open a real file."
+traps = ["Very large. Read one day at a time."]
+
+[[file]]
+source = "databento"
+kinds = ["order-book"]
+package = "DBN, zstd"
+holds = "1 day"
+plain = "Databento's own file, as it was sent"
+each = "day"
+row = "one change of the order book"
+opened = [3, 8]
+reads = "day"
+unit = "UTC, to the nanosecond"
+columns = "databento_order_book"
+checked = "docs"
+how = "Databento's own description. It costs money, so we did not open a real file."
+traps = ["Very large. Read one day at a time."]
+
+[[file]]
+source = "databento"
+kinds = ["option-trades"]
+package = "DBN, zstd"
+holds = "1 day"
+plain = "Databento's own file, as it was sent"
+each = "day"
+row = "one trade"
+opened = [3, 8]
+reads = "day"
+unit = "UTC, to the nanosecond"
+columns = "databento_option_trades"
+checked = "docs"
+how = "Databento's own description. It costs money, so we did not open a real file."
+traps = ["A day can be marked degraded: part of it may be wrong or missing."]
+
+[[file]]
 source = "massive"
 kinds = ["bars"]
 package = "JSON"
@@ -1100,6 +1180,63 @@ bx = ["The exchange of the buying price", "", ""]
 ax = ["The exchange of the selling price", "", ""]
 c = ["Codes about the quote", "", ""]
 z = ["Which of the price feeds, by the exchange a stock is listed on", "", ""]
+
+[columns.databento_bars]
+main = ["ts_event", "open", "high", "low", "close", "volume"]
+ts_event = ["When the exchange says it happened", "UTC", ""]
+symbol = ["The contract's or share's own name", "", ""]
+instrument_id = ["Databento's number for it", "", ""]
+open = ["First price", "USD", ""]
+high = ["Highest price", "USD", ""]
+low = ["Lowest price", "USD", ""]
+close = ["Last price", "USD", ""]
+volume = ["How much was traded", "", ""]
+
+[columns.databento_trades]
+main = ["ts_recv", "price", "size", "symbol"]
+ts_event = ["When the exchange says it happened", "UTC", ""]
+symbol = ["The contract's or share's own name", "", ""]
+instrument_id = ["Databento's number for it", "", ""]
+price = ["Price", "USD", ""]
+size = ["How much", "", ""]
+side = ["Which side started it: A sell, B buy, N not known", "", ""]
+ts_recv = ["When Databento received it", "UTC", ""]
+
+[columns.databento_quotes]
+main = ["ts_recv", "bid_px_00", "ask_px_00", "symbol"]
+ts_event = ["When the exchange says it happened", "UTC", ""]
+symbol = ["The contract's or share's own name", "", ""]
+instrument_id = ["Databento's number for it", "", ""]
+price = ["Price", "USD", ""]
+size = ["How much", "", ""]
+side = ["Which side started it: A sell, B buy, N not known", "", ""]
+ts_recv = ["When Databento received it", "UTC", ""]
+bid_px_00 = ["Best price to sell to", "USD", ""]
+ask_px_00 = ["Best price to buy at", "USD", ""]
+bid_sz_00 = ["How much is wanted there", "", ""]
+ask_sz_00 = ["How much is offered there", "", ""]
+
+[columns.databento_order_book]
+main = ["ts_recv", "action", "price", "size"]
+ts_event = ["When the exchange says it happened", "UTC", ""]
+symbol = ["The contract's or share's own name", "", ""]
+instrument_id = ["Databento's number for it", "", ""]
+price = ["Price", "USD", ""]
+size = ["How much", "", ""]
+side = ["Which side started it: A sell, B buy, N not known", "", ""]
+ts_recv = ["When Databento received it", "UTC", ""]
+action = ["What changed: add, cancel, modify, trade, fill or clear", "", ""]
+order_id = ["The order's number, in every-order data", "", ""]
+
+[columns.databento_option_trades]
+main = ["ts_recv", "price", "size", "symbol"]
+ts_event = ["When the exchange says it happened", "UTC", ""]
+symbol = ["The contract's or share's own name", "", ""]
+instrument_id = ["Databento's number for it", "", ""]
+price = ["Price", "USD", ""]
+size = ["How much", "", ""]
+side = ["Which side started it: A sell, B buy, N not known", "", ""]
+ts_recv = ["When Databento received it", "UTC", ""]
 
 [columns.massive_bars]
 main = ["t", "o", "h", "l", "c", "v", "n"]
