@@ -279,7 +279,7 @@ def test_the_links_are_dated_https_and_the_sources_own() -> None:
 
 
 def test_the_free_sources_are_counted_from_the_list() -> None:
-    assert connect.free_crypto() == 8
+    assert connect.free_crypto() == 9
 
 
 @pytest.mark.anyio

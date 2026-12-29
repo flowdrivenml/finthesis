@@ -68,6 +68,7 @@ def test_works_means_the_downloader_accepts_it() -> None:
         "massive": {"trades", "bars"},
         "kalshi": {"trades", "bars"},
         "databento": {"trades", "order_book", "order_book_l3", "bars"},
+        "deribit": {"option_trades", "trades", "bars", "funding"},
     }
     assert all(
         item.status == "works"

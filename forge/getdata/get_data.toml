@@ -55,6 +55,15 @@ detail = "Daily, hourly, minute and second bars"
 price = "Paid"
 note = "Your own Databento account. You see the price before you buy."
 
+[[market.source]]
+id = "deribit"
+page = true
+perpetual = "Years back, with ended contracts"
+future = "Years back, with ended contracts"
+option = "Years back, with ended contracts"
+detail = "BTC, ETH and USDC"
+note = "Personal use only."
+
 [[market]]
 id = "mark-index"
 group = "Prices"
@@ -171,6 +180,14 @@ detail = "Every trade"
 price = "Paid"
 note = "Your own Databento account. You see the price before you buy."
 
+[[market.source]]
+id = "deribit"
+page = true
+perpetual = "Years back, with ended contracts"
+future = "Years back, with ended contracts"
+detail = "Every trade by its number"
+note = "Personal use only."
+
 [[market]]
 id = "option-trades"
 group = "Trades"
@@ -190,6 +207,13 @@ option = "US stock options"
 detail = "Every option trade of one stock"
 price = "Paid"
 note = "Your own Databento account. You see the price before you buy."
+
+[[market.source]]
+id = "deribit"
+page = true
+option = "Years back, with ended contracts"
+detail = "One option at a time"
+note = "Personal use only. No past option chains."
 
 [[market]]
 id = "liquidations"
@@ -328,6 +352,13 @@ perpetual = "Dates vary by file"
 detail = "Their own files"
 price = "You pay Amazon"
 note = "Costs money. CryptoHFTData has Hyperliquid free since Sep 2025."
+
+[[market.source]]
+id = "deribit"
+page = true
+perpetual = "Years back, with ended contracts"
+detail = "Hourly"
+note = "Personal use only."
 
 [[market]]
 id = "open-interest"

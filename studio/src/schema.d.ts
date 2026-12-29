@@ -10769,7 +10769,7 @@ export interface components {
             hold: boolean;
         };
         /** @enum {string} */
-        MoreId: "cryptohftdata" | "lighter" | "kraken" | "hyperliquid" | "massive" | "kalshi" | "databento";
+        MoreId: "cryptohftdata" | "lighter" | "kraken" | "hyperliquid" | "massive" | "kalshi" | "databento" | "deribit";
         /**
          * MyAbout
          * @description What the panel says besides the row and the files.

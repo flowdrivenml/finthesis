@@ -25,6 +25,7 @@ NAMES = {
 # Sources with their own page and their own list of markets, not the Instruments list.
 MORE_NAMES = {
     "databento": "Databento",
+    "deribit": "Deribit",
     "cryptohftdata": "CryptoHFTData",
     "lighter": "Lighter",
     "kraken": "Kraken",
@@ -34,7 +35,7 @@ MORE_NAMES = {
 }
 ALL_NAMES = {**NAMES, **MORE_NAMES}
 type MoreId = Literal[
-    "cryptohftdata", "lighter", "kraken", "hyperliquid", "massive", "kalshi", "databento"
+    "cryptohftdata", "lighter", "kraken", "hyperliquid", "massive", "kalshi", "databento", "deribit"
 ]
 _SYMBOL = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$"
 _INVERSE_SECTIONS = ("coinm", "inverse", "COIN-FUTURES", "futures_btc")

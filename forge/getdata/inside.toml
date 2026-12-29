@@ -663,6 +663,102 @@ how = "Databento's own description. It costs money, so we did not open a real fi
 traps = ["A day can be marked degraded: part of it may be wrong or missing."]
 
 [[file]]
+source = "deribit"
+kinds = ["bars"]
+package = "JSON"
+holds = "1 answer"
+plain = "Deribit's answer as it was sent"
+each = "answer"
+row = "one bar"
+opened = [1, 1]
+reads = "day"
+unit = "milliseconds since 1970, UTC"
+columns = "deribit_bars"
+checked = "docs"
+how = "Deribit's own description."
+traps = ["Block trades are not in the bars."]
+
+[[file]]
+source = "deribit"
+kinds = ["trades"]
+package = "JSON"
+holds = "1 answer"
+plain = "Deribit's answer as it was sent"
+each = "answer"
+row = "one trade"
+opened = [1, 1]
+reads = "day"
+unit = "milliseconds since 1970, UTC"
+columns = "deribit_trades"
+checked = "docs"
+how = "Deribit's own description."
+traps = ["Block trades can appear late, so the last days can still change."]
+
+[[file]]
+source = "deribit"
+kinds = ["option-trades"]
+package = "JSON"
+holds = "1 answer"
+plain = "Deribit's answer as it was sent"
+each = "answer"
+row = "one trade"
+opened = [1, 1]
+reads = "day"
+unit = "milliseconds since 1970, UTC"
+columns = "deribit_trades_option"
+checked = "docs"
+how = "Deribit's own description."
+traps = ["Block trades can appear late, so the last days can still change."]
+
+[[file]]
+source = "deribit"
+kinds = ["funding"]
+package = "JSON"
+holds = "1 answer"
+plain = "Deribit's answer as it was sent"
+each = "answer"
+row = "one hour"
+opened = [1, 1]
+reads = "day"
+unit = "milliseconds since 1970, UTC"
+columns = "deribit_funding"
+checked = "docs"
+how = "Deribit's own description."
+traps = ["Only perpetuals have funding."]
+
+[[file]]
+source = "deribit"
+kinds = ["dvol"]
+package = "JSON"
+holds = "1 answer"
+plain = "Deribit's answer as it was sent"
+each = "answer"
+row = "one hour"
+opened = [1, 1]
+reads = "day"
+unit = "milliseconds since 1970, UTC"
+columns = "deribit_dvol"
+checked = "docs"
+how = "Deribit's own description."
+traps = ["An index, not something that can be traded."]
+
+[[file]]
+source = "deribit"
+kinds = ["delivery"]
+package = "JSON"
+holds = "1 answer"
+plain = "Deribit's answer as it was sent"
+each = "answer"
+row = "one expiry day"
+opened = [1, 1]
+reads = "day"
+unit = "milliseconds since 1970, UTC"
+columns = "deribit_delivery"
+checked = "docs"
+how = "Deribit's own description."
+traps = ["One price for all contracts that expire that day."]
+
+[[file]]
 source = "massive"
 kinds = ["bars"]
 package = "JSON"
@@ -1237,6 +1333,55 @@ price = ["Price", "USD", ""]
 size = ["How much", "", ""]
 side = ["Which side started it: A sell, B buy, N not known", "", ""]
 ts_recv = ["When Databento received it", "UTC", ""]
+
+[columns.deribit_bars]
+main = ["ticks", "open", "high", "low", "close", "volume"]
+ticks = ["When the bar starts", "UTC", ""]
+open = ["First price", "", ""]
+high = ["Highest price", "", ""]
+low = ["Lowest price", "", ""]
+close = ["Last price", "", ""]
+volume = ["How much was traded", "{base}", ""]
+cost = ["How much it was worth", "{quote}", ""]
+
+[columns.deribit_trades]
+main = ["timestamp", "price", "amount", "direction"]
+timestamp = ["When it happened", "UTC", ""]
+price = ["Price", "", ""]
+amount = ["How much", "", ""]
+direction = ["Whether the one who took the offer bought or sold", "", ""]
+trade_seq = ["The trade's number for this instrument", "", ""]
+trade_id = ["Deribit's number for the trade", "", ""]
+
+[columns.deribit_trades_option]
+main = ["timestamp", "price", "amount", "direction"]
+timestamp = ["When it happened", "UTC", ""]
+price = ["Price", "", ""]
+amount = ["How much", "", ""]
+direction = ["Whether the one who took the offer bought or sold", "", ""]
+trade_seq = ["The trade's number for this instrument", "", ""]
+trade_id = ["Deribit's number for the trade", "", ""]
+iv = ["Implied volatility of the trade", "percent", ""]
+
+[columns.deribit_funding]
+main = ["timestamp", "interest_1h", "interest_8h"]
+timestamp = ["The hour", "UTC", ""]
+interest_1h = ["Funding for the hour", "fraction", ""]
+interest_8h = ["Funding over eight hours", "fraction", ""]
+index_price = ["The index at that time", "USD", ""]
+
+[columns.deribit_dvol]
+main = ["timestamp", "open", "high", "low", "close"]
+timestamp = ["The hour", "UTC", ""]
+open = ["First value", "percent a year", ""]
+high = ["Highest value", "percent a year", ""]
+low = ["Lowest value", "percent a year", ""]
+close = ["Last value", "percent a year", ""]
+
+[columns.deribit_delivery]
+main = ["date", "delivery_price"]
+date = ["The day of expiry", "", ""]
+delivery_price = ["The settlement price", "USD", ""]
 
 [columns.massive_bars]
 main = ["t", "o", "h", "l", "c", "v", "n"]

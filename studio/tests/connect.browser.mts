@@ -45,7 +45,7 @@ test("connect a source", { timeout: 180_000 }, async () => {
         .getByRole("link", { name: /^Connect/ })
         .click();
       await page.getByRole("heading", { name: "Connect", level: 1 }).waitFor();
-      await page.getByText("Eight crypto sources already work").waitFor();
+      await page.getByText("Nine crypto sources already work").waitFor();
       const list = page.getByRole("navigation", { name: "Sources" });
       const steps = page.getByRole("region", { name: "Steps" });
       for (const name of SOURCES) {

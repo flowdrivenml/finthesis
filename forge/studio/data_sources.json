@@ -256,25 +256,29 @@
    "name": "Deribit",
    "about": "The main exchange for crypto options.",
    "website": "https://www.deribit.com",
-   "terms": "Check its terms before sharing the data.",
+   "terms": "Personal use only: no publishing or passing on. No past order books or option chains.",
    "access": "free",
-   "tag": "Later",
+   "tag": "",
    "data": [
     {
      "type": "option_trades",
-     "status": "later"
-    },
-    {
-     "type": "option_chains",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "trades",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
+    },
+    {
+     "type": "bars",
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "funding",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     }
    ],
    "ccxt": {

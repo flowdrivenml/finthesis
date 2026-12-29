@@ -9,7 +9,7 @@ from datetime import date
 from typing import Protocol
 
 from ..targets import SourceTarget
-from . import cryptohftdata, databento, hyperliquid, kalshi, kraken, lighter, massive
+from . import cryptohftdata, databento, deribit, hyperliquid, kalshi, kraken, lighter, massive
 from .base import Context, SourceInfo, SourceMarket, SourcePlan
 
 
@@ -35,6 +35,7 @@ SOURCES: dict[str, Source] = {
     "massive": massive,
     "kalshi": kalshi,
     "databento": databento,
+    "deribit": deribit,
 }
 
 
