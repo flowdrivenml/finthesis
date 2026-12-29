@@ -28,14 +28,7 @@ export const connections = {
 export type Kind = keyof typeof connections;
 export interface Diagram {
   caption: string;
-  view:
-    | "decisions"
-    | "branches"
-    | "pipeline"
-    | "layers"
-    | "events"
-    | "valuation"
-    | "steps";
+  view: "decisions" | "branches" | "layers" | "events" | "valuation" | "steps";
   direction?: "LR" | "TB";
   title: string;
   nodes: Record<string, [Role, string]>;
