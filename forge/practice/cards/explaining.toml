@@ -1,0 +1,122 @@
+version = 1
+
+[[idea]]
+id = "explain-correlation"
+name = "Explaining correlation"
+also = ["correlation"]
+
+[[idea]]
+id = "explain-p-value"
+name = "Explaining a p-value"
+
+[[idea]]
+id = "explain-overfitting"
+name = "Explaining overfitting"
+
+[[idea]]
+id = "explain-volatility"
+name = "Explaining volatility"
+
+[[idea]]
+id = "explain-leverage"
+name = "Explaining leverage"
+
+[[idea]]
+id = "explain-compounding"
+name = "Explaining compounding"
+
+[[idea]]
+id = "explain-diversification"
+name = "Explaining diversification"
+
+[[idea]]
+id = "explain-look-ahead"
+name = "Explaining look-ahead"
+
+[[idea]]
+id = "explain-standard-error"
+name = "Explaining uncertainty"
+
+[[idea]]
+id = "explain-liquidity"
+name = "Explaining liquidity"
+
+[[card]]
+id = "explaining-correlation"
+idea = "explain-correlation"
+kind = "say"
+question = "Tell a friend, in two sentences, what a correlation of −0.8 between two things means."
+answer = "When one of them is above its usual level, the other tends to be below its own, and the points lie fairly close to a falling straight line. It does not show that either one causes the other."
+more = "Check yourself: did you avoid the words “negatively correlated”? They only repeat the question."
+
+[[card]]
+id = "explaining-p-value"
+idea = "explain-p-value"
+kind = "say"
+question = "Explain p = 0.03 to a friend who has never studied statistics, in two sentences."
+answer = "Suppose there were really nothing going on. Then a result at least this striking would turn up only about 3 times in 100."
+more = "Check: did you say “the chance the idea is true”? That is the mistake."
+
+[[card]]
+id = "explaining-overfitting"
+idea = "explain-overfitting"
+kind = "say"
+question = "Explain overfitting to a friend in two sentences."
+answer = "It is learning the exam answers by heart instead of the subject. The model does well on what it has seen and badly on anything new."
+more = "A comparison helps, if you also say what it stands for."
+
+[[card]]
+id = "explaining-volatility"
+idea = "explain-volatility"
+kind = "say"
+question = "Explain volatility to a friend in two sentences."
+answer = "It says how much a price usually jumps around. It says nothing about whether the price will go up or down."
+more = "Check: did you keep size and direction apart?"
+
+[[card]]
+id = "explaining-leverage"
+idea = "explain-leverage"
+kind = "say"
+question = "Explain 10× leverage to a friend in two sentences."
+answer = "You control ten times more than the money you put in, so every move counts ten times. A fall of about a tenth can take all of your money."
+more = "Say the danger, not only the gain."
+
+[[card]]
+id = "explaining-compounding"
+idea = "explain-compounding"
+kind = "say"
+question = "Explain to a friend, in two sentences, why losing 50% and then gaining 50% does not get you back."
+answer = "The gain is counted on the smaller amount that is left. From 100 you fall to 50, and half of 50 brings you only to 75."
+more = "Numbers make it clear faster than words."
+
+[[card]]
+id = "explaining-diversification"
+idea = "explain-diversification"
+kind = "say"
+question = "Explain diversification to a friend in two sentences."
+answer = "Spread money over things that do not all go bad at the same time, so one bad one hurts less. It helps little if they all fall together."
+more = "Check: did you say when it fails?"
+
+[[card]]
+id = "explaining-look-ahead"
+idea = "explain-look-ahead"
+kind = "say"
+question = "Explain to a friend, in two sentences, why a backtest that looks into the future is worthless."
+answer = "It makes choices using news that had not arrived yet, like betting on a match you have already watched. Real trading cannot do that, so the result will not repeat."
+more = "Check: could your friend now spot it?"
+
+[[card]]
+id = "explaining-standard-error"
+idea = "explain-standard-error"
+kind = "say"
+question = "Explain to a friend, in two sentences, why an average from 10 days is less trustworthy than one from 1,000."
+answer = "With few days, one unusual day can move the average a lot. With many, the unusual ones are outweighed, so it would change less if you measured again."
+more = "This assumes the days are comparable."
+
+[[card]]
+id = "explaining-liquidity"
+idea = "explain-liquidity"
+kind = "say"
+question = "Explain liquidity to a friend in two sentences."
+answer = "It is how easily you can buy or sell without moving the price much. In a thin market your own order pushes the price against you."
+more = "Check: did you say what it costs?"

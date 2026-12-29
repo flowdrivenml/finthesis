@@ -153,14 +153,14 @@ def test_instruments_follows_data_sources_wherever_it_was_put() -> None:
             layout.SidebarSection(id="mine", name="Mine", tools=["home", "data-sources", "news"]),
         ]
     )
-    shown = layout.offer(saved, {"data-sources", "study"}).sections
+    shown = layout.offer(saved, {"data-sources", "study", "practice"}).sections
     assert shown is not None
     assert [s.tools for s in shown] == [
         ["datasets"],
         ["home", "data-sources", "my-data", "instruments", "news"],
     ]
     # Offered once: afterwards the saved sidebar is left as the user made it.
-    offered = {"data-sources", "my-data", "instruments", "study"}
+    offered = {"data-sources", "my-data", "instruments", "study", "practice"}
     assert layout.offer(saved, offered) == saved
     # Who already had Instruments gets My data alone, once.
     later = layout.offer(saved, offered - {"my-data"}).sections

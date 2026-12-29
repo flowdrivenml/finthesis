@@ -1,0 +1,361 @@
+version = 1
+
+[[idea]]
+id = "robust-to"
+name = "robust to"
+
+[[idea]]
+id = "conditional-on"
+name = "conditional on"
+
+[[idea]]
+id = "consistent"
+name = "consistent with"
+
+[[idea]]
+id = "orthogonal"
+name = "orthogonal to"
+
+[[idea]]
+id = "in-sample"
+name = "in-sample"
+
+[[idea]]
+id = "out-of-sample"
+name = "out-of-sample"
+
+[[idea]]
+id = "economically"
+name = "economically significant"
+
+[[idea]]
+id = "control"
+name = "control for"
+
+[[idea]]
+id = "ceteris"
+name = "all else equal"
+
+[[idea]]
+id = "proxy"
+name = "a proxy for"
+
+[[idea]]
+id = "stylized"
+name = "stylized fact"
+
+[[idea]]
+id = "ex-ante"
+name = "ex ante"
+
+[[idea]]
+id = "ex-post"
+name = "ex post"
+
+[[idea]]
+id = "albeit"
+name = "albeit"
+
+[[idea]]
+id = "whereas"
+name = "whereas"
+
+[[idea]]
+id = "vice-versa"
+name = "vice versa"
+
+[[idea]]
+id = "heteroskedastic"
+name = "heteroskedasticity"
+
+[[idea]]
+id = "stationary"
+name = "stationary"
+
+[[idea]]
+id = "exogenous"
+name = "exogenous"
+
+[[idea]]
+id = "endogenous"
+name = "endogenous"
+
+[[idea]]
+id = "spurious"
+name = "spurious"
+
+[[idea]]
+id = "parsimonious"
+name = "parsimonious"
+
+[[idea]]
+id = "tractable"
+name = "tractable"
+
+[[idea]]
+id = "wlog"
+name = "without loss of generality"
+
+[[idea]]
+id = "notwithstanding"
+name = "notwithstanding"
+
+[[idea]]
+id = "extent"
+name = "to the extent that"
+
+[[idea]]
+id = "construction"
+name = "by construction"
+
+[[idea]]
+id = "monotonic"
+name = "monotonic"
+
+[[idea]]
+id = "attenuate"
+name = "attenuate"
+
+[[idea]]
+id = "subsume"
+name = "subsume"
+
+[[card]]
+id = "words-robust"
+idea = "robust-to"
+kind = "word"
+question = "robust to"
+answer = "Still holds when that thing changes, or is not much disturbed by it."
+more = "“Results are robust to outliers.” It does not say the result is right, only that this change does not overturn it."
+
+[[card]]
+id = "words-conditional"
+idea = "conditional-on"
+kind = "word"
+question = "conditional on"
+answer = "Given that something is known or true: looking only at those cases."
+more = "“The mean return conditional on high volume.” Conditional on A does not mean caused by A."
+
+[[card]]
+id = "words-consistent"
+idea = "consistent"
+kind = "word"
+question = "consistent with"
+answer = "Does not contradict an explanation, and is what it would predict."
+more = "“The drop is consistent with forced selling.” Other explanations may fit too."
+
+[[card]]
+id = "words-orthogonal"
+idea = "orthogonal"
+kind = "word"
+question = "orthogonal to"
+answer = "Unrelated to it in the mathematical sense: having no part in common with it."
+more = "“The signal is orthogonal to momentum.” Often it means uncorrelated after a regression."
+
+[[card]]
+id = "words-in-sample"
+idea = "in-sample"
+kind = "word"
+question = "in-sample"
+answer = "Measured on the same data that were used to fit or choose the model."
+more = "“The in-sample fit is high.” It flatters the model."
+
+[[card]]
+id = "words-out-of-sample"
+idea = "out-of-sample"
+kind = "word"
+question = "out-of-sample"
+answer = "Measured on data that played no part in fitting or choosing the model."
+more = "“We test it out-of-sample.”"
+
+[[card]]
+id = "words-economically"
+idea = "economically"
+kind = "word"
+question = "economically significant"
+answer = "Large enough to matter in money or in practice, whatever the test says."
+more = "“The effect is economically significant.” Not the same as statistically significant."
+
+[[card]]
+id = "words-control"
+idea = "control"
+kind = "word"
+question = "control for"
+answer = "Include another factor in the analysis, so that its effect is not mistaken for the one studied."
+more = "“We control for firm size.”"
+
+[[card]]
+id = "words-ceteris"
+idea = "ceteris"
+kind = "word"
+question = "all else equal"
+answer = "Supposing nothing apart from the thing discussed changes."
+more = "“All else equal, higher fees lower returns.” Latin: ceteris paribus."
+
+[[card]]
+id = "words-proxy"
+idea = "proxy"
+kind = "word"
+question = "a proxy for"
+answer = "Something measurable used to stand in for something that cannot be measured directly."
+more = "“Volume is a proxy for attention.”"
+
+[[card]]
+id = "words-stylized"
+idea = "stylized"
+kind = "word"
+question = "stylized fact"
+answer = "A broad pattern seen so often that models are expected to reproduce it."
+more = "“Volatility clustering is a stylized fact.”"
+
+[[card]]
+id = "words-ex-ante"
+idea = "ex-ante"
+kind = "word"
+question = "ex ante"
+answer = "Before the event, using only what was known then."
+more = "“The ex ante risk estimate.”"
+
+[[card]]
+id = "words-ex-post"
+idea = "ex-post"
+kind = "word"
+question = "ex post"
+answer = "After the event, knowing how it turned out."
+more = "“Ex post, the choice looks obvious.”"
+
+[[card]]
+id = "words-albeit"
+idea = "albeit"
+kind = "word"
+question = "albeit"
+answer = "Although: it admits a limit or weakness in what was just said."
+more = "“The effect persists, albeit weakly.”"
+
+[[card]]
+id = "words-whereas"
+idea = "whereas"
+kind = "word"
+question = "whereas"
+answer = "While, on the other hand: it sets two things against each other."
+more = "“Spot fell, whereas futures rose.”"
+
+[[card]]
+id = "words-vice-versa"
+idea = "vice-versa"
+kind = "word"
+question = "vice versa"
+answer = "The same is true with the two things swapped round."
+more = "“Buyers follow sellers and vice versa.”"
+
+[[card]]
+id = "words-heteroskedastic"
+idea = "heteroskedastic"
+kind = "word"
+question = "heteroskedasticity"
+answer = "The spread of the errors is not the same everywhere, for example wilder in some periods."
+more = "“Errors robust to heteroskedasticity.”"
+
+[[card]]
+id = "words-stationary"
+idea = "stationary"
+kind = "word"
+question = "stationary"
+answer = "Its statistical behaviour does not change over time."
+more = "“Prices are not stationary; returns are closer to it.”"
+
+[[card]]
+id = "words-exogenous"
+idea = "exogenous"
+kind = "word"
+question = "exogenous"
+answer = "Coming from outside the system being studied, not set by it."
+more = "“We use an exogenous change in fees.”"
+
+[[card]]
+id = "words-endogenous"
+idea = "endogenous"
+kind = "word"
+question = "endogenous"
+answer = "Set inside the system studied, so cause and effect can run both ways."
+more = "“Liquidity is endogenous.”"
+
+[[card]]
+id = "words-spurious"
+idea = "spurious"
+kind = "word"
+question = "spurious"
+answer = "Appearing to be there, but not real: produced by chance, a common driver or the method."
+more = "“A spurious correlation.”"
+
+[[card]]
+id = "words-parsimonious"
+idea = "parsimonious"
+kind = "word"
+question = "parsimonious"
+answer = "Using few parameters or assumptions to explain a lot."
+more = "“A parsimonious model.”"
+
+[[card]]
+id = "words-tractable"
+idea = "tractable"
+kind = "word"
+question = "tractable"
+answer = "Simple enough to be solved or computed."
+more = "“The assumption keeps the model tractable.” It is often made for that reason, not because it is true."
+
+[[card]]
+id = "words-wlog"
+idea = "wlog"
+kind = "word"
+question = "without loss of generality"
+answer = "An assumption made to shorten the argument, which does not limit which cases the result covers."
+more = "“Without loss of generality, let the mean be zero.”"
+
+[[card]]
+id = "words-notwithstanding"
+idea = "notwithstanding"
+kind = "word"
+question = "notwithstanding"
+answer = "In spite of: the point stands even though of what is mentioned."
+more = "“Notwithstanding these limits, the pattern is clear.”"
+
+[[card]]
+id = "words-extent"
+idea = "extent"
+kind = "word"
+question = "to the extent that"
+answer = "Only as far as, or in proportion to how much, something is true."
+more = "“To the extent that traders are informed, prices react.”"
+
+[[card]]
+id = "words-construction"
+idea = "construction"
+kind = "word"
+question = "by construction"
+answer = "True because of how the thing was built, not because the data showed it."
+more = "“The residuals are uncorrelated with the inputs by construction.”"
+
+[[card]]
+id = "words-monotonic"
+idea = "monotonic"
+kind = "word"
+question = "monotonic"
+answer = "Always moving in one direction: never going back."
+more = "“Returns rise monotonically across the groups.”"
+
+[[card]]
+id = "words-attenuate"
+idea = "attenuate"
+kind = "word"
+question = "attenuate"
+answer = "To make weaker or smaller."
+more = "“Fees attenuate the effect.”"
+
+[[card]]
+id = "words-subsume"
+idea = "subsume"
+kind = "word"
+question = "subsume"
+answer = "To account for another thing completely, so that it adds nothing more."
+more = "“The new factor subsumes momentum.”"

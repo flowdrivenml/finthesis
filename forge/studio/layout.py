@@ -23,7 +23,7 @@ _FILE = "layout.json"
 # Apart from the sidebar, so an older Studio still reads the sidebar itself.
 _OFFERED = "layout-offered.json"
 # Default tools that a sidebar saved before they existed is given once.
-_NEW = ("data-sources", "my-data", "instruments", "study")
+_NEW = ("data-sources", "my-data", "instruments", "study", "practice")
 _LIMIT = 256 * 1024
 _PINS = 100
 _writing = threading.Lock()
@@ -128,6 +128,17 @@ def offer(value: Layout, seen: set[str]) -> Layout:
             research.tools.append("study")
         elif len(sections) < 12:
             sections.append(SidebarSection(id="research", name="Research", tools=["study"]))
+    # Practice comes after Study, in the same place as the other reading.
+    if "practice" in missing:
+        missing.remove("practice")
+        beside_reading = next(
+            (s for s in sections if "study" in s.tools or "papers" in s.tools), None
+        ) or next((s for s in sections if s.id == "research"), None)
+        if beside_reading:
+            tools = beside_reading.tools
+            tools.insert(tools.index("study") + 1 if "study" in tools else len(tools), "practice")
+        elif len(sections) < 12:
+            sections.append(SidebarSection(id="research", name="Research", tools=["practice"]))
     data = next((section for section in sections if section.id == "data"), None)
     # Instruments belongs right after Data sources, wherever the user keeps that.
     beside = next((section for section in sections if "data-sources" in section.tools), None)

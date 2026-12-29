@@ -1,0 +1,1175 @@
+version = 1
+
+[[idea]]
+id = "scientific-notation"
+name = "Scientific notation"
+also = ["e notation"]
+
+[[idea]]
+id = "basis-point"
+name = "Basis point"
+also = ["bp", "bps"]
+
+[[idea]]
+id = "small-times"
+name = "Milliseconds, microseconds, nanoseconds"
+also = ["ms", "µs", "ns"]
+
+[[idea]]
+id = "hat"
+name = "Hat on a letter"
+also = ["x hat", "x̂", "estimate"]
+
+[[idea]]
+id = "mean-bar"
+name = "Mean (x with a bar)"
+also = ["x bar", "x̄", "average"]
+first = ["sum-sign"]
+
+[[idea]]
+id = "time-index"
+name = "Time index"
+also = ["x t", "lag", "t minus 1"]
+
+[[idea]]
+id = "transpose"
+name = "Transpose"
+also = ["x T", "x⊤"]
+
+[[idea]]
+id = "dot-product"
+name = "Dot product"
+also = ["x transposed y", "inner product"]
+first = ["transpose"]
+
+[[idea]]
+id = "absolute-value"
+name = "Absolute value"
+also = ["|x|"]
+
+[[idea]]
+id = "norm"
+name = "Length of a vector (norm)"
+also = ["‖x‖", "Euclidean norm"]
+first = ["absolute-value"]
+
+[[idea]]
+id = "star"
+name = "Star on a letter"
+also = ["x*", "optimum"]
+
+[[idea]]
+id = "sum-sign"
+name = "Sum sign"
+also = ["Σ", "sigma"]
+
+[[idea]]
+id = "product-sign"
+name = "Product sign"
+also = ["∏", "pi product"]
+first = ["sum-sign"]
+
+[[idea]]
+id = "max"
+name = "max"
+also = ["maximum"]
+
+[[idea]]
+id = "argmax"
+name = "argmax"
+also = ["arg max"]
+first = ["max"]
+
+[[idea]]
+id = "element-of"
+name = "Element of"
+also = ["∈"]
+
+[[idea]]
+id = "for-all"
+name = "For all"
+also = ["∀"]
+
+[[idea]]
+id = "exists"
+name = "There exists"
+also = ["∃"]
+
+[[idea]]
+id = "approximately"
+name = "Approximately equal"
+also = ["≈"]
+
+[[idea]]
+id = "proportional"
+name = "Proportional to"
+also = ["∝"]
+
+[[idea]]
+id = "identical"
+name = "Defined as"
+also = ["≡", "identity"]
+
+[[idea]]
+id = "argmin"
+name = "argmin"
+also = ["arg min"]
+first = ["sum-sign"]
+
+[[idea]]
+id = "greek-mu"
+name = "Greek letter mu"
+also = ["μ", "mu"]
+
+[[idea]]
+id = "greek-sigma"
+name = "Greek letter sigma"
+also = ["σ", "sigma small"]
+
+[[idea]]
+id = "greek-rho"
+name = "Greek letter rho"
+also = ["ρ", "rho"]
+
+[[idea]]
+id = "greek-lambda"
+name = "Greek letter lambda"
+also = ["λ", "lambda"]
+
+[[idea]]
+id = "greek-epsilon"
+name = "Greek letter epsilon"
+also = ["ε", "epsilon", "error term"]
+
+[[idea]]
+id = "greek-delta"
+name = "Greek letter delta"
+also = ["Δ", "delta"]
+
+[[idea]]
+id = "greek-theta"
+name = "Greek letter theta"
+also = ["θ", "theta", "parameters"]
+
+[[idea]]
+id = "expectation"
+name = "Expected value E[·]"
+also = ["expectation", "E[X]"]
+first = ["sum-sign"]
+
+[[idea]]
+id = "variance"
+name = "Variance"
+also = ["Var"]
+first = ["expectation"]
+
+[[idea]]
+id = "covariance"
+name = "Covariance"
+also = ["Cov"]
+first = ["variance"]
+
+[[idea]]
+id = "conditional"
+name = "Conditional probability"
+also = ["P(A | B)", "given"]
+
+[[idea]]
+id = "distributed-as"
+name = "Distributed as"
+also = ["~", "tilde"]
+
+[[idea]]
+id = "normal"
+name = "Normal distribution N(μ, σ²)"
+also = ["Gaussian", "bell curve"]
+first = ["greek-mu", "greek-sigma", "distributed-as"]
+
+[[idea]]
+id = "iid"
+name = "i.i.d."
+also = ["independent and identically distributed"]
+
+[[idea]]
+id = "logarithm"
+name = "log and exp"
+also = ["ln", "natural logarithm", "exp"]
+
+[[idea]]
+id = "partial-derivative"
+name = "Partial derivative"
+also = ["∂"]
+
+[[idea]]
+id = "gradient"
+name = "Gradient ∇"
+also = ["nabla"]
+first = ["partial-derivative"]
+
+[[idea]]
+id = "integral"
+name = "Integral ∫"
+also = ["area under a curve"]
+
+[[idea]]
+id = "simple-return"
+name = "Simple return"
+also = ["return"]
+first = ["time-index"]
+
+[[idea]]
+id = "log-return"
+name = "Log return"
+also = ["continuously compounded return"]
+first = ["simple-return", "logarithm"]
+
+[[idea]]
+id = "sharpe"
+name = "Sharpe ratio"
+first = ["expectation", "greek-sigma"]
+
+[[idea]]
+id = "linear-regression"
+name = "Linear regression line"
+also = ["regression", "beta", "alpha"]
+first = ["greek-epsilon"]
+
+[[idea]]
+id = "moving-average"
+name = "Moving average"
+also = ["rolling mean"]
+first = ["sum-sign", "time-index"]
+
+[[idea]]
+id = "ewma"
+name = "Exponential moving average"
+also = ["EWMA", "EMA"]
+first = ["moving-average"]
+
+[[idea]]
+id = "t-statistic"
+name = "t-statistic"
+also = ["t-stat"]
+first = ["greek-mu"]
+
+[[idea]]
+id = "mean-squared-error"
+name = "Mean squared error"
+also = ["MSE", "loss"]
+first = ["sum-sign", "hat"]
+
+[[idea]]
+id = "ridge"
+name = "Penalty on large weights"
+also = ["ridge", "regularisation", "L2"]
+first = ["argmin", "greek-lambda", "norm"]
+
+[[idea]]
+id = "cross-entropy"
+name = "Cross-entropy loss"
+also = ["log loss"]
+first = ["logarithm"]
+
+[[idea]]
+id = "method-sentence"
+name = "Reading a method sentence"
+first = ["iid"]
+
+[[card]]
+id = "math-sci-percent"
+idea = "scientific-notation"
+kind = "number"
+question = "How much is {x} in percent?"
+answer = "{percent}%, or {decimal} as a plain number."
+maker = "sci-percent"
+more = "The number after e- says how many places the point moves left. For percent, move it two places back to the right."
+
+[[card]]
+id = "math-sci-plain"
+idea = "scientific-notation"
+kind = "number"
+question = "Write {x} as a plain number."
+answer = "{plain}"
+maker = "sci-plain"
+more = "e6 moves the point six places right. e-4 moves it four places left."
+
+[[card]]
+id = "math-bps"
+idea = "basis-point"
+kind = "number"
+question = "How much is {n} basis points in percent?"
+answer = "{percent}%"
+maker = "bps-percent"
+more = "One basis point is 0.01%. Mixing up 0.01 and 0.01% is a factor of a hundred."
+
+[[card]]
+id = "math-percent-bps"
+idea = "basis-point"
+kind = "number"
+question = "How many basis points is {percent}%?"
+answer = "{n} basis points"
+maker = "percent-bps"
+more = "Multiply a percent by 100 to get basis points."
+
+[[card]]
+id = "math-ms"
+idea = "small-times"
+kind = "number"
+question = "How many seconds is {n} ms?"
+answer = "{value} seconds"
+maker = "thousandth"
+more = "m is milli: a thousandth."
+
+[[card]]
+id = "math-us"
+idea = "small-times"
+kind = "number"
+question = "How many milliseconds is {n} µs?"
+answer = "{value} milliseconds"
+maker = "thousandth"
+more = "µ is micro: a millionth of a second, a thousandth of a millisecond."
+
+[[card]]
+id = "math-ns"
+idea = "small-times"
+kind = "number"
+question = "How many microseconds is {n} ns?"
+answer = "{value} microseconds"
+maker = "thousandth"
+more = "n is nano: a billionth of a second."
+
+[[card]]
+id = "math-hat"
+idea = "hat"
+kind = "say"
+question = "What does the hat in this symbol usually tell you?"
+answer = "That it is an estimate or a prediction worked out from data, not the true value."
+formula = '\hat{x}'
+more = "In some fields a hat means other things, such as a unit vector. This is the meaning in statistics."
+
+[[card]]
+id = "math-mean"
+idea = "mean-bar"
+kind = "formula"
+question = "What does this formula say?"
+answer = "Add up all the values and divide by how many there are. x̄ is their average."
+formula = '\bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i'
+more = "The bar is about the data you have. It is not the true mean of everything that could have happened."
+[[card.part]]
+tex = '\bar{x}'
+say = "x bar"
+means = "The average of the values of x in your data."
+[[card.part]]
+tex = "="
+say = "equals"
+means = "The left side is worked out as the right side says."
+[[card.part]]
+tex = '\frac{1}{n}'
+say = "one over n"
+means = "Divide by n, the number of values."
+[[card.part]]
+tex = '\sum_{i=1}^{n}'
+say = "sum from i equals 1 to n"
+means = "Add up what follows, for i from 1 to n."
+[[card.part]]
+tex = "x_i"
+say = "x i"
+means = "The value number i."
+
+[[card]]
+id = "math-x-t"
+idea = "time-index"
+kind = "say"
+question = "In a paper about prices, what does this usually mean?"
+answer = "The value of x at time t."
+formula = "x_t"
+more = "The small letter says when, or which one. It does not multiply anything."
+
+[[card]]
+id = "math-x-lag"
+idea = "time-index"
+kind = "number"
+question = "For t = 1, 2, 3, 4, 5 the values of x are {xs}. What is x at t − 1, when t = {t}?"
+answer = "{value}, the value one step before t = {t}."
+maker = "lag"
+formula = "x_{t-1}"
+more = "t − 1 is the step before. In a test, only values up to t − 1 are known before step t."
+
+[[card]]
+id = "math-transpose"
+idea = "transpose"
+kind = "say"
+question = "What does the small T do here?"
+answer = "It turns the vector or matrix on its side: rows become columns."
+formula = 'x^{\top}'
+more = "It is not “x to the power T”."
+
+[[card]]
+id = "math-dot"
+idea = "dot-product"
+kind = "number"
+question = "x = ({a}, {b}) and y = ({c}, {d}). What is this?"
+answer = "{a} × {c} + {b} × {d} = {value}"
+maker = "dot"
+formula = 'x^{\top} y'
+more = "Multiply matching places and add. The result is one number."
+
+[[card]]
+id = "math-abs"
+idea = "absolute-value"
+kind = "number"
+question = "What is |{a} − {b}|?"
+answer = "{value}. The bars drop the minus sign."
+maker = "abs"
+more = "It is the size of a difference, whichever side is bigger."
+
+[[card]]
+id = "math-norm"
+idea = "norm"
+kind = "number"
+question = "x = ({a}, {b}). What is this, taken as the usual (Euclidean) length?"
+answer = "Square each, add, take the square root: {value}"
+maker = "norm"
+formula = '\lVert x \rVert'
+more = "Other norms exist. A small 1 or 2 below the bars says which."
+
+[[card]]
+id = "math-norm-one"
+idea = "norm"
+kind = "number"
+question = "x = ({a}, {b}). What is this?"
+answer = "Add the sizes without their signs: {value}"
+maker = "one-norm"
+formula = '\lVert x \rVert_1'
+more = "The small 1 means: add absolute values. Methods such as lasso use it."
+
+[[card]]
+id = "math-star"
+idea = "star"
+kind = "say"
+question = "In a paper about optimisation, what does the star usually mark?"
+answer = "The best value: the x that solves the problem."
+formula = "x^{*}"
+more = "A star can mean other things elsewhere, such as statistical significance in a table."
+
+[[card]]
+id = "math-sum"
+idea = "sum-sign"
+kind = "number"
+question = "x = ({a}, {b}, {c}). What is this?"
+answer = "{a}² + {b}² + {c}² = {value}"
+maker = "sum-squares"
+formula = '\sum_{i=1}^{3} x_i^2'
+more = "Square each one first, then add."
+
+[[card]]
+id = "math-sum-code"
+idea = "sum-sign"
+kind = "code"
+question = "Which line adds up the squared misses?"
+answer = "((y - X @ b) ** 2).sum()"
+formula = '\sum_{i=1}^{n} \left(y_i - x_i^{\top} b\right)^2'
+options = ["((y - X @ b) ** 2).sum()", "((y - X @ b).sum()) ** 2", "np.abs(y - X @ b).sum()"]
+right = 0
+more = "The square is inside the sum, so square first. Adding first lets +5 and −5 cancel."
+
+[[card]]
+id = "math-product"
+idea = "product-sign"
+kind = "number"
+question = "x = ({a}, {b}, {c}). What is this?"
+answer = "{a} × {b} × {c} = {value}"
+maker = "product"
+formula = '\prod_{i=1}^{3} x_i'
+more = "Like Σ, but it multiplies. Growth over several periods is a product."
+
+[[card]]
+id = "math-max"
+idea = "max"
+kind = "number"
+question = "What is max over i of x, for x = ({xs})?"
+answer = "{value}, the largest value."
+maker = "max"
+formula = '\max_i x_i'
+
+[[card]]
+id = "math-argmax"
+idea = "argmax"
+kind = "number"
+question = "x = ({xs}), counted from 1. What is this?"
+answer = "{value}: the position of the largest value, not the value."
+maker = "argmax"
+formula = '\arg\max_i x_i'
+more = "max gives the value. argmax gives where it is."
+
+[[card]]
+id = "math-in"
+idea = "element-of"
+kind = "say"
+question = "Read this aloud in plain words."
+answer = "x is one of the real numbers: it belongs to that set."
+formula = 'x \in \mathbb{R}'
+
+[[card]]
+id = "math-rn"
+idea = "element-of"
+kind = "say"
+question = "What kind of thing is x here?"
+answer = "A list, or vector, of n real numbers."
+formula = 'x \in \mathbb{R}^{n}'
+
+[[card]]
+id = "math-forall"
+idea = "for-all"
+kind = "say"
+question = "What does this symbol say?"
+answer = "“For all”: what follows holds for every case named."
+formula = '\forall i'
+
+[[card]]
+id = "math-exists"
+idea = "exists"
+kind = "say"
+question = "What does this symbol say?"
+answer = "“There exists”: at least one such thing is there."
+formula = '\exists x'
+more = "At least one. There may be more."
+
+[[card]]
+id = "math-approx"
+idea = "approximately"
+kind = "say"
+question = "What is the difference between this sign and =?"
+answer = "≈ says the two sides are close, not exactly equal."
+formula = '\approx'
+more = "Ask how close, and when. The text should say."
+
+[[card]]
+id = "math-propto"
+idea = "proportional"
+kind = "say"
+question = "y ∝ x. What happens to y if x doubles?"
+answer = "It doubles too: y is x times some fixed number."
+formula = 'y \propto x'
+more = "The fixed number is left out because it does not matter for the point being made."
+
+[[card]]
+id = "math-equiv"
+idea = "identical"
+kind = "say"
+question = "In economics and finance papers, what does this sign usually mean?"
+answer = "“Is defined as”, or “is the same in every case”."
+formula = '\equiv'
+more = "In number theory the same sign means something else: equal up to a multiple."
+
+[[card]]
+id = "math-argmin"
+idea = "argmin"
+kind = "formula"
+question = "What does this formula say?"
+answer = "Find the β whose predictions miss the real values by the least, when every miss is squared and added up. This is ordinary least squares."
+formula = '\hat{\beta} = \operatorname*{arg\,min}_{\beta} \sum_{i=1}^{n} \left(y_i - x_i^{\top}\beta\right)^2'
+more = "argmin gives back the β that makes the sum smallest, not the smallest sum itself. Here β means regression weights."
+[[card.part]]
+tex = '\hat{\beta}'
+say = "beta hat"
+means = "The estimate of β. The hat means worked out from data."
+[[card.part]]
+tex = '\operatorname*{arg\,min}_{\beta}'
+say = "arg min over beta"
+means = "The β for which what follows is smallest."
+[[card.part]]
+tex = '\sum_{i=1}^{n}'
+say = "sum from i equals 1 to n"
+means = "Add up what follows for every row, from 1 to n."
+[[card.part]]
+tex = "y_i"
+say = "y i"
+means = "What really happened in row i."
+[[card.part]]
+tex = 'x_i^{\top}\beta'
+say = "x i transposed times beta"
+means = "The prediction for row i: the numbers known for that row, each times its weight, added up."
+[[card.part]]
+tex = '(\cdot)^2'
+say = "squared"
+means = "Square each miss, so big ones count more and signs do not cancel."
+
+[[card]]
+id = "math-mu"
+idea = "greek-mu"
+kind = "say"
+question = "Name this letter, and say what it usually means in statistics."
+answer = "Mu. Usually the true mean, the expected value."
+formula = '\mu'
+more = "The bar, x̄, is the average of your sample. μ is the one you are trying to learn about."
+
+[[card]]
+id = "math-sigma"
+idea = "greek-sigma"
+kind = "say"
+question = "Name this letter, and say what it usually means in statistics and finance."
+answer = "Small sigma. The standard deviation; in finance often called volatility. Its square is the variance."
+formula = '\sigma'
+more = "The capital Σ is the sum sign, or in some papers a covariance matrix."
+
+[[card]]
+id = "math-rho"
+idea = "greek-rho"
+kind = "say"
+question = "Name this letter, and say what it usually means in statistics."
+answer = "Rho. A correlation, between −1 and 1."
+formula = '\rho'
+more = "In option pricing, rho also names the sensitivity to the interest rate."
+
+[[card]]
+id = "math-lambda"
+idea = "greek-lambda"
+kind = "say"
+question = "Name this letter, and say what it often means in a loss function."
+answer = "Lambda. In a loss function, how strongly large weights are penalised."
+formula = '\lambda'
+more = "The same letter is a rate of arrivals in other places, and an eigenvalue in linear algebra."
+
+[[card]]
+id = "math-epsilon"
+idea = "greek-epsilon"
+kind = "say"
+question = "Name this letter, and say what it usually means at the end of a model."
+answer = "Epsilon. The error: what the model does not explain."
+formula = 'y = a + bx + \varepsilon'
+more = "In other places ε means a very small number."
+
+[[card]]
+id = "math-delta"
+idea = "greek-delta"
+kind = "say"
+question = "What does the capital Greek letter here usually mean?"
+answer = "Delta: a change. Here, the change in price from one step to the next."
+formula = '\Delta p_t = p_t - p_{t-1}'
+more = "In options, delta also names how much the option price moves when the underlying moves."
+
+[[card]]
+id = "math-theta"
+idea = "greek-theta"
+kind = "say"
+question = "Name this letter, and say what it usually stands for in machine learning."
+answer = "Theta. All the parameters of the model, taken together."
+formula = '\theta'
+more = "In options, theta names how the price changes as time passes."
+
+[[card]]
+id = "math-expectation"
+idea = "expectation"
+kind = "formula"
+question = "What does this formula say?"
+answer = "The expected value of X: each possible value times its chance, added up. It is the long-run average."
+formula = 'E[X] = \sum_{i} x_i \, p_i'
+more = "It need not be a value X can actually take: a die has 3.5."
+[[card.part]]
+tex = "E[X]"
+say = "expected value of X"
+means = "The average you would get over very many tries."
+[[card.part]]
+tex = '\sum_{i}'
+say = "sum over i"
+means = "Add up over every possible outcome i."
+[[card.part]]
+tex = "x_i"
+say = "x i"
+means = "The value in outcome i."
+[[card.part]]
+tex = "p_i"
+say = "p i"
+means = "The chance of outcome i."
+
+[[card]]
+id = "math-variance"
+idea = "variance"
+kind = "formula"
+question = "What does this formula say?"
+answer = "The variance of X is the expected squared distance of X from its mean."
+formula = '\mathrm{Var}(X) = E\left[(X - E[X])^2\right]'
+more = "Its square root is the standard deviation, which has the same unit as X."
+[[card.part]]
+tex = '\mathrm{Var}(X)'
+say = "variance of X"
+means = "How spread out X is."
+[[card.part]]
+tex = 'E[\cdot]'
+say = "expected value"
+means = "Take the long-run average of what is inside."
+[[card.part]]
+tex = "X - E[X]"
+say = "X minus its mean"
+means = "How far this outcome is from the mean."
+[[card.part]]
+tex = '(\cdot)^2'
+say = "squared"
+means = "Squared, so that both sides count."
+
+[[card]]
+id = "math-variance-code"
+idea = "variance"
+kind = "code"
+question = "Which line gives this variance, for equally likely values in x?"
+answer = "((x - x.mean()) ** 2).mean()"
+formula = 'E\left[(X - E[X])^2\right]'
+options = ["((x - x.mean()) ** 2).mean()", "(x - x.mean()).mean() ** 2", "(x ** 2).mean() - x.mean()"]
+right = 0
+more = "Square inside, average outside. The average of x − mean alone is always zero."
+
+[[card]]
+id = "math-covariance"
+idea = "covariance"
+kind = "formula"
+question = "What does this formula say?"
+answer = "How X and Y move together: the expected product of their distances from their means."
+formula = '\mathrm{Cov}(X,Y) = E\left[(X - E[X])(Y - E[Y])\right]'
+more = "Its size depends on the units. Correlation is the version without units."
+[[card.part]]
+tex = '\mathrm{Cov}(X,Y)'
+say = "covariance of X and Y"
+means = "Positive when they tend to be high together."
+[[card.part]]
+tex = "X - E[X]"
+say = "X minus its mean"
+means = "How far X is above its usual level."
+[[card.part]]
+tex = "Y - E[Y]"
+say = "Y minus its mean"
+means = "The same for Y."
+[[card.part]]
+tex = 'E[\cdot]'
+say = "expected value"
+means = "Average the product over outcomes."
+
+[[card]]
+id = "math-pab"
+idea = "conditional"
+kind = "say"
+question = "Read this aloud, and say what it means."
+answer = "The probability of A given B: how likely A is among the cases where B happens."
+formula = 'P(A \mid B)'
+more = "P(A | B) and P(B | A) are usually different numbers."
+
+[[card]]
+id = "math-tilde"
+idea = "distributed-as"
+kind = "say"
+question = "What does the sign between X and the rest say?"
+answer = "X is a random quantity that follows that distribution."
+formula = 'X \sim N(0, 1)'
+
+[[card]]
+id = "math-normal"
+idea = "normal"
+kind = "say"
+question = "What do the two numbers in this notation give?"
+answer = "The mean μ and the variance σ² of a normal, bell-shaped distribution."
+formula = 'N(\mu, \sigma^2)'
+more = "The second number is usually the variance, not the standard deviation. Code libraries often ask for the standard deviation."
+
+[[card]]
+id = "math-normal-sd"
+idea = "normal"
+kind = "number"
+question = "X ~ N(0, {var}), written with the variance second. What is the standard deviation?"
+answer = "The square root of {var}, which is {value}."
+maker = "normal-sd"
+more = "Passing the variance where code wants the standard deviation is a common bug."
+
+[[card]]
+id = "math-iid"
+idea = "iid"
+kind = "say"
+question = "A paper says the errors are “i.i.d.”. What does it claim?"
+answer = "Independent and identically distributed: each error follows the same distribution, and knowing one tells nothing about the others."
+more = "Returns in markets are usually not i.i.d.: calm and wild days cluster."
+
+[[card]]
+id = "math-log"
+idea = "logarithm"
+kind = "say"
+question = "What is the link between these two functions?"
+answer = "They undo each other: log asks to which power e must be raised to get x."
+formula = '\log(\exp(x)) = x'
+more = "In finance and machine learning, log without a base usually means the natural logarithm."
+
+[[card]]
+id = "math-log-product"
+idea = "logarithm"
+kind = "number"
+question = "What is ln(e^{a} × e^{b})?"
+answer = "{a} + {b} = {value}. The logarithm turns a product into a sum."
+maker = "log-rule"
+formula = '\log(ab) = \log a + \log b'
+more = "This is why log returns over several periods can simply be added."
+
+[[card]]
+id = "math-partial"
+idea = "partial-derivative"
+kind = "say"
+question = "What does this ask?"
+answer = "How fast f changes when x changes a little, while the other inputs stay fixed."
+formula = '\frac{\partial f}{\partial x}'
+
+[[card]]
+id = "math-derivative"
+idea = "partial-derivative"
+kind = "number"
+question = "f(x) = {a}x². What is the derivative of f at x = {b}?"
+answer = "The derivative is 2 × {a} × x, so {value} at x = {b}."
+maker = "derivative"
+formula = '\frac{\partial f}{\partial x}'
+
+[[card]]
+id = "math-gradient"
+idea = "gradient"
+kind = "say"
+question = "What is this, and which way does it point?"
+answer = "The gradient: the list of all partial derivatives. It points where f rises fastest."
+formula = '\nabla f'
+more = "To make a loss smaller, step against it."
+
+[[card]]
+id = "math-gradient-part"
+idea = "gradient"
+kind = "number"
+question = "f(x, y) = x² + {a}y². What is the second entry of the gradient at x = {x}, y = {y}?"
+answer = "The partial derivative in y is 2 × {a} × y = {value}."
+maker = "gradient"
+formula = '\nabla f = \left(\frac{\partial f}{\partial x}, \frac{\partial f}{\partial y}\right)'
+
+[[card]]
+id = "math-integral"
+idea = "integral"
+kind = "say"
+question = "What does this symbol stand for?"
+answer = "An integral: adding up over a continuous range, such as the area under a curve from a to b."
+formula = '\int_a^b f(x)\,dx'
+more = "It is what Σ becomes when the steps are infinitely fine."
+
+[[card]]
+id = "math-integral-value"
+idea = "integral"
+kind = "number"
+question = "What is the integral of 2x from 0 to {a}?"
+answer = "The area is {a}² = {value}."
+maker = "integral"
+
+[[card]]
+id = "math-return"
+idea = "simple-return"
+kind = "formula"
+question = "What does this formula say?"
+answer = "The return in period t: the change in price divided by the price before."
+formula = 'r_t = \frac{p_t - p_{t-1}}{p_{t-1}}'
+more = "This leaves out dividends, fees and funding."
+[[card.part]]
+tex = "r_t"
+say = "r t"
+means = "The return over period t."
+[[card.part]]
+tex = "p_t"
+say = "p t"
+means = "The price at the end of period t."
+[[card.part]]
+tex = "p_{t-1}"
+say = "p t minus 1"
+means = "The price one period before."
+[[card.part]]
+tex = '\frac{\cdot}{p_{t-1}}'
+say = "divided by the old price"
+means = "Measured against where it started."
+
+[[card]]
+id = "math-log-return"
+idea = "log-return"
+kind = "formula"
+question = "What does this formula say?"
+answer = "The log return: the logarithm of the new price divided by the old one."
+formula = 'r_t = \log\left(\frac{p_t}{p_{t-1}}\right)'
+more = "Log returns add over time; simple returns multiply. For small moves the two are close."
+[[card.part]]
+tex = "r_t"
+say = "r t"
+means = "The log return over period t."
+[[card.part]]
+tex = '\log'
+say = "natural logarithm"
+means = "The natural logarithm."
+[[card.part]]
+tex = '\frac{p_t}{p_{t-1}}'
+say = "p t over p t minus 1"
+means = "How many times the old price the new one is."
+
+[[card]]
+id = "math-log-return-code"
+idea = "log-return"
+kind = "code"
+question = "Which line computes log returns from a pandas column of prices?"
+answer = "np.log(p / p.shift(1))"
+formula = '\log\left(p_t / p_{t-1}\right)'
+options = ["np.log(p / p.shift(1))", "np.log(p / p.shift(-1))", "np.log(p) / np.log(p.shift(1))"]
+right = 0
+more = "shift(-1) looks at the next price, which is not known yet."
+
+[[card]]
+id = "math-sharpe"
+idea = "sharpe"
+kind = "formula"
+question = "What does this formula say?"
+answer = "The average return above the risk-free rate, divided by how much that excess return varies."
+formula = 'S = \frac{E[R - R_f]}{\sigma(R - R_f)}'
+more = "Say over which period it is measured. A yearly figure from daily returns assumes something about how days relate."
+[[card.part]]
+tex = "S"
+say = "S"
+means = "The Sharpe ratio: reward for each unit of spread."
+[[card.part]]
+tex = "R"
+say = "R"
+means = "The return of the strategy."
+[[card.part]]
+tex = "R_f"
+say = "R f"
+means = "The risk-free return over the same period."
+[[card.part]]
+tex = 'E[\cdot]'
+say = "expected value"
+means = "The average."
+[[card.part]]
+tex = '\sigma(\cdot)'
+say = "standard deviation"
+means = "How much the excess return varies."
+
+[[card]]
+id = "math-regression"
+idea = "linear-regression"
+kind = "formula"
+question = "What does this formula say?"
+answer = "y is a starting level a, plus b for each unit of x, plus an error the line does not explain."
+formula = 'y_i = a + b\,x_i + \varepsilon_i'
+more = "A slope shows how they go together, not that x causes y."
+[[card.part]]
+tex = "y_i"
+say = "y i"
+means = "What we want to explain, in row i."
+[[card.part]]
+tex = "a"
+say = "a"
+means = "The level when x is zero: the intercept."
+[[card.part]]
+tex = "b"
+say = "b"
+means = "How much y moves, on average, when x is one higher. Here b is a regression slope."
+[[card.part]]
+tex = "x_i"
+say = "x i"
+means = "What we explain it with."
+[[card.part]]
+tex = '\varepsilon_i'
+say = "epsilon i"
+means = "The rest, which the line misses."
+
+[[card]]
+id = "math-moving-average"
+idea = "moving-average"
+kind = "formula"
+question = "What does this formula say?"
+answer = "The average of the last n values, up to and including the one at time t."
+formula = 'm_t = \frac{1}{n}\sum_{k=0}^{n-1} x_{t-k}'
+more = "It includes x at time t. A rule that trades at time t can only use it if that value is already known."
+[[card.part]]
+tex = "m_t"
+say = "m t"
+means = "The moving average at time t."
+[[card.part]]
+tex = '\frac{1}{n}'
+say = "one over n"
+means = "Divide by how many values are averaged."
+[[card.part]]
+tex = '\sum_{k=0}^{n-1}'
+say = "sum from k equals 0 to n minus 1"
+means = "k counts how far back we go: 0 is now."
+[[card.part]]
+tex = "x_{t-k}"
+say = "x t minus k"
+means = "The value k steps before t."
+
+[[card]]
+id = "math-moving-average-code"
+idea = "moving-average"
+kind = "code"
+question = "Which line gives this average of the last 3 values?"
+answer = "x.rolling(3).mean()"
+formula = '\frac{1}{3}\sum_{k=0}^{2} x_{t-k}'
+options = ["x.rolling(3).mean()", "x.rolling(3, center=True).mean()", "x.expanding(3).mean()"]
+right = 0
+more = "center=True uses a later value. expanding averages everything so far."
+
+[[card]]
+id = "math-ewma"
+idea = "ewma"
+kind = "formula"
+question = "What does this formula say?"
+answer = "The new average keeps most of the old one and mixes in a little of the newest value."
+formula = 'm_t = \alpha x_t + (1 - \alpha)\, m_{t-1}'
+more = "A larger α follows new values faster and forgets the past sooner."
+[[card.part]]
+tex = "m_t"
+say = "m t"
+means = "The average now."
+[[card.part]]
+tex = '\alpha'
+say = "alpha"
+means = "A number between 0 and 1: the weight of the newest value. Here alpha is a smoothing weight."
+[[card.part]]
+tex = "x_t"
+say = "x t"
+means = "The newest value."
+[[card.part]]
+tex = '(1-\alpha)'
+say = "one minus alpha"
+means = "The weight that stays with the past."
+[[card.part]]
+tex = "m_{t-1}"
+say = "m t minus 1"
+means = "The average one step before."
+
+[[card]]
+id = "math-t-statistic"
+idea = "t-statistic"
+kind = "formula"
+question = "What does this formula say?"
+answer = "How many standard errors the sample average lies from the value being tested."
+formula = 't = \frac{\bar{x} - \mu_0}{s / \sqrt{n}}'
+more = "This form assumes independent observations."
+[[card.part]]
+tex = "t"
+say = "t"
+means = "The t-statistic."
+[[card.part]]
+tex = '\bar{x}'
+say = "x bar"
+means = "The average in the sample."
+[[card.part]]
+tex = '\mu_0'
+say = "mu zero"
+means = "The mean the null hypothesis claims."
+[[card.part]]
+tex = "s"
+say = "s"
+means = "The sample standard deviation."
+[[card.part]]
+tex = '\sqrt{n}'
+say = "square root of n"
+means = "More data makes the standard error smaller."
+
+[[card]]
+id = "math-mse"
+idea = "mean-squared-error"
+kind = "formula"
+question = "What does this formula say?"
+answer = "A loss: the average of the squared differences between what happened and what was predicted."
+formula = 'L = \frac{1}{n}\sum_{i=1}^{n} (y_i - \hat{y}_i)^2'
+more = ""
+[[card.part]]
+tex = "L"
+say = "L"
+means = "The loss: smaller is better."
+[[card.part]]
+tex = '\frac{1}{n}\sum_{i=1}^{n}'
+say = "average over n rows"
+means = "Add over all rows and divide by n."
+[[card.part]]
+tex = "y_i"
+say = "y i"
+means = "The true value."
+[[card.part]]
+tex = '\hat{y}_i'
+say = "y hat i"
+means = "The prediction."
+[[card.part]]
+tex = '(\cdot)^2'
+say = "squared"
+means = "Large misses cost much more than small ones."
+
+[[card]]
+id = "math-ridge"
+idea = "ridge"
+kind = "formula"
+question = "What does this formula say?"
+answer = "Fit the data, but pay a price for large weights. λ sets the price. This is ridge regression."
+formula = '\hat{\beta} = \arg\min_{\beta} \; \lVert y - X\beta \rVert^2 + \lambda \lVert \beta \rVert^2'
+more = ""
+[[card.part]]
+tex = '\lVert y - X\beta \rVert^2'
+say = "squared size of the misses"
+means = "The sum of squared errors."
+[[card.part]]
+tex = '\lambda'
+say = "lambda"
+means = "How strong the penalty is. Zero gives ordinary least squares."
+[[card.part]]
+tex = '\lVert \beta \rVert^2'
+say = "squared size of beta"
+means = "The sum of the squared weights."
+[[card.part]]
+tex = '\arg\min_{\beta}'
+say = "arg min over beta"
+means = "The weights that make the whole thing smallest."
+
+[[card]]
+id = "math-cross-entropy"
+idea = "cross-entropy"
+kind = "formula"
+question = "What does this formula say?"
+answer = "The loss for yes-or-no predictions: a confident wrong probability is punished very hard."
+formula = 'L = -\left[\,y \log p + (1 - y)\log(1 - p)\,\right]'
+more = ""
+[[card.part]]
+tex = "y"
+say = "y"
+means = "What happened: 1 for yes, 0 for no."
+[[card.part]]
+tex = "p"
+say = "p"
+means = "The predicted chance of yes."
+[[card.part]]
+tex = 'y \log p'
+say = "y log p"
+means = "Counts only when the answer was yes."
+[[card.part]]
+tex = '(1-y)\log(1-p)'
+say = "the other case"
+means = "Counts only when the answer was no."
+[[card.part]]
+tex = "-"
+say = "minus"
+means = "Logs of chances are negative, so the minus makes the loss positive."
+
+[[card]]
+id = "math-sentence-ols"
+idea = "method-sentence"
+kind = "say"
+question = "Put this into your own words: “We regress next-month returns on the signal, controlling for size, and report standard errors clustered by date.”"
+answer = "We fit next month's return using the signal and size together, so the signal's weight is what it adds beyond size. The uncertainty allows for assets moving together on the same date."
+more = "“Next-month” matters: the signal must be known before the return begins."
+
+[[card]]
+id = "math-sentence-oos"
+idea = "method-sentence"
+kind = "say"
+question = "Put this into your own words: “Parameters are estimated on an expanding window and evaluated strictly out of sample.”"
+answer = "At each step the model is fitted on all data up to then, and judged only on later data that played no part in fitting."
+more = "It only holds if nothing else, such as the choice of features, used the later data."
+
+[[card]]
+id = "math-sentence-winsor"
+idea = "method-sentence"
+kind = "say"
+question = "Put this into your own words: “All variables are winsorised at the 1st and 99th percentiles.”"
+answer = "Values below the 1st percentile are set to it, and values above the 99th are set to that one, to limit the pull of extreme values."
+more = "The values are changed, not removed. Percentiles taken over the whole sample use the future."

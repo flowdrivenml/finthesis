@@ -7,7 +7,7 @@ GROUPS = (
     ("GETTING STARTED", ("studio", "init", "doctor")),
     ("DATA ENGINEERING", ("acquisition", "normalize", "merge", "convert", "pipeline")),
     ("DATA & MARKETS", ("data", "datasets", "storage", "instruments", "markets", "catalog")),
-    ("RESEARCH", ("research", "template", "env")),
+    ("RESEARCH", ("research", "template", "env", "practice")),
     ("OPERATIONS & SYSTEM", ("runs", "engine", "database", "config")),
 )
 
@@ -47,6 +47,7 @@ SUMMARIES = {
     "datasets": "Discover and inspect registered historical datasets.",
     "storage": "Inspect managed raw archives, coverage and storage state.",
     "instruments": "One list of everything that can be traded, with its details.",
+    "practice": "Suggest cards to Practice. It cannot answer, grade or keep one.",
     "markets": "Explore exchange instruments, observations and rankings.",
     "catalog": "Manage canonical exchanges, instruments and specifications.",
     "runs": "Inspect retained executions, reports and logs.",
@@ -159,6 +160,7 @@ for entity, label in (
     )
 
 EXAMPLES = {
+    "practice": ("ft practice guide", "ft practice today", "ft practice suggest cards.json"),
     "env": ("ft env list", "ft env create signals --python 3.13", "ft env packages signals"),
     "template": ("ft template list", "ft template show exploration"),
     "research": (

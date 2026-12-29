@@ -1,0 +1,515 @@
+version = 1
+
+[[idea]]
+id = "cumulative-product"
+name = "Running product"
+also = ["cumprod"]
+
+[[idea]]
+id = "slicing"
+name = "Python slicing"
+also = ["slice"]
+
+[[idea]]
+id = "list-reference"
+name = "Two names, one list"
+also = ["aliasing", "mutable"]
+
+[[idea]]
+id = "mutable-default"
+name = "Mutable default argument"
+first = ["list-reference"]
+
+[[idea]]
+id = "comprehension"
+name = "List comprehension"
+
+[[idea]]
+id = "dict-get"
+name = "Dictionary lookup with a default"
+also = ["dict.get"]
+
+[[idea]]
+id = "zip"
+name = "zip"
+also = ["pairing lists"]
+
+[[idea]]
+id = "integer-division"
+name = "Division and remainder"
+also = ["//", "modulo"]
+
+[[idea]]
+id = "float-equality"
+name = "Comparing decimals"
+also = ["floating point"]
+
+[[idea]]
+id = "generator"
+name = "Generators run once"
+also = ["iterator"]
+first = ["comprehension"]
+
+[[idea]]
+id = "sorting"
+name = "sorted with a key"
+
+[[idea]]
+id = "shift"
+name = "shift in pandas"
+also = ["lag in pandas"]
+
+[[idea]]
+id = "rolling"
+name = "Rolling window"
+also = ["rolling mean in pandas"]
+first = ["shift"]
+
+[[idea]]
+id = "groupby"
+name = "Group and add"
+also = ["groupby"]
+
+[[idea]]
+id = "broadcasting"
+name = "NumPy broadcasting"
+
+[[idea]]
+id = "rust-shadowing"
+name = "Rust: shadowing"
+
+[[idea]]
+id = "rust-iterator"
+name = "Rust: map and sum"
+also = ["iterators"]
+
+[[idea]]
+id = "rust-division"
+name = "Rust: integer division"
+
+[[idea]]
+id = "rust-option"
+name = "Rust: Option"
+also = ["Some and None"]
+
+[[idea]]
+id = "rust-borrow"
+name = "Rust: changing through a reference"
+also = ["mutable borrow"]
+
+[[idea]]
+id = "sql-group"
+name = "SQL: GROUP BY"
+
+[[idea]]
+id = "sql-having"
+name = "SQL: WHERE and HAVING"
+also = ["HAVING"]
+first = ["sql-group"]
+
+[[idea]]
+id = "sql-count-null"
+name = "SQL: counting NULL"
+also = ["NULL"]
+
+[[idea]]
+id = "sql-window"
+name = "SQL: the value before"
+also = ["LAG", "window function"]
+
+[[idea]]
+id = "sql-join"
+name = "SQL: LEFT JOIN"
+also = ["join"]
+
+[[card]]
+id = "code-cumprod"
+idea = "cumulative-product"
+kind = "code"
+question = "What does this code give?"
+answer = "The growth of 1 unit of money after each period."
+code = '''
+r = np.array([0.10, -0.10, 0.05])
+wealth = np.cumprod(1 + r)
+'''
+options = ["The growth of 1 unit of money after each period", "The sum of the returns up to each period", "The average return up to each period"]
+right = 0
+more = "Returns multiply. Up 10% then down 10% leaves you 1% lower, not where you started."
+
+[[card]]
+id = "code-slice"
+idea = "slicing"
+kind = "code"
+question = "What does this print?"
+answer = "[20, 30]"
+code = '''
+x = [10, 20, 30, 40, 50]
+print(x[1:3])
+'''
+options = ["[20, 30]", "[20, 30, 40]", "[10, 20, 30]"]
+right = 0
+more = "A slice starts at the first index and stops before the second."
+
+[[card]]
+id = "code-slice-negative"
+idea = "slicing"
+kind = "code"
+question = "What does this print?"
+answer = "[40, 50]"
+code = '''
+x = [10, 20, 30, 40, 50]
+print(x[-2:])
+'''
+options = ["[40, 50]", "[10, 20, 30]", "[50]"]
+right = 0
+more = "Negative numbers count from the end."
+
+[[card]]
+id = "code-alias"
+idea = "list-reference"
+kind = "code"
+question = "What does this print?"
+answer = "[1, 2, 3]"
+code = '''
+a = [1, 2]
+b = a
+b.append(3)
+print(a)
+'''
+options = ["[1, 2, 3]", "[1, 2]", "[3]"]
+right = 0
+more = "b = a does not copy. Both names point to the same list. Use a.copy() for a copy."
+
+[[card]]
+id = "code-default"
+idea = "mutable-default"
+kind = "code"
+question = "What does this print?"
+answer = "2"
+code = '''
+def add(x, seen=[]):
+    seen.append(x)
+    return len(seen)
+
+add(1)
+print(add(2))
+'''
+options = ["2", "1", "An error"]
+right = 0
+more = "The default list is made once, when the function is defined, and shared by every call."
+
+[[card]]
+id = "code-comprehension"
+idea = "comprehension"
+kind = "code"
+question = "What does this print?"
+answer = "[1, 9]"
+code = '''
+print([n * n for n in range(5) if n % 2 == 1])
+'''
+options = ["[1, 9]", "[0, 4, 16]", "[1, 9, 25]"]
+right = 0
+more = "range(5) stops before 5. The if keeps odd numbers only."
+
+[[card]]
+id = "code-get"
+idea = "dict-get"
+kind = "code"
+question = "What does this print?"
+answer = "0 1"
+code = '''
+fees = {"maker": 2}
+print(fees.get("taker", 0), len(fees))
+'''
+options = ["0 1", "None 1", "0 2"]
+right = 0
+more = "get returns the default without adding the key."
+
+[[card]]
+id = "code-zip"
+idea = "zip"
+kind = "code"
+question = "What does this print?"
+answer = "[(1, 'a'), (2, 'b')]"
+code = '''
+print(list(zip([1, 2, 3], "ab")))
+'''
+options = ["[(1, 'a'), (2, 'b')]", "[(1, 'a'), (2, 'b'), (3, None)]", "An error"]
+right = 0
+more = "zip stops at the shortest input, silently. zip(..., strict=True) raises instead."
+
+[[card]]
+id = "code-floor"
+idea = "integer-division"
+kind = "code"
+question = "What does this print?"
+answer = "-4 1"
+code = '''
+print(-7 // 2, -7 % 2)
+'''
+options = ["-4 1", "-3 -1", "-3 1"]
+right = 0
+more = "// rounds down, toward minus infinity, and % takes the sign of the divisor."
+
+[[card]]
+id = "code-float"
+idea = "float-equality"
+kind = "code"
+question = "What does this print?"
+answer = "False"
+code = '''
+print(0.1 + 0.2 == 0.3)
+'''
+options = ["False", "True", "An error"]
+right = 0
+more = "Most decimals are not stored exactly. Compare with a tolerance, such as math.isclose."
+
+[[card]]
+id = "code-generator"
+idea = "generator"
+kind = "code"
+question = "What does this print?"
+answer = "6 0"
+code = '''
+g = (n for n in [1, 2, 3])
+print(sum(g), sum(g))
+'''
+options = ["6 0", "6 6", "An error"]
+right = 0
+more = "A generator can be read once. The second time it is already empty."
+
+[[card]]
+id = "code-sorted"
+idea = "sorting"
+kind = "code"
+question = "What does this print?"
+answer = "bid"
+code = '''
+books = [("bid", 9), ("ask", 11), ("mid", 10)]
+print(sorted(books, key=lambda b: b[1])[0][0])
+'''
+options = ["bid", "ask", "mid"]
+right = 0
+more = "The key says what to sort by. Here it is the number, smallest first."
+
+[[card]]
+id = "code-shift"
+idea = "shift"
+kind = "code"
+question = "What does this print?"
+answer = "[nan, 1.0, 2.0]"
+code = '''
+s = pd.Series([1, 2, 3])
+print(s.shift(1).tolist())
+'''
+options = ["[nan, 1.0, 2.0]", "[2.0, 3.0, nan]", "[0, 1, 2]"]
+right = 0
+more = "shift(1) moves values later, so each row sees the one before. The first has nothing."
+
+[[card]]
+id = "code-rolling"
+idea = "rolling"
+kind = "code"
+question = "What does this print?"
+answer = "[nan, 3.0, 5.0, 7.0]"
+code = '''
+s = pd.Series([2, 4, 6, 8])
+print(s.rolling(2).mean().tolist())
+'''
+options = ["[nan, 3.0, 5.0, 7.0]", "[3.0, 5.0, 7.0, nan]", "[2.0, 3.0, 4.0, 5.0]"]
+right = 0
+more = "Each value is the average of itself and the one before. The first window is not full."
+
+[[card]]
+id = "code-groupby"
+idea = "groupby"
+kind = "code"
+question = "What does this print?"
+answer = "{'buy': 4, 'sell': 2}"
+code = '''
+t = pd.DataFrame({"side": ["buy", "sell", "buy"], "qty": [1, 2, 3]})
+print(t.groupby("side")["qty"].sum().to_dict())
+'''
+options = ["{'buy': 4, 'sell': 2}", "{'buy': 2, 'sell': 1}", "{'buy': 1, 'sell': 2}"]
+right = 0
+more = "groupby splits the rows by the column, and sum adds within each group."
+
+[[card]]
+id = "code-broadcast"
+idea = "broadcasting"
+kind = "code"
+question = "What does this print?"
+answer = "(2, 3)"
+code = '''
+a = np.array([[1], [2]])
+b = np.array([10, 20, 30])
+print((a + b).shape)
+'''
+options = ["(2, 3)", "(3,)", "An error"]
+right = 0
+more = "A 2×1 and a length-3 array stretch to 2×3. This silently turns a mistake into a table."
+
+[[card]]
+id = "code-rust-shadow"
+idea = "rust-shadowing"
+kind = "code"
+question = "What does this print?"
+answer = "20 2"
+code = '''
+fn main() {
+    let x = 2;
+    {
+        let x = x * 10;
+        print!("{x} ");
+    }
+    println!("{x}");
+}
+'''
+options = ["20 2", "20 20", "2 2"]
+right = 0
+more = "The inner let makes a new x that ends with its block."
+
+[[card]]
+id = "code-rust-map"
+idea = "rust-iterator"
+kind = "code"
+question = "What does this print?"
+answer = "14"
+code = '''
+fn main() {
+    let total: u32 = (1..4).map(|n| n * n).sum();
+    println!("{total}");
+}
+'''
+options = ["14", "30", "36"]
+right = 0
+more = "1..4 is 1, 2, 3: the end is left out. 1..=4 would include 4."
+
+[[card]]
+id = "code-rust-division"
+idea = "rust-division"
+kind = "code"
+question = "What does this print?"
+answer = "3"
+code = '''
+fn main() {
+    let average = 7 / 2;
+    println!("{average}");
+}
+'''
+options = ["3", "3.5", "4"]
+right = 0
+more = "Two integers give an integer, cut toward zero. Use 7.0 / 2.0 for 3.5."
+
+[[card]]
+id = "code-rust-option"
+idea = "rust-option"
+kind = "code"
+question = "What does this print?"
+answer = "0"
+code = '''
+fn main() {
+    let prices: [u32; 0] = [];
+    println!("{}", prices.first().copied().unwrap_or(0));
+}
+'''
+options = ["0", "None", "The program panics"]
+right = 0
+more = "first() gives None for an empty list, and unwrap_or supplies a value instead of failing."
+
+[[card]]
+id = "code-rust-borrow"
+idea = "rust-borrow"
+kind = "code"
+question = "What does this print?"
+answer = "2"
+code = '''
+fn bump(n: &mut i32) {
+    *n += 1;
+}
+
+fn main() {
+    let mut n = 1;
+    bump(&mut n);
+    println!("{n}");
+}
+'''
+options = ["2", "1", "It does not compile"]
+right = 0
+more = "&mut lends the value so the function can change it. * reaches the value behind the reference."
+
+[[card]]
+id = "code-sql-group"
+idea = "sql-group"
+kind = "code"
+question = "What does this query return?"
+answer = "(1, 7), (2, 4)"
+code = '''
+WITH t(day, side, qty) AS (
+  VALUES (1, 'buy', 5), (1, 'sell', 2), (2, 'buy', 4)
+)
+SELECT day, SUM(qty) FROM t GROUP BY day ORDER BY day
+'''
+options = ["(1, 7), (2, 4)", "(1, 5), (2, 4)", "(1, 3), (2, 4)"]
+right = 0
+more = "One row for each day, with the quantities of that day added."
+
+[[card]]
+id = "code-sql-having"
+idea = "sql-having"
+kind = "code"
+question = "What does this query return?"
+answer = "(1, 5)"
+code = '''
+WITH t(day, side, qty) AS (
+  VALUES (1, 'buy', 5), (1, 'sell', 2), (2, 'buy', 4)
+)
+SELECT day, SUM(qty) FROM t WHERE side = 'buy'
+GROUP BY day HAVING SUM(qty) > 4
+'''
+options = ["(1, 5)", "(1, 7)", "(1, 5), (2, 4)"]
+right = 0
+more = "WHERE drops rows before grouping. HAVING drops groups after."
+
+[[card]]
+id = "code-sql-count"
+idea = "sql-count-null"
+kind = "code"
+question = "What does this query return?"
+answer = "(3, 2, 11.0)"
+code = '''
+WITH t(price) AS (VALUES (10), (NULL), (12))
+SELECT COUNT(*), COUNT(price), AVG(price) FROM t
+'''
+options = ["(3, 2, 11.0)", "(3, 3, 11.0)", "(2, 2, 11.0)"]
+right = 0
+more = "COUNT(*) counts rows. COUNT(price) and AVG skip NULL."
+
+[[card]]
+id = "code-sql-lag"
+idea = "sql-window"
+kind = "code"
+question = "What does this query return?"
+answer = "(1, NULL), (2, 3), (3, -2)"
+code = '''
+WITH t(day, price) AS (VALUES (1, 10), (2, 13), (3, 11))
+SELECT day, price - LAG(price) OVER (ORDER BY day) FROM t
+'''
+options = ["(1, NULL), (2, 3), (3, -2)", "(1, 3), (2, -2), (3, NULL)", "(1, 10), (2, 3), (3, -2)"]
+right = 0
+more = "LAG takes the previous row in the given order. The first row has none."
+
+[[card]]
+id = "code-sql-join"
+idea = "sql-join"
+kind = "code"
+question = "What does this query return?"
+answer = "(1, 'x'), (1, 'y'), (2, NULL)"
+code = '''
+WITH a(id) AS (VALUES (1), (2)),
+     b(id, n) AS (VALUES (1, 'x'), (1, 'y'))
+SELECT a.id, b.n FROM a LEFT JOIN b ON a.id = b.id ORDER BY 1, 2
+'''
+options = ["(1, 'x'), (1, 'y'), (2, NULL)", "(1, 'x'), (2, NULL)", "(1, 'x'), (1, 'y')"]
+right = 0
+more = "LEFT JOIN keeps every row of the left table, and repeats it for each match. Joins can multiply rows."

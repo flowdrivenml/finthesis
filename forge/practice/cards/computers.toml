@@ -1,0 +1,259 @@
+version = 1
+
+[[idea]]
+id = "columnar-file"
+name = "Column files"
+also = ["Parquet", "columnar storage"]
+
+[[idea]]
+id = "memory-disk"
+name = "Memory and disk"
+also = ["RAM"]
+
+[[idea]]
+id = "cache"
+name = "Processor cache"
+also = ["memory cache", "CPU cache"]
+first = ["memory-disk"]
+
+[[idea]]
+id = "page-cache"
+name = "The operating system's file cache"
+also = ["page cache"]
+first = ["memory-disk"]
+
+[[idea]]
+id = "sequential-random"
+name = "Sequential and random reads"
+also = ["random access"]
+first = ["memory-disk"]
+
+[[idea]]
+id = "latency-bandwidth"
+name = "Latency and bandwidth"
+also = ["throughput"]
+
+[[idea]]
+id = "bits-bytes"
+name = "Bits and bytes"
+also = ["Mbit", "MB"]
+
+[[idea]]
+id = "data-size"
+name = "Size of a table"
+also = ["memory estimate"]
+
+[[idea]]
+id = "network-distance"
+name = "Distance costs time"
+also = ["round trip"]
+first = ["latency-bandwidth"]
+
+[[idea]]
+id = "tcp-udp"
+name = "TCP and UDP"
+
+[[idea]]
+id = "hash-table"
+name = "Hash table lookup"
+also = ["dictionary", "hash map"]
+
+[[idea]]
+id = "binary-search"
+name = "Binary search"
+also = ["logarithmic time"]
+
+[[idea]]
+id = "growth"
+name = "How work grows"
+also = ["big O"]
+first = ["binary-search"]
+
+[[idea]]
+id = "float-storage"
+name = "How decimals are stored"
+also = ["floating point"]
+
+[[idea]]
+id = "threads-processes"
+name = "Threads and processes"
+also = ["concurrency"]
+
+[[idea]]
+id = "race-condition"
+name = "Race condition"
+first = ["threads-processes"]
+
+[[idea]]
+id = "atomic-write"
+name = "Saving a file safely"
+also = ["atomic rename"]
+
+[[idea]]
+id = "compression"
+name = "Compression costs time"
+
+[[card]]
+id = "computers-parquet"
+idea = "columnar-file"
+kind = "say"
+question = "Why can reading one column from a Parquet file be much faster than from a CSV file?"
+answer = "Parquet keeps each column's values together, so a reader can skip the other columns. In a CSV the columns are mixed row by row, so the whole file is read and parsed."
+more = "The gain is small when you need every column."
+
+[[card]]
+id = "computers-ram-disk"
+idea = "memory-disk"
+kind = "say"
+question = "What is the difference between memory and disk, for your program?"
+answer = "Memory is much faster to reach but is lost when the power goes. Disk is slower, larger and keeps data."
+more = "Data must be read from disk into memory before the processor can use it."
+
+[[card]]
+id = "computers-cache"
+idea = "cache"
+kind = "say"
+question = "What is the processor's cache for?"
+answer = "It keeps recently used data close to the processor, because main memory is far slower than the processor."
+more = "Code that reads neighbouring data in order uses it well."
+
+[[card]]
+id = "computers-locality"
+idea = "cache"
+kind = "say"
+question = "Why is walking through an array in order usually faster than jumping around in it?"
+answer = "Memory is fetched in small blocks, so neighbours arrive together, and the processor guesses the next block ahead."
+more = "The work is the same; the waiting is not."
+
+[[card]]
+id = "computers-page-cache"
+idea = "page-cache"
+kind = "say"
+question = "Why is reading the same large file a second time often much faster?"
+answer = "The operating system kept it in unused memory after the first read."
+more = "A benchmark that reads once cold and once warm compares two different things."
+
+[[card]]
+id = "computers-random-reads"
+idea = "sequential-random"
+kind = "say"
+question = "Why are many small reads from random places slower than one large read?"
+answer = "Each read has its own waiting time before data flow. One large read pays it once."
+more = "The difference is largest on spinning disks, but it exists on SSDs and networks too."
+
+[[card]]
+id = "computers-latency"
+idea = "latency-bandwidth"
+kind = "say"
+question = "What is the difference between latency and bandwidth?"
+answer = "Latency is how long one message takes to arrive. Bandwidth is how much can flow per second."
+more = "A wider pipe does not make the first byte arrive sooner."
+
+[[card]]
+id = "computers-transfer"
+idea = "latency-bandwidth"
+kind = "number"
+question = "How many seconds does it take to read {size} MB at {speed} MB per second?"
+answer = "{size} ÷ {speed} = {value} seconds"
+maker = "transfer"
+more = "This ignores the waiting before the first byte."
+
+[[card]]
+id = "computers-bits"
+idea = "bits-bytes"
+kind = "number"
+question = "A network moves {g} gigabits per second. How many megabytes per second is that, at most?"
+answer = "{g} × 1,000 ÷ 8 = {value} MB per second"
+maker = "bits"
+more = "A byte is 8 bits. Network speeds are usually given in bits."
+
+[[card]]
+id = "computers-table-size"
+idea = "data-size"
+kind = "number"
+question = "A table has {rows} million rows and {cols} columns of 8-byte numbers. How many megabytes is that in memory, counting 1 MB as a million bytes?"
+answer = "{rows} million × {cols} × 8 bytes = {value} MB"
+maker = "table-size"
+more = "Text columns and indexes take more. Libraries often need extra room while working."
+
+[[card]]
+id = "computers-round-trip"
+idea = "network-distance"
+kind = "number"
+question = "Light in optical fibre covers about 200 km in a millisecond. What is the shortest round trip, in ms, to a server {km} km away?"
+answer = "2 × {km} ÷ 200 = {value} ms"
+maker = "round-trip"
+more = "Real paths are longer and add switching time. No software can go below this."
+
+[[card]]
+id = "computers-tcp-udp"
+idea = "tcp-udp"
+kind = "say"
+question = "How do TCP and UDP differ?"
+answer = "TCP sets up a connection and delivers bytes in order, sending lost ones again. UDP sends single packets with no promise of arrival or order."
+more = "Many traditional exchanges publish market data over UDP; crypto exchanges mostly use TCP."
+
+[[card]]
+id = "computers-hash"
+idea = "hash-table"
+kind = "say"
+question = "Why is looking up a key in a dictionary fast even with millions of entries?"
+answer = "The key is turned into a number that says where to look, so the others need not be searched."
+more = "That is on average. It costs extra memory, and keys are not kept sorted."
+
+[[card]]
+id = "computers-binary-search"
+idea = "binary-search"
+kind = "number"
+question = "A sorted list has {n} items. How many comparisons does binary search need at most to find one, or find that it is missing?"
+answer = "Each comparison halves what is left, so at most {value}."
+maker = "binary-search"
+more = "It works only on sorted data."
+
+[[card]]
+id = "computers-big-o"
+idea = "growth"
+kind = "say"
+question = "A method is O(n²). What happens to its running time when the data become ten times larger?"
+answer = "It grows about a hundred times."
+more = "For small data the constant costs can matter more than this."
+
+[[card]]
+id = "computers-floats"
+idea = "float-storage"
+kind = "say"
+question = "Why does a computer not store 0.1 exactly as a floating-point number?"
+answer = "It stores numbers in base 2, where 0.1 has no finite form, so the nearest value that fits is kept."
+more = "Small errors can add up over millions of operations."
+
+[[card]]
+id = "computers-threads"
+idea = "threads-processes"
+kind = "say"
+question = "What is the main difference between two threads and two processes?"
+answer = "Threads of one process share its memory. Processes have separate memory and must pass messages."
+more = "Sharing is fast and is also where many bugs come from."
+
+[[card]]
+id = "computers-race"
+idea = "race-condition"
+kind = "say"
+question = "What is a race condition?"
+answer = "When the result depends on which of two things happens to run first, for example two writers updating one value."
+more = "It may work a thousand times and fail once."
+
+[[card]]
+id = "computers-atomic"
+idea = "atomic-write"
+kind = "say"
+question = "How can a program replace a file so that a crash never leaves it half written?"
+answer = "Write a new file beside it, make sure it is on disk, then rename it over the old one. On one file system the rename happens whole or not at all."
+more = "Writing straight into the old file can leave half of each."
+
+[[card]]
+id = "computers-compression"
+idea = "compression"
+kind = "say"
+question = "When can reading a compressed file be faster than reading the plain one?"
+answer = "When the disk or network is the slow part: fewer bytes are moved, and unpacking costs less than the time saved."
+more = "With a very fast disk the unpacking can be the slow part."

@@ -4552,6 +4552,708 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/practice/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Today */
+        get: operations["today_api_v1_practice_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Waiting */
+        get: operations["waiting_api_v1_practice_waiting_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check */
+        post: operations["check_api_v1_practice_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rate */
+        post: operations["rate_api_v1_practice_rate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo */
+        post: operations["undo_api_v1_practice_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask */
+        post: operations["ask_api_v1_practice_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/hand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hand */
+        post: operations["hand_api_v1_practice_hand_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/badge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Badge */
+        post: operations["badge_api_v1_practice_badge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Subjects */
+        get: operations["subjects_api_v1_practice_subjects_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/subjects/{subject}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch */
+        post: operations["switch_api_v1_practice_subjects__subject__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/ideas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ideas */
+        get: operations["ideas_api_v1_practice_ideas_get"];
+        put?: never;
+        /** Add */
+        post: operations["add_api_v1_practice_ideas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/ideas/{identity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Idea */
+        get: operations["idea_api_v1_practice_ideas__identity__get"];
+        put?: never;
+        /** Edit */
+        post: operations["edit_api_v1_practice_ideas__identity__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/ideas/{identity}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Claim */
+        post: operations["claim_api_v1_practice_ideas__identity__claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/ideas/{identity}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Use */
+        post: operations["use_api_v1_practice_ideas__identity__use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/ideas/{identity}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge */
+        post: operations["merge_api_v1_practice_ideas__identity__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/ideas/{identity}/unmerge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unmerge */
+        post: operations["unmerge_api_v1_practice_ideas__identity__unmerge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/ideas/{identity}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove */
+        post: operations["remove_api_v1_practice_ideas__identity__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mine */
+        get: operations["mine_api_v1_practice_mine_get"];
+        put?: never;
+        /** Add Card */
+        post: operations["add_card_api_v1_practice_mine_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/study": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Study */
+        post: operations["study_api_v1_practice_study_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explain */
+        post: operations["explain_api_v1_practice_explain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/mentions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mentions */
+        post: operations["mentions_api_v1_practice_mentions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/paper-line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Paper Line */
+        post: operations["paper_line_api_v1_practice_paper_line_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Notes */
+        get: operations["notes_api_v1_practice_notes_get"];
+        put?: never;
+        /** Add Note */
+        post: operations["add_note_api_v1_practice_notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/notes/{identity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Edit Note */
+        post: operations["edit_note_api_v1_practice_notes__identity__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/notes/{identity}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove Note */
+        post: operations["remove_note_api_v1_practice_notes__identity__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inbox */
+        get: operations["inbox_api_v1_practice_inbox_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/inbox/{identity}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep */
+        post: operations["keep_api_v1_practice_inbox__identity__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/inbox/{identity}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discard */
+        post: operations["discard_api_v1_practice_inbox__identity__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/helpers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Helper State */
+        get: operations["helper_state_api_v1_practice_helpers_get"];
+        put?: never;
+        /** Choose */
+        post: operations["choose_api_v1_practice_helpers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/helpers/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Models */
+        post: operations["models_api_v1_practice_helpers_models_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/helpers/agree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Agree */
+        post: operations["agree_api_v1_practice_helpers_agree_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/helpers/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Key */
+        post: operations["save_key_api_v1_practice_helpers_key_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/helpers/forget-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Forget Key */
+        post: operations["forget_key_api_v1_practice_helpers_forget_key_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/helpers/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Helper Ask */
+        post: operations["helper_ask_api_v1_practice_helpers_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/anki": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Anki Cards */
+        get: operations["anki_cards_api_v1_practice_anki_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/anki/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send */
+        post: operations["send_api_v1_practice_anki_send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/anki/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Anki File */
+        get: operations["anki_file_api_v1_practice_anki_file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/anki/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take Back */
+        post: operations["take_back_api_v1_practice_anki_take_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/anki/bring-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring Back */
+        post: operations["bring_back_api_v1_practice_anki_bring_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export */
+        get: operations["export_api_v1_practice_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take In */
+        post: operations["take_in_api_v1_practice_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/environments": {
         parameters: {
             query?: never;
@@ -9101,7 +9803,7 @@ export interface components {
             name: string;
             /** Command */
             command: string;
-            state: components["schemas"]["State"];
+            state: components["schemas"]["forge__studio__apps__jobs__State"];
             /** Message */
             message: string;
             /** Log */
@@ -9556,7 +10258,7 @@ export interface components {
             source_id: string;
             /** Published At */
             published_at: string;
-            type: components["schemas"]["Kind"];
+            type: components["schemas"]["forge__lab__news__models__Kind"];
             /** Title */
             title: string;
             /** Url */
@@ -9701,8 +10403,6 @@ export interface components {
             /** Error */
             error: string;
         };
-        /** @enum {string} */
-        Kind: "Listing" | "Delisting" | "Maintenance" | "Rule change" | "Rate decision" | "Speech" | "Economic release" | "Filing" | "Other";
         /** KindSource */
         KindSource: {
             /** Id */
@@ -10138,6 +10838,8 @@ export interface components {
             /** Member */
             member: boolean;
         };
+        /** @enum {string} */
+        MetKind: "" | "paper" | "article" | "page" | "notebook" | "card set" | "agent";
         /** @enum {string} */
         Method: "flatpak" | "uv_tool" | "distro" | "project" | "new_environment" | "container" | "website";
         /** MigrationItem */
@@ -12178,6 +12880,18 @@ export interface components {
              */
             description: string;
         };
+        /**
+         * Part
+         * @description One clickable piece of a formula.
+         */
+        Part: {
+            /** Tex */
+            tex: string;
+            /** Say */
+            say: string;
+            /** Means */
+            means: string;
+        };
         /** Password */
         Password: {
             /** Password */
@@ -12334,6 +13048,814 @@ export interface components {
             version: string;
             /** Text */
             text: string;
+        };
+        /** PracticeAdded */
+        PracticeAdded: {
+            /** Id */
+            id: string;
+        };
+        /** PracticeAnki */
+        PracticeAnki: {
+            /** Cards */
+            cards: components["schemas"]["PracticeSubjectCard"][];
+        };
+        /** PracticeAnswer */
+        PracticeAnswer: {
+            /** Day */
+            day: string;
+            rating: components["schemas"]["Rating"];
+        };
+        /** PracticeApply */
+        PracticeApply: {
+            /** Kind */
+            kind: string;
+            /** Text */
+            text: string;
+        };
+        /** PracticeAsk */
+        PracticeAsk: {
+            /**
+             * Idea
+             * @default
+             */
+            idea: string;
+            /**
+             * Card
+             * @default
+             */
+            card: string;
+        };
+        /** PracticeAskHelper */
+        PracticeAskHelper: {
+            action: components["schemas"]["forge__practice__helpers__Action"];
+            /**
+             * Card
+             * @default
+             */
+            card: string;
+            /**
+             * Turn
+             * @default 0
+             */
+            turn: number;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /** PracticeBroughtBack */
+        PracticeBroughtBack: {
+            /** Answers */
+            answers: number;
+            /** Missing */
+            missing: number;
+        };
+        /** PracticeCardFields */
+        PracticeCardFields: {
+            /** Question */
+            question: string;
+            /**
+             * Answer
+             * @default
+             */
+            answer: string;
+            /**
+             * Link
+             * @default
+             */
+            link: string;
+            /**
+             * Subject
+             * @default math
+             */
+            subject: string;
+        };
+        /** PracticeCheck */
+        PracticeCheck: {
+            /** Card */
+            card: string;
+            /** Turn */
+            turn: number;
+            /**
+             * Response
+             * @default
+             */
+            response: string;
+            /**
+             * Gave Up
+             * @default false
+             */
+            gave_up: boolean;
+            /**
+             * Claim
+             * @default false
+             */
+            claim: boolean;
+        };
+        /** PracticeChoice */
+        PracticeChoice: {
+            rating: components["schemas"]["Rating"];
+            /** Days */
+            days: number;
+            /** Date */
+            date: string;
+        };
+        /** PracticeExplained */
+        PracticeExplained: {
+            /** Found */
+            found: components["schemas"]["PracticeFound"][];
+        };
+        /** PracticeFound */
+        PracticeFound: {
+            /** Idea */
+            idea: string;
+            /** Name */
+            name: string;
+            state: components["schemas"]["forge__practice__states__State"];
+            /** Answer */
+            answer: string;
+            /** More */
+            more: string;
+            /** Formula */
+            formula: string;
+        };
+        /** PracticeHand */
+        PracticeHand: {
+            /** Task */
+            task: string;
+            /** Done */
+            done: boolean;
+        };
+        /** PracticeHelp */
+        PracticeHelp: {
+            /** Who */
+            who: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Right
+             * @default
+             */
+            right: string;
+            /**
+             * Missing
+             * @default
+             */
+            missing: string;
+            /**
+             * Added
+             * @default 0
+             */
+            added: number;
+            /**
+             * Tokens In
+             * @default 0
+             */
+            tokens_in: number;
+            /**
+             * Tokens Out
+             * @default 0
+             */
+            tokens_out: number;
+        };
+        /** PracticeHelperChoice */
+        PracticeHelperChoice: {
+            /**
+             * Kind
+             * @default
+             * @enum {string}
+             */
+            kind: "" | "ollama" | "other";
+            /**
+             * Port
+             * @default 11434
+             */
+            port: number;
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Other Model
+             * @default
+             */
+            other_model: string;
+            /**
+             * Suggest
+             * @default false
+             */
+            suggest: boolean;
+            /**
+             * Explain
+             * @default false
+             */
+            explain: boolean;
+            /**
+             * Comment
+             * @default false
+             */
+            comment: boolean;
+            /**
+             * Byhand
+             * @default false
+             */
+            byhand: boolean;
+        };
+        /** PracticeHelpers */
+        PracticeHelpers: {
+            /**
+             * Kind
+             * @default
+             * @enum {string}
+             */
+            kind: "" | "ollama" | "other";
+            /**
+             * Port
+             * @default 11434
+             */
+            port: number;
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Other Model
+             * @default
+             */
+            other_model: string;
+            /**
+             * Suggest
+             * @default false
+             */
+            suggest: boolean;
+            /**
+             * Explain
+             * @default false
+             */
+            explain: boolean;
+            /**
+             * Comment
+             * @default false
+             */
+            comment: boolean;
+            /**
+             * Byhand
+             * @default false
+             */
+            byhand: boolean;
+            /**
+             * Company
+             * @default
+             */
+            company: string;
+            /**
+             * Agreed
+             * @default false
+             */
+            agreed: boolean;
+            /**
+             * Has Key
+             * @default false
+             */
+            has_key: boolean;
+            /**
+             * Keeps Keys
+             * @default true
+             */
+            keeps_keys: boolean;
+        };
+        /** PracticeIdea */
+        PracticeIdea: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Subject */
+            subject: string;
+            state: components["schemas"]["forge__practice__states__State"];
+            why: components["schemas"]["PracticeWhy"];
+            /** Builtin */
+            builtin: boolean;
+            /** Also */
+            also: string[];
+            /** Words */
+            words: string;
+            met_kind: components["schemas"]["MetKind"];
+            /** Met */
+            met: string;
+            /** Link */
+            link: string;
+            /** Question */
+            question: string;
+            /** First */
+            first: components["schemas"]["PracticeRow"][];
+            /** Merged */
+            merged: components["schemas"]["PracticeRow"][];
+            /** Uses */
+            uses: components["schemas"]["PracticeUse"][];
+            /** History */
+            history: components["schemas"]["PracticeAnswer"][];
+            /** Claimed */
+            claimed: boolean;
+            /** Cards */
+            cards: number;
+            /**
+             * In Anki
+             * @default 0
+             */
+            in_anki: number;
+        };
+        /**
+         * PracticeIdeaFields
+         * @description What the person writes about an idea. A missing field stays as it was.
+         */
+        PracticeIdeaFields: {
+            /** Name */
+            name?: string | null;
+            /** Subject */
+            subject?: string | null;
+            /** Also */
+            also?: string[] | null;
+            /** Words */
+            words?: string | null;
+            met_kind?: components["schemas"]["MetKind"] | null;
+            /** Met */
+            met?: string | null;
+            /** Link */
+            link?: string | null;
+            /** Question */
+            question?: string | null;
+            /** First */
+            first?: string[] | null;
+            /** Piece */
+            piece?: string | null;
+            /** Formula */
+            formula?: string | null;
+            /** Paused */
+            paused?: boolean | null;
+        };
+        /** PracticeIdeas */
+        PracticeIdeas: {
+            /** Ideas */
+            ideas: components["schemas"]["PracticeRow"][];
+            /** Total */
+            total: number;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+        };
+        /** PracticeImport */
+        PracticeImport: {
+            /** Content */
+            content: string;
+        };
+        /** PracticeImported */
+        PracticeImported: {
+            /**
+             * Ideas
+             * @default 0
+             */
+            ideas: number;
+            /**
+             * Answers
+             * @default 0
+             */
+            answers: number;
+            /**
+             * Notes
+             * @default 0
+             */
+            notes: number;
+            /**
+             * Answers Total
+             * @default 0
+             */
+            answers_total: number;
+        };
+        /** PracticeInbox */
+        PracticeInbox: {
+            /** Cards */
+            cards: components["schemas"]["PracticeSuggested"][];
+        };
+        /** PracticeItem */
+        PracticeItem: {
+            /** Card */
+            card: string;
+            /** Idea */
+            idea: string;
+            /** Name */
+            name: string;
+            kind: components["schemas"]["forge__practice__cards__Kind"];
+            /** Done */
+            done: boolean;
+            rating?: components["schemas"]["Rating"] | null;
+            /**
+             * Days
+             * @default 0
+             */
+            days: number;
+        };
+        /** PracticeKey */
+        PracticeKey: {
+            /** Key */
+            key: string;
+        };
+        /** PracticeMentions */
+        PracticeMentions: {
+            /** Found */
+            found: number;
+            /** Known */
+            known: number;
+            /** Fading */
+            fading: number;
+        };
+        /** PracticeMerge */
+        PracticeMerge: {
+            /** Target */
+            target: string;
+        };
+        /**
+         * PracticeMine
+         * @description A card of the person's own.
+         */
+        PracticeMine: {
+            /** Id */
+            id: string;
+            /** Card */
+            card: string;
+            /** Name */
+            name: string;
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+            /** Formula */
+            formula: string;
+            /** Link */
+            link: string;
+            /** Subject */
+            subject: string;
+            state: components["schemas"]["forge__practice__states__State"];
+            /** Paused */
+            paused: boolean;
+            /**
+             * In Anki
+             * @default false
+             */
+            in_anki: boolean;
+        };
+        /** PracticeModel */
+        PracticeModel: {
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+        };
+        /** PracticeModels */
+        PracticeModels: {
+            /** Models */
+            models: components["schemas"]["PracticeModel"][];
+            /** Left Out */
+            left_out: number;
+        };
+        /** PracticeMyCards */
+        PracticeMyCards: {
+            /** Cards */
+            cards: components["schemas"]["PracticeMine"][];
+            /** Paper Line */
+            paper_line: boolean;
+        };
+        /** PracticeNote */
+        PracticeNote: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Source */
+            source: string;
+            /** Link */
+            link: string;
+            /** Added */
+            added: string;
+            /** Text */
+            text: string;
+            /** Broken */
+            broken: boolean;
+        };
+        /** PracticeNoteFields */
+        PracticeNoteFields: {
+            /** Text */
+            text: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Source
+             * @default
+             * @enum {string}
+             */
+            source: "" | "paper" | "article" | "page";
+            /**
+             * Link
+             * @default
+             */
+            link: string;
+        };
+        /** PracticeNotes */
+        PracticeNotes: {
+            /** Notes */
+            notes: components["schemas"]["PracticeNote"][];
+            /** Folder */
+            folder: string;
+        };
+        /** PracticePort */
+        PracticePort: {
+            /** Port */
+            port: number;
+        };
+        /** PracticeQuestion */
+        PracticeQuestion: {
+            /** Card */
+            card: string;
+            /** Turn */
+            turn: number;
+            /** Idea */
+            idea: string;
+            /** Name */
+            name: string;
+            /** Subject */
+            subject: string;
+            kind: components["schemas"]["forge__practice__cards__Kind"];
+            /** Question */
+            question: string;
+            /**
+             * Formula
+             * @default
+             */
+            formula: string;
+            /**
+             * Parts
+             * @default []
+             */
+            parts: components["schemas"]["Part"][];
+            /**
+             * Code
+             * @default
+             */
+            code: string;
+            /**
+             * Options
+             * @default []
+             */
+            options: string[];
+            /**
+             * Lines
+             * @default []
+             */
+            lines: string[];
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Reverse
+             * @default false
+             */
+            reverse: boolean;
+            /** New */
+            new: boolean;
+            reveal?: components["schemas"]["PracticeReveal"] | null;
+        };
+        /** PracticeRate */
+        PracticeRate: {
+            /** Card */
+            card: string;
+            /** Turn */
+            turn: number;
+            rating: components["schemas"]["Rating"];
+        };
+        /** PracticeReveal */
+        PracticeReveal: {
+            /** Response */
+            response: string;
+            /** Gave Up */
+            gave_up: boolean;
+            /** Correct */
+            correct: boolean | null;
+            /** Answer */
+            answer: string;
+            /**
+             * More
+             * @default
+             */
+            more: string;
+            /**
+             * Right
+             * @default -1
+             */
+            right: number;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /**
+             * Source Name
+             * @default
+             */
+            source_name: string;
+            /** Choices */
+            choices: components["schemas"]["PracticeChoice"][];
+        };
+        /** PracticeRow */
+        PracticeRow: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Subject */
+            subject: string;
+            state: components["schemas"]["forge__practice__states__State"];
+        };
+        /** PracticeSend */
+        PracticeSend: {
+            /** Subjects */
+            subjects?: string[];
+            /** Ideas */
+            ideas?: string[];
+            /** Cards */
+            cards?: string[];
+            /**
+             * Own
+             * @default false
+             */
+            own: boolean;
+        };
+        /** PracticeStudied */
+        PracticeStudied: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Existing */
+            existing: boolean;
+        };
+        /**
+         * PracticeStudy
+         * @description What the person selected and chose to learn.
+         */
+        PracticeStudy: {
+            /** Text */
+            text: string;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
+            /**
+             * Words
+             * @default
+             */
+            words: string;
+            /**
+             * Subject
+             * @default math
+             */
+            subject: string;
+            /** @default  */
+            met_kind: components["schemas"]["MetKind"];
+            /**
+             * Met
+             * @default
+             */
+            met: string;
+            /**
+             * Link
+             * @default
+             */
+            link: string;
+        };
+        /** PracticeSubject */
+        PracticeSubject: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** On */
+            on: boolean;
+            /** Known */
+            known: number;
+            /** Shaky */
+            shaky: number;
+            /** New */
+            new: number;
+            /** Cards */
+            cards: components["schemas"]["PracticeSubjectCard"][];
+        };
+        /** PracticeSubjectCard */
+        PracticeSubjectCard: {
+            /** Card */
+            card: string;
+            /** Name */
+            name: string;
+            kind: components["schemas"]["forge__practice__cards__Kind"];
+            /** Question */
+            question: string;
+        };
+        /** PracticeSubjects */
+        PracticeSubjects: {
+            /** Subjects */
+            subjects: components["schemas"]["PracticeSubject"][];
+            /** Badge */
+            badge: boolean;
+        };
+        /**
+         * PracticeSuggested
+         * @description A card someone else suggested, waiting for the person's yes.
+         */
+        PracticeSuggested: {
+            /** Id */
+            id: number;
+            /** Origin */
+            origin: string;
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+            /** More */
+            more: string;
+            /** Subject */
+            subject: string;
+            /** Similar */
+            similar: string;
+        };
+        /** PracticeSwitch */
+        PracticeSwitch: {
+            /** On */
+            on: boolean;
+        };
+        /** PracticeText */
+        PracticeText: {
+            /** Text */
+            text: string;
+        };
+        /** PracticeToday */
+        PracticeToday: {
+            /** Day */
+            day: string;
+            /** Items */
+            items: components["schemas"]["PracticeItem"][];
+            question: components["schemas"]["PracticeQuestion"] | null;
+            hand: components["schemas"]["PracticeHand"];
+            /** Can Undo */
+            can_undo: boolean;
+        };
+        /** PracticeUse */
+        PracticeUse: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "example" | "used";
+            /** Text */
+            text: string;
+            /** Day */
+            day: string;
+        };
+        /** PracticeWaiting */
+        PracticeWaiting: {
+            /** Waiting */
+            waiting: number;
+        };
+        /** PracticeWhy */
+        PracticeWhy: {
+            reason: components["schemas"]["Reason"];
+            /** Times */
+            times: number;
+            /** Span Days */
+            span_days: number;
+            /** Ago Days */
+            ago_days: number;
         };
         /** Preview */
         Preview: {
@@ -12671,6 +14193,8 @@ export interface components {
             here: number;
         };
         /** @enum {string} */
+        Rating: "forgot" | "hard" | "knew";
+        /** @enum {string} */
         Reading: "" | "read" | "reading" | "later";
         /** Readme */
         Readme: {
@@ -12695,6 +14219,8 @@ export interface components {
             /** Downloads */
             downloads: string[];
         };
+        /** @enum {string} */
+        Reason: "saved" | "wrong" | "forgot_known" | "learning" | "known" | "claimed" | "used" | "old";
         /** Rebind */
         Rebind: {
             family: components["schemas"]["Family"];
@@ -13879,7 +15405,7 @@ export interface components {
             notebooks: string[];
         };
         /** @enum {string} */
-        State: "running" | "done" | "failed" | "cancelled";
+        "State-Input": "met" | "learning" | "known" | "used" | "fading";
         /** Status */
         Status: {
             /**
@@ -14498,7 +16024,15 @@ export interface components {
             version?: string | null;
         };
         /** @enum {string} */
+        forge__lab__news__models__Kind: "Listing" | "Delisting" | "Maintenance" | "Rule change" | "Rate decision" | "Speech" | "Economic release" | "Filing" | "Other";
+        /** @enum {string} */
         forge__lab__notebooks__Action: "rename" | "duplicate" | "delete" | "move";
+        /** @enum {string} */
+        forge__practice__cards__Kind: "say" | "formula" | "number" | "code" | "mistake" | "word";
+        /** @enum {string} */
+        forge__practice__helpers__Action: "explain" | "comment" | "suggest" | "selection" | "byhand";
+        /** @enum {string} */
+        forge__practice__states__State: "met" | "learning" | "known" | "used" | "fading";
         /** @enum {string} */
         forge__studio__adapters__Market: "spot" | "um" | "linear" | "inverse" | "option" | "swap";
         /** Wanted */
@@ -14527,6 +16061,8 @@ export interface components {
             /** Backup Id */
             backup_id: string;
         };
+        /** @enum {string} */
+        forge__studio__apps__jobs__State: "running" | "done" | "failed" | "cancelled";
         /** @enum {string} */
         forge__studio__apps__routes__Action: "open" | "install" | "add" | "start" | "retry" | "website" | "none";
         /** Removal */
@@ -23417,6 +24953,1354 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudyNotebookMade"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    today_api_v1_practice_today_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeToday"];
+                };
+            };
+        };
+    };
+    waiting_api_v1_practice_waiting_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeWaiting"];
+                };
+            };
+        };
+    };
+    check_api_v1_practice_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeCheck"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeQuestion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rate_api_v1_practice_rate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeRate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_api_v1_practice_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    ask_api_v1_practice_ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeQuestion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hand_api_v1_practice_hand_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeSwitch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    badge_api_v1_practice_badge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeSwitch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    subjects_api_v1_practice_subjects_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeSubjects"];
+                };
+            };
+        };
+    };
+    switch_api_v1_practice_subjects__subject__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeSwitch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ideas_api_v1_practice_ideas_get: {
+        parameters: {
+            query?: {
+                search?: string;
+                state?: components["schemas"]["State-Input"] | null;
+                subject?: string;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeIdeas"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_api_v1_practice_ideas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeIdeaFields"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeAdded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    idea_api_v1_practice_ideas__identity__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeIdea"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_api_v1_practice_ideas__identity__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeIdeaFields"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_api_v1_practice_ideas__identity__claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_api_v1_practice_ideas__identity__use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeApply"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_api_v1_practice_ideas__identity__merge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeMerge"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unmerge_api_v1_practice_ideas__identity__unmerge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_v1_practice_ideas__identity__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mine_api_v1_practice_mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeMyCards"];
+                };
+            };
+        };
+    };
+    add_card_api_v1_practice_mine_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeCardFields"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeAdded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    study_api_v1_practice_study_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeStudy"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeStudied"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explain_api_v1_practice_explain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeExplained"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mentions_api_v1_practice_mentions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeMentions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    paper_line_api_v1_practice_paper_line_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeSwitch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notes_api_v1_practice_notes_get: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeNotes"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_note_api_v1_practice_notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeNoteFields"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeAdded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_note_api_v1_practice_notes__identity__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_note_api_v1_practice_notes__identity__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inbox_api_v1_practice_inbox_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeInbox"];
+                };
+            };
+        };
+    };
+    keep_api_v1_practice_inbox__identity__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeCardFields"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeAdded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_api_v1_practice_inbox__identity__discard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    helper_state_api_v1_practice_helpers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeHelpers"];
+                };
+            };
+        };
+    };
+    choose_api_v1_practice_helpers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeHelperChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    models_api_v1_practice_helpers_models_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticePort"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeModels"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    agree_api_v1_practice_helpers_agree_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    save_key_api_v1_practice_helpers_key_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeKey"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_key_api_v1_practice_helpers_forget_key_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    helper_ask_api_v1_practice_helpers_ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeAskHelper"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeHelp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    anki_cards_api_v1_practice_anki_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeAnki"];
+                };
+            };
+        };
+    };
+    send_api_v1_practice_anki_send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeSend"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    anki_file_api_v1_practice_anki_file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    take_back_api_v1_practice_anki_take_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_back_api_v1_practice_anki_bring_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeBroughtBack"];
+                };
+            };
+        };
+    };
+    export_api_v1_practice_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    take_in_api_v1_practice_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeImported"];
                 };
             };
             /** @description Validation Error */

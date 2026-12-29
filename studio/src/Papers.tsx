@@ -10,6 +10,7 @@ import {
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowLeft, Code, ExternalLink, RefreshCw } from "lucide-react";
 import { api, post, type Workspace } from "./api";
+import PaperLine from "./practice/PaperLine";
 import { NewProject } from "./Projects";
 import type { components } from "./schema";
 import "./Papers.css";
@@ -875,6 +876,7 @@ function Reader({
           {data.hidden ? "Restore" : "Hide"}
         </button>
       </div>
+      <PaperLine id={data.id} text={data.title + "\n" + data.abstract} />
       <p className={data.abstract ? "pp-abstract" : "muted"}>
         {data.abstract || "No abstract from this source"}
       </p>
