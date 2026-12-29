@@ -73,6 +73,15 @@ def assets_file(data_root: Path) -> Path:
     return store.folder(data_root) / "lists" / "alpaca-assets.json"
 
 
+def named(data_root: Path) -> dict[str, tuple[str, str]]:
+    """Each symbol's name and exchange. Empty for a list saved without them."""
+    try:
+        found = json.loads(assets_file(data_root).read_text())
+        return {str(s): (str(n), str(e)) for s, (n, e) in found.items()}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
 def assets(data_root: Path) -> frozenset[str]:
     """The symbols Alpaca has, as last read. Empty before a key was saved."""
     try:
@@ -117,15 +126,19 @@ async def fetch_assets(
     settings: HttpSettings | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> int:
-    """Which US stocks and ETFs Alpaca has, by symbol. Nothing else is kept."""
+    """Which US stocks and ETFs Alpaca has: each symbol with its name and exchange.
+    The list stays on this computer."""
     async with open_configured_http_client(settings or HttpSettings(), transport=transport) as http:
         _, answer = await get(http, ASSETS, key, {"status": "active", "asset_class": "us_equity"})
-    symbols = sorted({str(obj(item)["symbol"]) for item in array(answer)})
+    symbols = {
+        str(one["symbol"]): [str(one.get("name") or ""), str(one.get("exchange") or "")]
+        for one in map(obj, array(answer))
+    }
     if not symbols:
         raise FinThesisError("Alpaca sent an empty list.")
     path = assets_file(data_root)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(symbols))
+    temporary.write_text(json.dumps(symbols, sort_keys=True))
     os.replace(temporary, path)
     return len(symbols)

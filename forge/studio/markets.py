@@ -12,7 +12,9 @@ from forge.instruments import alpaca, finance_database, markets, places
 from forge.instruments import details as words
 from forge.instruments.browse import Saved as CryptoSaved
 from forge.instruments.browse import Wanted as CryptoWanted
+from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
+from forge.studio import alpaca as account
 from forge.studio import mine
 from forge.studio.data_sources import no_data_file
 
@@ -82,6 +84,10 @@ class MarketRow(BaseModel):
     data: Literal["order", "page"] = "page"
     status: str | None = None
     shown: dict[str, str] = Field(default_factory=dict[str, str])
+    # Named by Alpaca's list only.
+    from_alpaca: bool = False
+    # A listed US stock or ETF, so a person with a Massive key can try it there.
+    massive: bool = False
 
 
 class MarketList(BaseModel):
@@ -96,6 +102,8 @@ class MarketList(BaseModel):
     pages: int
     columns: list[MarketColumn]
     facets: list[MarketFacet]
+    # Whether Alpaca's list is here, so the tab can be narrowed to it.
+    alpaca: bool = False
     continents: dict[str, list[str]]
 
 
@@ -178,7 +186,21 @@ def _american(market: str, row: dict[str, object], listed: frozenset[str]) -> bo
     )
 
 
-def router(context: ApplicationContext, crypto: CryptoSaved, own: mine.Mine) -> APIRouter:
+def _massive(market: str, row: dict[str, object]) -> bool:
+    return (
+        market in mine.SHARES
+        and row["listed_in_country"] == "United States"
+        and row["mic"] != places.OVER_THE_COUNTER
+        and row["status"] == "trading"
+    )
+
+
+def router(
+    context: ApplicationContext,
+    crypto: CryptoSaved,
+    own: mine.Mine,
+    brokerage: account.Alpaca,
+) -> APIRouter:
     api = APIRouter(prefix="/markets")
     root = context.paths.data_root
     saved = own.shares
@@ -206,6 +228,9 @@ def router(context: ApplicationContext, crypto: CryptoSaved, own: mine.Mine) -> 
             filters=tuple(filters),
             delisted=params.get("delisted") == "1",
             only=_only(params.get("view", ""), market),
+            at_alpaca=alpaca.assets(root) or None
+            if params.get("alpaca") == "1" and market in mine.SHARES
+            else None,
             sort=params.get("sort", ""),
             descending=params.get("desc") == "1",
         )
@@ -242,8 +267,17 @@ def router(context: ApplicationContext, crypto: CryptoSaved, own: mine.Mine) -> 
         (result,) = await finance_database.fetch(
             root, [body.market], settings=context.settings.http
         )
+        message = result.message
+        # The same click brings Alpaca's list up to date, when a key is saved.
+        if body.market in mine.SHARES and (key := brokerage.key()):
+            try:
+                await alpaca.fetch_assets(
+                    root, key, settings=context.settings.http, transport=brokerage.transport
+                )
+            except (FinThesisError, OSError) as error:
+                message = f"{message} Alpaca's list was not updated: {error}"
         return MarketGetResult(
-            market=result.market, ok=result.ok, count=result.count, message=result.message
+            market=result.market, ok=result.ok, count=result.count, message=message
         )
 
     @api.get("/{market}")
@@ -281,6 +315,8 @@ def router(context: ApplicationContext, crypto: CryptoSaved, own: mine.Mine) -> 
                 others=int(row["listings"]) - 1,
                 data="order" if _american(market, row, theirs) else "page",
                 status=row["status"],
+                from_alpaca=row["added_by"] == "Alpaca",
+                massive=_massive(market, row),
                 shown={key: _shown(row, key) for key in keys},
             )
             for row in found.slice((page - 1) * _PAGE, _PAGE).iter_rows(named=True)
@@ -305,6 +341,7 @@ def router(context: ApplicationContext, crypto: CryptoSaved, own: mine.Mine) -> 
                 for key in markets.COLUMNS[market]
             ],
             facets=facets,
+            alpaca=market in mine.SHARES and bool(theirs),
             continents={name: list(c) for name, c in places.CONTINENTS.items()},
         )
 

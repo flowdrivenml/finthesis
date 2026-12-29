@@ -736,3 +736,7 @@ tr:is(:hover, :focus-within, .in-current) .in-tools {
   justify-content: space-between;
   gap: 12px;
 }
+
+.in-predictions td > span {
+  display: block;
+}

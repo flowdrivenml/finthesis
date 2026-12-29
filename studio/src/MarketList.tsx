@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { api, post } from "./api";
+import type { components } from "./schema";
 import DetailPanel from "./DetailPanel";
 import MarketDetailsPanel from "./MarketDetails";
 import {
@@ -144,6 +145,17 @@ export default function MarketList({ market, own }: Props) {
         predicate: ({ queryKey }) =>
           String(queryKey[0]).startsWith("instrument"),
       }),
+  });
+
+  // Read from this computer: whether a Massive key is saved.
+  const massive = useQuery({
+    queryKey: ["source", "massive"],
+    queryFn: ({ signal }) =>
+      api<components["schemas"]["SourceState"]>(
+        "/get-data/more/massive",
+        signal,
+      ),
+    enabled: market === "stocks" || market === "etfs",
   });
 
   const data = list.data;
@@ -302,6 +314,16 @@ export default function MarketList({ market, own }: Props) {
               </p>
             </div>
           )}
+          {data.alpaca && (
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={params.get("alpaca") === "1"}
+                onChange={(e) => set("alpaca", e.target.checked ? "1" : "")}
+              />
+              Data with Alpaca
+            </label>
+          )}
           <div className="row">
             {filters.map((filter, index) => (
               <div
@@ -352,11 +374,12 @@ export default function MarketList({ market, own }: Props) {
             <button onClick={() => setPicker("columns")}>Choose columns</button>
             {(search ||
               filters.length > 0 ||
-              CHOSEN.some((key) => params.has(key))) && (
+              CHOSEN.some((key) => params.has(key)) ||
+              params.has("alpaca")) && (
               <button
                 onClick={() =>
                   go((next) => {
-                    for (const key of [...CHOSEN, "search", "f"])
+                    for (const key of [...CHOSEN, "search", "f", "alpaca"])
                       next.delete(key);
                   })
                 }
@@ -418,6 +441,12 @@ export default function MarketList({ market, own }: Props) {
                           <span className="muted mono">{row.symbol}</span>
                           {only && row.status === "delisted" && (
                             <span className="muted">Delisted</span>
+                          )}
+                          {row.from_alpaca && (
+                            <span className="muted">From Alpaca</span>
+                          )}
+                          {row.massive && massive.data?.connected && (
+                            <span className="muted">Massive: can be tried</span>
                           )}
                           {!!row.others && (
                             <span className="muted">

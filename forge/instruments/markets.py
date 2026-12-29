@@ -4,13 +4,14 @@ Crypto has its own reader in ``browse``; these lists are far larger and have no
 exchange records to take apart, so everything here is one table and Polars.
 """
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import polars as pl
 
-from forge.instruments import finance_database, places, store
+from forge.instruments import alpaca, finance_database, places, store
 from forge.instruments.model import SCHEMA
 
 NOT_KNOWN = "Not known"
@@ -70,10 +71,45 @@ class Wanted:
     # A detail, "is" or "contains", and text: from "Add a filter".
     filters: tuple[tuple[str, str, str], ...] = ()
     delisted: bool = False
+    # Only US listings with one of these symbols, as Alpaca writes them.
+    at_alpaca: frozenset[str] | None = None
     # Only these symbols, each on its own and also when delisted.
     only: frozenset[str] | None = None
     sort: str = ""
     descending: bool = False
+
+
+_FUND = re.compile(r"\b(ETF|ETN)\b")
+
+
+def _only_at_alpaca(data_root: Path, market: str) -> list[dict[str, str | None]]:
+    """What Alpaca has and neither saved list names, matched by exact symbol only.
+
+    Alpaca does not say which are funds, so the word ETF or ETN in its own name
+    decides the tab. Without both lists nothing can be called missing.
+    """
+    theirs = alpaca.named(data_root)
+    paths = [finance_database.path_of(data_root, one) for one in ("stocks", "etfs")]
+    if market not in ("stocks", "etfs") or not theirs or not all(p.exists() for p in paths):
+        return []
+    known = {
+        alpaca.symbol_of(str(symbol)) for path in paths for symbol in store.load(path)["symbol"]
+    }
+    return [
+        {
+            **dict.fromkeys((*_KEPT, *_IN_RECORD)),
+            "symbol": symbol,
+            "name": name or symbol,
+            "status": "trading",
+            "listed_in_country": "United States",
+            "exchange_name": exchange or None,
+            "currency": "USD",
+            "everything": "{}",
+            "added_by": "Alpaca",
+        }
+        for symbol, (name, exchange) in theirs.items()
+        if symbol not in known and bool(_FUND.search(name)) == (market == "etfs")
+    ]
 
 
 def _rank(rows: pl.DataFrame) -> pl.DataFrame:
@@ -113,6 +149,10 @@ class Snapshot:
             "everything",
             *(record.str.json_path_match(f"$.{old}").alias(new) for new, old in _IN_RECORD.items()),
         )
+        rows = rows.with_columns(added_by=pl.lit(None, dtype=pl.String))
+        if extra := _only_at_alpaca(data_root, market):
+            found = pl.DataFrame(extra, schema={name: pl.String for name in extra[0]})
+            rows = pl.concat([rows, found.select(rows.columns)], how="vertical_relaxed")
         rows = rows.with_columns(
             haystack=pl.concat_str(
                 "name", "symbol", "isin", separator="\n", ignore_nulls=True
@@ -134,6 +174,11 @@ class Snapshot:
             found[" only"] = pl.col("symbol").is_in(sorted(wanted.only))
         elif not wanted.delisted:
             found[" delisted"] = pl.col("status") != "delisted"
+        if wanted.at_alpaca is not None:
+            symbol = pl.col("symbol").str.replace_all("-", ".", literal=True)
+            found[" alpaca"] = (pl.col("listed_in_country") == "United States").fill_null(
+                False
+            ) & symbol.is_in(sorted(wanted.at_alpaca))
         for number, word in enumerate(wanted.search.lower().split()):
             found[f" search {number}"] = pl.col("haystack").str.contains(word, literal=True)
         for key, values in wanted.any_of.items():
@@ -240,13 +285,16 @@ class Saved:
 
     def __init__(self, data_root: Path) -> None:
         self.data_root = data_root
-        self._cached: dict[str, tuple[float, Snapshot]] = {}
+        self._cached: dict[str, tuple[tuple[float, ...], Snapshot]] = {}
 
     def snapshot(self, market: str) -> Snapshot:
         if market not in FILTERS:
             raise ValueError(f"Unknown market: {market}")
         path = finance_database.path_of(self.data_root, market)
-        changed = path.stat().st_mtime if path.exists() else 0.0
+        # Alpaca's extra symbols depend on its list and on both of ours.
+        behind = [path, alpaca.assets_file(self.data_root)]
+        behind += [finance_database.path_of(self.data_root, one) for one in ("stocks", "etfs")]
+        changed = tuple(one.stat().st_mtime if one.exists() else 0.0 for one in behind)
         cached = self._cached.get(market)
         if cached is None or cached[0] != changed:
             cached = self._cached[market] = (changed, Snapshot(self.data_root, market))

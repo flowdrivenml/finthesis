@@ -343,7 +343,7 @@ def create_app(
     app.include_router(operations.router(context, controller), prefix=API)
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(data_sources.router(context), prefix=API)
-    app.include_router(instruments.router(context, refreshes), prefix=API)
+    app.include_router(instruments.router(context, refreshes, brokerage), prefix=API)
     app.include_router(my_data.router(context, project_data, mine), prefix=API)
     app.include_router(adapters.router(downloads), prefix=API)
     app.include_router(order.router(orders), prefix=API)

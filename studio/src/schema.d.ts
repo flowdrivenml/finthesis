@@ -10221,6 +10221,11 @@ export interface components {
             columns: components["schemas"]["MarketColumn"][];
             /** Facets */
             facets: components["schemas"]["MarketFacet"][];
+            /**
+             * Alpaca
+             * @default false
+             */
+            alpaca: boolean;
             /** Continents */
             continents: {
                 [key: string]: string[];
@@ -10287,6 +10292,16 @@ export interface components {
             shown?: {
                 [key: string]: string;
             };
+            /**
+             * From Alpaca
+             * @default false
+             */
+            from_alpaca: boolean;
+            /**
+             * Massive
+             * @default false
+             */
+            massive: boolean;
         };
         /** MarketTab */
         MarketTab: {

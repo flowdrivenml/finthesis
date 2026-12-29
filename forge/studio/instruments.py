@@ -31,6 +31,7 @@ from forge.instruments.whats_new import Entry, Period, whats_new
 from forge.lab.environments.management import all_managed
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
+from forge.studio import alpaca as account
 from forge.studio import get_data, markets, mine, order
 
 _PAGE = 100
@@ -633,12 +634,16 @@ def _ccxt(context: ApplicationContext) -> InstrumentCcxt:
     )
 
 
-def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
+def router(
+    context: ApplicationContext,
+    refreshes: Refreshes,
+    brokerage: account.Alpaca | None = None,
+) -> APIRouter:
     api = APIRouter(prefix="/instruments")
     saved = Saved(context.paths.data_root)
     own = mine.Mine(context, saved)
     api.include_router(mine.router(own))
-    api.include_router(markets.router(context, saved, own))
+    api.include_router(markets.router(context, saved, own, brokerage or account.Alpaca(context)))
 
     def invalid(error: Exception) -> HTTPException:
         return HTTPException(422, f"That filter cannot be used. {error}")

@@ -689,7 +689,7 @@ function Key({
   );
 }
 
-function Accept({ id, state }: { id: string; state: State }) {
+export function Accept({ id, state }: { id: string; state: State }) {
   const client = useQueryClient();
   const rules = state.info.rules!;
   const done = (next: State) => client.setQueryData(["source", id], next);
