@@ -1096,7 +1096,7 @@ class Practice:
                     question=fields.question,
                     words=fields.answer,
                     link=fields.link,
-                    met_kind="agent",
+                    met_kind="agent" if row[0] == "a coding agent" else "",
                     met=row[0],
                 ),
             )
