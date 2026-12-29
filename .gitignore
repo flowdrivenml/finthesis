@@ -19,6 +19,9 @@ env/
 /.github/workflows/*
 !/.github/workflows/docs.yml
 !/.github/workflows/studio.yml
+!/.github/workflows/community.yml
+!/.github/scripts/
+!/.github/DISCUSSION_TEMPLATE/
 !/.github/ISSUE_TEMPLATE/
 !/.github/pull_request_template.md
 
@@ -63,6 +66,7 @@ downloads/
 *.json
 !/forge/historical/profiles/schema.json
 !/forge/studio/apps/catalogue.json
+!/forge/studio/community.json
 
 # Obsidian
 .obsidian/

@@ -1,0 +1,39 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        - Share the recipe, never the data.
+        - No "buy this", no signals, no links to paid groups.
+        - An idea that failed is a good post.
+        - Nobody here gives financial advice.
+  - type: dropdown
+    id: topic
+    attributes:
+      label: Topic
+      options:
+        - Crypto
+        - Stocks
+        - Futures
+        - Options
+        - Funding and liquidations
+        - Order books
+        - Strategy testing
+        - Machine learning
+        - Risk
+        - Data problems
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: "What did you try already?"
+      description: "So people do not suggest the same again"
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: "Data"
+      description: "Which source, market and dates. Never attach the data itself."
+    validations:
+      required: false

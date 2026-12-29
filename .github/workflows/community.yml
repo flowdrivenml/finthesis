@@ -1,0 +1,38 @@
+# Labels each post with its topic and writes the public list that Studio reads.
+# The script reads posts through GitHub's API only. Nothing from a post, or from
+# the event, is ever put into a command.
+name: Community list
+
+on:
+  discussion:
+    types: [created, edited, deleted, transferred, category_changed, labeled, unlabeled]
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: community-list
+  cancel-in-progress: false
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # The list is written to its own branch, community-list. Never to main.
+      contents: write
+      # To add the topic label to a post.
+      discussions: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            forge/studio
+      - run: python3 -I .github/scripts/community_list.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
