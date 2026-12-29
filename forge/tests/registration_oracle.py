@@ -1,5 +1,6 @@
 """Independent reference calculations for tiny, deliberately synthetic test fixtures."""
 
+import importlib
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -13,9 +14,9 @@ def merged_file_memberships(
     inputs: list[dict[str, Any]],
 ) -> dict[str, list[dict[str, Any]]]:
     """Compute expected provenance and bounds for the isolated fixture."""
-    from forge.datasets.parquet import arrow_modules, batches
 
-    pa, _ = arrow_modules()
+    pa: Any = importlib.import_module("pyarrow")
+    pq: Any = importlib.import_module("pyarrow.parquet")
     source_members = {
         (item["engine_id"], member["stream_id"]): member
         for item in inputs
@@ -32,7 +33,9 @@ def merged_file_memberships(
     results: dict[str, list[dict[str, Any]]] = {}
     for file in manifest["files"]:
         observed: dict[tuple[int, int], tuple[int, int]] = {}
-        for batch in batches([root / file["path"]], columns=[*keys, "event_timestamp_ns"]):
+        for batch in pq.ParquetFile(root / file["path"]).iter_batches(
+            columns=[*keys, "event_timestamp_ns"]
+        ):
             grouped = (
                 pa.Table.from_batches([batch])
                 .group_by(keys, use_threads=False)

@@ -1,11 +1,11 @@
 """Tiny local fixtures using the Forge v5 normalized and v1 physical-merge layouts."""
 
+import importlib
 import json
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from forge.datasets.parquet import arrow_modules
 from forge.historical.metadata.policy import NAMESPACE
 
 START = 1793059200000000001
@@ -14,7 +14,8 @@ ID_BASE = 2**53 + 10
 
 
 def build(data_root: Path) -> None:
-    pa, pq = arrow_modules()
+    pa: Any = importlib.import_module("pyarrow")
+    pq: Any = importlib.import_module("pyarrow.parquet")
     decimal = pa.decimal256(76, 28)
     identity = [
         pa.field("event_timestamp_ns", pa.int64(), False),

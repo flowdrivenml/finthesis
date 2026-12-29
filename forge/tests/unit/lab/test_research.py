@@ -7,12 +7,12 @@ import sys
 from pathlib import Path
 
 import pytest
-from docs.content.examples.notebooks.dataset_fixtures import ID_BASE, NAMESPACE
 
 from forge.cli.main import main
 from forge.lab import Research, StreamRequest, projects
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
+from forge.tests.dataset_fixtures import ID_BASE, NAMESPACE
 
 TRADE = StreamRequest(
     stream_id="binance.linear.perpetual.ETHUSDT.trades",

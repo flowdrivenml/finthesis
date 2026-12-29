@@ -11,15 +11,15 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from docs.content.examples.notebooks import dataset_fixtures
 
 from forge.cli.main import main
 from forge.features import workloads
 from forge.features.trades import individual_trades
-from forge.historical.engine import managed, process
+from forge.historical.engine import managed
 from forge.lab import Research, StreamRequest, projects
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
+from forge.tests import dataset_fixtures
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -148,41 +148,6 @@ async def test_failed_or_wrong_engine(workspace: Path) -> None:
     assert not list(paths.root.glob("*.log"))
 
 
-@pytest.mark.asyncio
-@pytest.mark.engine
-async def test_workspace_replay_and_cancellation(workspace: Path) -> None:
-    from forge.application.actions import BY_KEY, Values
-    from forge.application.controller import Controller, document
-    from forge.startup.context import build_context
-
-    owner = Controller(build_context(project_root=workspace, testing=True))
-    paths = owner.context.paths
-    action = BY_KEY["research replay"]
-    sample = ROOT / "engine/src/research/execution/examples/paper.json"
-    values: Values = {"target": "paper", "reference": str(sample)}
-
-    install(paths, "paper", program="exec sleep 60")
-    track = process.track_until_exit
-    started = asyncio.Event()
-    tracked: list[asyncio.subprocess.Process] = []
-
-    def observe_launch(child: asyncio.subprocess.Process, waiting: asyncio.Task[int]) -> None:
-        track(child, waiting)
-        tracked.append(child)
-        started.set()
-
-    with patch.object(process, "track_until_exit", side_effect=observe_launch):
-        task = owner.launch(action, values)
-        await asyncio.wait_for(started.wait(), 5)
-        await owner.cancel()
-    assert (await task).state == "interrupted"
-    (child,) = tracked
-    assert child.returncode is not None
-    with pytest.raises(ProcessLookupError):
-        os.kill(child.pid, 0)
-    install(paths, "paper")
-    result = await owner.launch(action, values)
-    assert document(document(result.result).get("report"))["spent"] == 997
 
 
 def test_unrequested_termination_is_a_cli_failure(

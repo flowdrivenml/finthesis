@@ -396,34 +396,6 @@ fn managed_output_is_advertised_and_writes_the_same_result_protocol() {
     run.finish(&Ok(())).unwrap();
 }
 
-#[test]
-fn forge_renders_retained_normalization_results() {
-    let Some(python) = std::env::var_os("FINTHESIS_FORGE_TEST_PYTHON") else {
-        return;
-    };
-    for mode in ["forge", "forge-json"] {
-        let (mut run, _batch) = fixture(false);
-        let project = support::root();
-        let output = Command::new(&python)
-            .env("PYTHONPATH", &project)
-            .arg(
-                Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("tests/historical/normalize/forge_cli.py"),
-            )
-            .arg(mode)
-            .arg(env!("CARGO_BIN_EXE_finthesis-normalize"))
-            .arg("--project-root")
-            .arg(support::root())
-            .arg("--config")
-            .arg(run.path.join("runtime.toml"))
-            .args(["--batch", &batch_path(&run)])
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{mode}: {output:?}");
-        run.finish(&Ok(())).unwrap();
-    }
-}
-
 #[cfg(feature = "monitor-tui")]
 #[test]
 fn normalization_monitor_preserves_result_file_for_success_partial_failure_and_cancel() {

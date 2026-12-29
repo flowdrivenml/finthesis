@@ -14,12 +14,12 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
-from docs.content.examples.notebooks.dataset_fixtures import ID_BASE
 
 from forge.lab import RegisteredSource, Research, StreamRequest, projects
 from forge.lab.tracking import Metric, discover, files, inspect, prepare, publish
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
+from forge.tests.dataset_fixtures import ID_BASE
 
 
 @pytest.fixture
