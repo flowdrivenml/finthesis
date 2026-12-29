@@ -226,6 +226,79 @@ function Readers({ row }: { row: Row }) {
   );
 }
 
+/** The same data in a Rust program or an SQL query, in a project. */
+function UseInCode({
+  about,
+  workspace,
+}: {
+  about: About;
+  workspace: Workspace;
+}) {
+  const { projects, navigate } = workspace;
+  const asked = new URLSearchParams(location.search).get("use");
+  const [language, setLanguage] = useState(asked ?? "");
+  const [project, setProject] = useState(
+    workspace.project || (projects[0]?.id ?? ""),
+  );
+  const data = about.standard ?? about.original;
+  return (
+    <>
+      {(["rust", "sql"] as const).map((id) => (
+        <button
+          key={id}
+          type="button"
+          aria-expanded={language === id}
+          onClick={() => setLanguage(language === id ? "" : id)}
+        >
+          Use in {id === "rust" ? "Rust" : "SQL"}
+        </button>
+      ))}
+      {(language === "rust" || language === "sql") && (
+        <form
+          className="row"
+          aria-label="Use in a program"
+          onSubmit={(e) => {
+            e.preventDefault();
+            navigate(
+              `/projects/${project}?` +
+                new URLSearchParams({
+                  tab: "code",
+                  code: language,
+                  data: data ?? "",
+                }),
+            );
+          }}
+        >
+          {projects.length ? (
+            <>
+              <label>
+                Project{" "}
+                <select
+                  value={project}
+                  onChange={(e) => setProject(e.target.value)}
+                >
+                  {projects.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {projectTitle(item, projects)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="submit" className="primary">
+                Continue
+              </button>
+            </>
+          ) : (
+            <span className="muted">
+              A program belongs to a project. Create one first.
+            </span>
+          )}
+        </form>
+      )}
+    </>
+  );
+}
+
 export function UseInNotebook({
   about,
   workspace,
@@ -970,6 +1043,7 @@ export default function MyDataSet({
             >
               Use in a notebook
             </button>
+            <UseInCode about={a} workspace={workspace} />
             <button
               type="button"
               className="md-danger"

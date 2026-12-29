@@ -222,7 +222,7 @@ try {
       page
         .getByRole("navigation", { name: "Project sections" })
         .getByRole("link", { name, exact: true });
-    await section("Notebooks").click();
+    await section("Code").click();
     await button("Open Lab").waitFor();
     await snap("dashboard-notebooks");
     await section("Environment").click();

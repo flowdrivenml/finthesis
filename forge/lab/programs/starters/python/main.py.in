@@ -1,0 +1,19 @@
+"""Reads the data and writes its first rows. Change it to what you need."""
+
+import json
+import os
+from pathlib import Path
+
+import polars as pl
+
+# FinThesis says where the data is. Without it, write data.json yourself: see README.md.
+run = json.loads(Path(os.environ.get("FINTHESIS_RUN_FILE") or "data.json").read_text())
+output = Path(run.get("output") or "out")
+output.mkdir(parents=True, exist_ok=True)
+
+# A lazy frame: nothing is read until collect().
+@DATA@ = pl.scan_parquet(run["data"]["@DATA@"]["files"])
+
+result = @DATA@.head(100).collect()
+result.write_parquet(output / "result.parquet")
+print(f"{result.height} rows written to result.parquet")

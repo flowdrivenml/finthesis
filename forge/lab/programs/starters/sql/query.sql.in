@@ -1,0 +1,3 @@
+-- The data is a table called @DATA@. It can only be read.
+-- The last SELECT is the result.
+SELECT * FROM @DATA@ @ORDER@LIMIT 100;

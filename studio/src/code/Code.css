@@ -1,0 +1,151 @@
+.code-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr);
+  align-items: start;
+  gap: 24px;
+}
+.code-index {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.code-index button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+/* A list, not a row of tabs: the mark is on the left. */
+main .code-split nav.code-nav button[aria-current="true"] {
+  box-shadow: inset 3px 0 var(--up);
+  background: var(--panel-active);
+}
+.code-panel .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 36px;
+  margin: 0;
+}
+.code-panel .facts dd {
+  margin: 0;
+  font-size: 19px;
+}
+.code-index strong,
+.code-index small {
+  display: block;
+}
+.code-panel {
+  min-width: 0;
+}
+.code-panel > .between {
+  align-items: flex-start;
+}
+.code-panel h2,
+.code-panel h3,
+.code-panel p {
+  margin: 0;
+}
+.code-path {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.code-verdict {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  border-radius: 6px;
+}
+.code-verdict:is(.is-finished, .is-same, .is-within) {
+  border-left-color: var(--up);
+}
+.code-verdict:is(
+  .is-failed,
+  .is-build_failed,
+  .is-no_result,
+  .is-interrupted,
+  .is-different
+) {
+  border-left-color: var(--down-text);
+}
+.code-verdict pre,
+.code-log {
+  margin: 10px 0 0;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.code-table {
+  max-height: 340px;
+  overflow: auto;
+}
+.code-table td {
+  white-space: nowrap;
+}
+.code-chart {
+  width: 100%;
+  height: auto;
+  stroke: var(--up);
+  stroke-width: 1.5;
+}
+.code-new {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.code-new fieldset,
+.code-data {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.code-new legend,
+.code-data legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.code-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 460px;
+}
+.code-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 230px;
+  overflow: auto;
+}
+.code-list label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.code-offer {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.code-adding {
+  flex-basis: 100%;
+}
+.code-danger {
+  border-color: var(--down-text);
+}
+@media (max-width: 900px) {
+  .code-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

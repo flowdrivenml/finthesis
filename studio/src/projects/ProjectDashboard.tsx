@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { PinButton } from "../PinButton";
 import { BookOpen, Plus } from "lucide-react";
+import { CodeTab } from "../code/CodeTab";
+import { NewCode } from "../code/NewCode";
 import type { Project, Workspace } from "../api";
 import { Cover } from "../covers/Cover";
 import { lookFor } from "../covers/look.ts";
@@ -19,7 +21,7 @@ import { Sessions, useMarimoSessions } from "./Sessions";
 const tabs = {
   files: "Project files",
   overview: "Overview",
-  notebooks: "Notebooks",
+  code: "Code",
   environment: "Environment",
   settings: "Settings",
 };
@@ -34,11 +36,16 @@ export function ProjectDashboard({
 }) {
   const { navigate, projects } = workspace;
   const params = new URLSearchParams(location.search);
-  const asked = params.get("tab") as Tab;
+  // Old addresses say "notebooks".
+  const asked = (
+    params.get("tab") === "notebooks" ? "code" : params.get("tab")
+  ) as Tab;
   const file = params.get("file") ?? "";
   const home: Tab = project.source ? "files" : "overview";
-  const tab: Tab = asked in tabs ? asked : file ? "notebooks" : home;
+  const tab: Tab =
+    asked in tabs ? asked : file || params.has("code") ? "code" : home;
   const [creating, create] = useState(params.has("new"));
+  const [coding, code] = useState(params.has("code"));
   const [search, filter] = useState(file.split("/").pop() ?? "");
   const environments = useEnvironments();
   const lab = useLab(project.id);
@@ -151,14 +158,38 @@ export function ProjectDashboard({
             <button onClick={() => navigate("/datasets")}>
               Choose data for research
             </button>
-            <button className="primary" onClick={() => create(true)}>
+            <button onClick={() => create(true)}>
               <Plus />
               New notebook
+            </button>
+            <button
+              className="primary"
+              aria-expanded={coding}
+              onClick={() => code(!coding)}
+            >
+              New code
             </button>
           </div>
         </div>
       </div>
       <ProjectRules project={project.id} />
+      {coding && (
+        <NewCode
+          project={project.id}
+          initial={{
+            language: params.get("code"),
+            data: params.get("data"),
+          }}
+          made={(id) =>
+            navigate(address + "?tab=code&program=" + encodeURIComponent(id))
+          }
+          notebook={() => {
+            code(false);
+            create(true);
+          }}
+          close={() => code(false)}
+        />
+      )}
       <nav className="pj-tabs" aria-label="Project sections">
         {Object.entries(tabs)
           .filter(([id]) => id !== "files" || project.source)
@@ -179,14 +210,14 @@ export function ProjectDashboard({
       {tab === "files" && project.source && (
         <Imported project={project} navigate={navigate} />
       )}
-      {(marimo.error || lab.error) && tab !== "notebooks" && (
+      {(marimo.error || lab.error) && tab !== "code" && (
         <p role="alert">{(marimo.error ?? lab.error)?.message}</p>
       )}
       {tab === "overview" && overview}
-      {tab === "notebooks" && (
+      {tab === "code" && (
         <>
           <div className="between">
-            <h2>Notebooks</h2>
+            <h2>Code</h2>
             <input
               type="search"
               aria-label="Search notebooks"
@@ -195,53 +226,58 @@ export function ProjectDashboard({
               onChange={(e) => filter(e.target.value)}
             />
           </div>
-          {!files.length && (
-            <p className="muted">
-              {search
+          <CodeTab
+            project={project.id}
+            chosen={params.get("program") ?? file}
+            search={search}
+            empty={
+              search
                 ? "No matching notebooks."
-                : "Create a notebook or bind a reviewed stream from Datasets."}
-            </p>
-          )}
-          <ul className="pj-notebooks">
-            {files.map((name) => {
+                : "Create a notebook or a program with New code, or bind a reviewed stream from Datasets."
+            }
+            notebooks={files.map((name) => {
               const short = name.slice("notebooks/".length);
               const editor = editorFor(name);
-              return (
-                <li key={name}>
-                  <Cover
-                    project={project.id}
-                    look={lookFor(
-                      short,
-                      project.covers?.[short],
-                      project.cover_style,
-                    )}
-                  />
-                  <div>
-                    <strong>{notebookTitle(short)}</strong>
-                    <span className="mono muted">{name}</span>
-                  </div>
-                  <button
-                    disabled={lab.busy || marimo.busy}
-                    onClick={() => open(name)}
-                  >
-                    <BookOpen />
-                    Open in {label[editor]}
-                  </button>
-                  <NotebookActions
-                    status={
-                      editor === "marimo"
-                        ? sessions.data?.find((s) => s.notebook === name)
-                        : lab.status
-                    }
-                    workspace={workspace}
-                    project={project}
-                    file={name}
-                    home="/projects/"
-                  />
-                </li>
-              );
+              return {
+                file: name,
+                name: notebookTitle(short),
+                row: (
+                  <>
+                    <Cover
+                      project={project.id}
+                      look={lookFor(
+                        short,
+                        project.covers?.[short],
+                        project.cover_style,
+                      )}
+                    />
+                    <div>
+                      <strong>{notebookTitle(short)}</strong>
+                      <span className="mono muted">{name}</span>
+                    </div>
+                    <button
+                      disabled={lab.busy || marimo.busy}
+                      onClick={() => open(name)}
+                    >
+                      <BookOpen />
+                      Open in {label[editor]}
+                    </button>
+                    <NotebookActions
+                      status={
+                        editor === "marimo"
+                          ? sessions.data?.find((s) => s.notebook === name)
+                          : lab.status
+                      }
+                      workspace={workspace}
+                      project={project}
+                      file={name}
+                      home="/projects/"
+                    />
+                  </>
+                ),
+              };
             })}
-          </ul>
+          />
           <Sessions
             project={project}
             lab={lab}

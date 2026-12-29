@@ -102,6 +102,17 @@ Initial scope:
 
 A primary objective is to reduce redundant computation across large research workloads, particularly when processing order book data and exploring extensive parameter spaces.
 
+## Code in projects
+
+Rust, SQL, Python scripts and your own commands run beside notebooks today. Not yet there:
+
+- **C++.** A starter needs CMake, a compiler and a way to read Parquet. With Arrow that means the `libarrow-dev` and `libparquet-dev` system packages, installed with administrator rights and not offered by every system. It was not tried on a fresh system, so no starter is shown. A C++ program runs today as **Something else**.
+- **Go, Julia and R starters.** These also run as **Something else**.
+- **A profiling page.** `perf` and Hotspot are listed in **Apps**.
+- **Editor plugins.**
+- **Windows and macOS.** Running and stopping programs rely on Linux.
+- **Remember this.** After a fixed mistake, opening **Add to study** with the code and the reason. Practice joined the main branch while this was being built, so it is not connected yet.
+
 ## Future research directions
 
 The following areas represent longer-term development objectives. Their implementation order will be determined after the foundational milestones are complete.

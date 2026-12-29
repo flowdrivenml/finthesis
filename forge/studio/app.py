@@ -48,6 +48,7 @@ from forge.studio import (
     order,
     practice,
     profile_routes,
+    programs,
     project_import,
     recovery,
     research,
@@ -370,6 +371,7 @@ def create_app(
     app.include_router(template_preferences.router(context), prefix=API)
     app.include_router(layout.router(context, info.registry), prefix=API)
     app.include_router(apps.router(), prefix=API)
+    app.include_router(programs.router(context), prefix=API)
     app.include_router(lab.router(context), prefix=API)
     app.include_router(marimo_server.router(context), prefix=API)
     app.include_router(system.router(context), prefix=API)
