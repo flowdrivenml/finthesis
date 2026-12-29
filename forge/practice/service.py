@@ -7,8 +7,8 @@ or saying "I don't know", and none to mark anything as known.
 from __future__ import annotations
 
 import json
-import re
 import random
+import re
 import sqlite3
 import tomllib
 import uuid
