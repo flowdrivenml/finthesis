@@ -73,7 +73,10 @@ test(
       await nav.getByText("Will be replaced").waitFor();
       assert.equal(await list.getByRole("link").count(), 16);
       // Switched off: see forge/shared/switched_off.json.
-      assert.equal(await list.getByRole("link", { name: /Deribit/ }).count(), 0);
+      assert.equal(
+        await list.getByRole("link", { name: /Deribit/ }).count(),
+        0,
+      );
       assert.equal(
         await list.getByRole("link", { name: "My data" }).count(),
         0,

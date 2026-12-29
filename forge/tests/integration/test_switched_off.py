@@ -1,6 +1,7 @@
 """Deribit stays off: not shown, not usable and never asked."""
 
 import json
+import subprocess
 from pathlib import Path
 
 import httpx
@@ -67,3 +68,17 @@ async def test_no_request_reaches_it(url: str) -> None:
         with pytest.raises(FinThesisError, match="switched off"):
             async with http.stream(url):
                 pass
+
+
+def test_the_setting_is_in_git() -> None:
+    """``.gitignore`` hides JSON files; a copy without this one would not start."""
+    root = Path(__file__).resolve().parents[3]
+    tracked = subprocess.run(
+        ["git", "ls-files", "forge/shared/switched_off.json"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
+    if tracked.returncode:
+        pytest.skip("not a git checkout")
+    assert tracked.stdout.strip()
