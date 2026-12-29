@@ -109,3 +109,101 @@ test("share a project, only after reading", { timeout: 240_000 }, () =>
     );
   }),
 );
+
+const post = (number: number, more: object = {}) => ({
+  kind: "research",
+  topic: "Funding and liquidations",
+  title: "Test post " + number,
+  url: "https://github.com/flowdrivenml/finthesis/discussions/" + number,
+  author: "test-author",
+  date: "2026-01-01T00:00:00Z",
+  replies: number,
+  active: `2026-01-0${number}T00:00:00Z`,
+  ...more,
+});
+
+test("look for others only after a click", { timeout: 240_000 }, () =>
+  studio(async ({ page, python, go, outside, themes, fits }) => {
+    await python("community_seed.py");
+    const asked: string[] = [];
+    page.on("request", (request) =>
+      asked.push(
+        request.method() + " " + request.url() + " " + request.postData(),
+      ),
+    );
+    await go("/projects");
+    await page.getByRole("button", { name: "Open project" }).click();
+    const others = page.getByRole("region", { name: "Others on this topic" });
+    const look = others.getByRole("button", { name: "Look for others" });
+    await look.waitFor();
+    assert.equal(outside(), 0, "nothing is asked before a click");
+    await themes("others-before");
+
+    // Offline: GitHub cannot be reached here, and the project stays whole.
+    await look.click();
+    await others.getByText("GitHub cannot be reached").waitFor();
+    assert.equal(outside(), 1);
+    await page.getByRole("heading", { name: "Research path" }).waitFor();
+
+    // The list as Studio's server would hand it over, with invented test posts.
+    const saved = {
+      fetched: "2026-12-29T10:00:00Z",
+      posts: [
+        post(3, { kind: "question", title: "<img src=x onerror=alert(1)>" }),
+        post(2, { kind: "partner" }),
+        post(1),
+        post(4, { url: "https://example.com/steal" }),
+        post(5, { topic: "Risk", title: "Another topic" }),
+      ],
+    };
+    await page.route("**/api/v1/community/look", (route) =>
+      route.fulfill({ json: { saved } }),
+    );
+    await page.route("**/api/v1/community/posts", (route) =>
+      route.fulfill({ json: { saved } }),
+    );
+    await look.click();
+    await others.getByText("3 posts about funding and liquidations").waitFor();
+    await others.getByText("<img src=x onerror=alert(1)>").waitFor();
+    assert.equal(await others.locator("img").count(), 0);
+    assert.equal(await others.getByRole("link").count(), 3);
+    await themes("others");
+
+    // Beside the share window, and the topic chosen there leads.
+    await page.getByRole("button", { name: "Share this research" }).click();
+    const share = page.getByRole("region", { name: "Share this research" });
+    await share.getByLabel("What you did").fill("Test method.");
+    await share.getByLabel("What came out").fill("Test outcome.");
+    await themes("share-and-others");
+    await share.getByRole("button", { name: "Order books" }).click();
+    await others.getByText("You could be the first.").waitFor();
+    await share.getByRole("button", { name: "Risk" }).click();
+    await others.getByText("Another topic").waitFor();
+    await page.setViewportSize({ width: 390, height: 900 });
+    await fits();
+    await themes("others-narrow");
+    await page.setViewportSize({ width: 1440, height: 1240 });
+    await share.getByRole("button", { name: "Delete this text" }).click();
+    await share.waitFor({ state: "detached" });
+
+    // One switch, by keyboard, and back again.
+    await others.getByRole("button", { name: "Turn off everywhere" }).focus();
+    await page.keyboard.press("Enter");
+    await others.waitFor({ state: "detached" });
+    await page.getByRole("link", { name: "Settings" }).last().click();
+    const box = page.getByLabel("Show posts from others, in every project");
+    assert.equal(await box.isChecked(), false);
+    await box.focus();
+    await page.keyboard.press("Space");
+    await page.getByRole("link", { name: "Overview" }).last().click();
+    await others.waitFor();
+
+    assert.equal(outside(), 1, "only the one refused look left this computer");
+    // The browser never asks anyone but Studio, and never names what is studied.
+    for (const line of asked) {
+      assert.match(line, /^(GET|POST) http:\/\/127\.0\.0\.1/);
+      if (line.includes("/community/look"))
+        assert.doesNotMatch(line, /funding|test-funding/i);
+    }
+  }),
+);

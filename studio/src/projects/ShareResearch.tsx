@@ -114,6 +114,10 @@ function Writer({
       window.clearTimeout(waiting.current);
       unsaved.current = undefined;
       await post(where + "/forget");
+      client.setQueryData<Share>(
+        ["community-share", project.id],
+        (old) => old && { ...old, draft: null },
+      );
     },
     onSuccess: close,
   });

@@ -4569,6 +4569,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/community/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Posts */
+        get: operations["posts_api_v1_community_posts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Look Now */
+        post: operations["look_now_api_v1_community_look_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn */
+        post: operations["turn_api_v1_community_switch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/community/projects/{selector}": {
         parameters: {
             query?: never;
@@ -7353,6 +7404,34 @@ export interface components {
             /** Removed */
             removed?: string[];
         };
+        /**
+         * CommunityEntry
+         * @description One post in the public list. Written by a stranger: only ever shown as text.
+         */
+        CommunityEntry: {
+            /** Kind */
+            kind: string;
+            /** Topic */
+            topic: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Author */
+            author: string;
+            /**
+             * Date
+             * Format: date-time
+             */
+            date: string;
+            /** Replies */
+            replies: number;
+            /**
+             * Active
+             * Format: date-time
+             */
+            active: string;
+        };
         /** CommunityFinding */
         CommunityFinding: {
             /** Field */
@@ -7407,6 +7486,10 @@ export interface components {
              */
             long: boolean;
         };
+        /** CommunityPosts */
+        CommunityPosts: {
+            saved?: components["schemas"]["CommunitySaved"] | null;
+        };
         /** CommunityRequest */
         CommunityRequest: {
             /**
@@ -7442,6 +7525,19 @@ export interface components {
              */
             accepted: boolean;
         };
+        /**
+         * CommunitySaved
+         * @description The list as it was last downloaded.
+         */
+        CommunitySaved: {
+            /**
+             * Fetched
+             * Format: date-time
+             */
+            fetched: string;
+            /** Posts */
+            posts: components["schemas"]["CommunityEntry"][];
+        };
         /** CommunitySection */
         CommunitySection: {
             /** Heading */
@@ -7465,6 +7561,11 @@ export interface components {
         /** CommunityState */
         CommunityState: {
             words: components["schemas"]["Words"];
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** CommunitySwitch */
+        CommunitySwitch: {
             /** Enabled */
             enabled: boolean;
         };
@@ -23723,6 +23824,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommunityState"];
+                };
+            };
+        };
+    };
+    posts_api_v1_community_posts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPosts"];
+                };
+            };
+        };
+    };
+    look_now_api_v1_community_look_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPosts"];
+                };
+            };
+        };
+    };
+    turn_api_v1_community_switch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunitySwitch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

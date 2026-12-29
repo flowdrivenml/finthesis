@@ -78,3 +78,53 @@
 .cm-post p.cm-clear {
   white-space: normal;
 }
+.cm-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+.cm-columns > .cm-share {
+  flex: 1.7 1 520px;
+}
+.cm-columns > .cm-others {
+  flex: 1 1 320px;
+}
+.cm-others h2 {
+  font-size: 26px;
+}
+.cm-others ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cm-others li {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.cm-others li h3 {
+  font-size: 18px;
+}
+.cm-others li .button {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 10px;
+}
+.cm-kind {
+  font-size: 14px;
+  font-weight: var(--weight-strong);
+  color: var(--up-text);
+}
+.cm-kind[data-kind="question"] {
+  color: var(--time);
+}
+.cm-kind[data-kind="partner"] {
+  color: var(--choice);
+}
+.cm-topic {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}

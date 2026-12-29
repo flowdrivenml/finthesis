@@ -1,5 +1,6 @@
 """Sharing research: what a post says, what stops it, and that nothing is sent."""
 
+import json
 import socket
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -10,6 +11,7 @@ import pytest
 from forge.datastore.store import Store
 from forge.getdata import use
 from forge.lab import projects
+from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 from forge.studio import community, community_check, my_rows
 from forge.studio.app import create_app
@@ -224,3 +226,115 @@ async def test_drafts_stay_until_deleted_and_nothing_leaves(
         assert post["url"].startswith("https://github.com/flowdrivenml/finthesis/discussions/new?")
         assert (await client.post(where + "/forget", json={})).status_code == 204
         assert (await client.get(where)).json()["draft"] is None
+
+
+def listed(number: int = 1, **changes: object) -> dict[str, object]:
+    return {
+        "kind": "research",
+        "topic": "Risk",
+        "title": f"Test post {number}",
+        "url": f"https://github.com/flowdrivenml/finthesis/discussions/{number}",
+        "author": "test-author",
+        "date": "2026-01-01T00:00:00Z",
+        "replies": 0,
+        "active": "2026-01-01T00:00:00Z",
+    } | changes
+
+
+def document(*posts: object) -> bytes:
+    return json.dumps({"version": 1, "posts": posts}).encode()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"",
+        b"<html>",
+        b"[]",
+        b"{}",
+        b'{"version":2,"posts":[]}',
+        b'{"version":1,"posts":{}}',
+        b"[" * 100_000,
+    ],
+)
+def test_a_broken_list_is_refused(content: bytes) -> None:
+    with pytest.raises(FinThesisError, match="could not be read"):
+        community.read_list(content, community.words())
+
+
+def test_only_good_entries_are_kept_newest_first() -> None:
+    bad = [
+        listed(url="https://github.com/someone/else/discussions/1"),
+        listed(url="https://github.com/flowdrivenml/finthesis/discussions/1/../../evil"),
+        listed(url="javascript:alert(1)"),
+        listed(url="https://github.com.example.org/flowdrivenml/finthesis/discussions/1"),
+        listed(kind="advert"),
+        listed(topic="Memes"),
+        listed(title="\u202e"),
+        listed(replies=-1),
+        listed(replies="3"),
+        listed(date="yesterday"),
+        listed(date="2026-01-01T00:00:00"),
+        "text",
+        None,
+    ]
+    good = [
+        listed(1),
+        listed(2, active="2026-02-01T00:00:00Z", title="<script>x</script>\x00" + "a" * 500),
+    ]
+    found = community.read_list(document(*bad, *good), community.words())
+    assert [entry.url[-1] for entry in found] == ["2", "1"]
+    assert found[0].title.startswith("<script>x</script>a") and len(found[0].title) == 200
+
+
+def test_ten_thousand_posts() -> None:
+    posts = [listed(n) for n in range(1, 10_101)]
+    assert len(community.read_list(document(*posts), community.words())) == 10_000
+
+
+def test_the_request_says_nothing_about_the_person(
+    context: ApplicationContext,  # noqa: F811
+) -> None:
+    project(context)
+    seen: list[httpx.Request] = []
+    reply = [httpx.Response(200, content=document(listed()))]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if not reply:
+            raise httpx.ConnectError("offline")
+        return reply.pop()
+
+    transport = httpx.MockTransport(answer)
+    assert community.saved(context) is None
+    found = community.look(context, transport)
+    assert community.saved(context) == found and len(found.posts) == 1
+    assert str(seen[0].url) == (
+        "https://raw.githubusercontent.com/flowdrivenml/finthesis/community-list/posts.json"
+    )
+    assert seen[0].method == "GET" and not seen[0].content
+    sent = str(seen[0].url) + str(seen[0].headers)
+    assert "funding" not in sent.lower() and "test-" not in sent
+
+    # Offline, missing, moved away or huge: the saved list stays as it was.
+    for response, message in (
+        (None, "cannot be reached"),
+        (httpx.Response(404), "no list"),
+        (httpx.Response(302, headers={"location": "https://example.org"}), "did not give"),
+        (httpx.Response(200, content=b"x" * (9 * 1024**2)), "too large"),
+        (httpx.Response(200, content=b"broken"), "could not be read"),
+    ):
+        reply[:] = [response] if response else []
+        with pytest.raises(FinThesisError, match=message):
+            community.look(context, transport)
+        assert community.saved(context) == found
+    assert all(request.url.host == "raw.githubusercontent.com" for request in seen)
+
+
+def test_the_switch_stops_every_request(context: ApplicationContext) -> None:  # noqa: F811
+    def never(_: httpx.Request) -> httpx.Response:
+        raise AssertionError("Turned off.")
+
+    community.switch(context, False)
+    with pytest.raises(FinThesisError, match="turned off"):
+        community.look(context, httpx.MockTransport(never))

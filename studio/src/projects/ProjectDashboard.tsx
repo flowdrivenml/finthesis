@@ -14,6 +14,7 @@ import { ProjectSettings } from "../ProjectCreator";
 import { ImportTemplate } from "../ResearchTools";
 import { ProjectRules } from "../SourceRules";
 import { Imported } from "./Imported";
+import { Others, OthersSetting } from "./Others";
 import { Sessions, useMarimoSessions } from "./Sessions";
 import { ShareResearch } from "./ShareResearch";
 
@@ -165,11 +166,14 @@ export function ProjectDashboard({
       </div>
       <ProjectRules project={project.id} />
       {sharing && (
-        <ShareResearch
-          key={project.id}
-          project={project}
-          close={() => share(false)}
-        />
+        <div className="cm-columns">
+          <ShareResearch
+            key={project.id}
+            project={project}
+            close={() => share(false)}
+          />
+          <Others key={project.id + "-others"} project={project} sharing />
+        </div>
       )}
       <nav className="pj-tabs" aria-label="Project sections">
         {Object.entries(tabs)
@@ -295,7 +299,11 @@ export function ProjectDashboard({
             </dl>
           </section>
           <ImportTemplate project={project} />
+          <OthersSetting />
         </>
+      )}
+      {tab === home && !sharing && (
+        <Others key={project.id} project={project} sharing={false} />
       )}
       {creating && (
         <NewNotebookDialog

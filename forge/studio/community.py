@@ -8,12 +8,14 @@ import json
 import os
 import re
 import threading
-from datetime import date
+import unicodedata
+from datetime import UTC, date, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Literal
 from urllib.parse import quote, urlencode
 
+import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -28,6 +30,9 @@ from forge.studio.session import shared_directory
 
 SHARED = Path(__file__).with_name("community.json")
 _STATE = "community.json"
+_POSTS = "community-posts.json"
+_LARGEST = 8 * 1024**2
+_MOST = 10_000
 # GitHub refuses a longer address. The text is then pasted from the copy.
 _LONGEST = 6000
 # Their rules can forbid passing on what is made from their data.
@@ -125,6 +130,35 @@ class CommunityPost(BaseModel):
 
 class CommunityState(BaseModel):
     words: Words
+    enabled: bool
+
+
+class CommunityEntry(BaseModel):
+    """One post in the public list. Written by a stranger: only ever shown as text."""
+
+    kind: str
+    topic: str
+    title: str
+    url: str
+    author: str
+    date: datetime
+    replies: int = Field(ge=0, le=1_000_000, strict=True)
+    active: datetime
+
+
+class CommunitySaved(BaseModel):
+    """The list as it was last downloaded."""
+
+    fetched: datetime
+    posts: list[CommunityEntry]
+
+
+class CommunityPosts(BaseModel):
+    saved: CommunitySaved | None = None
+
+
+class CommunitySwitch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     enabled: bool
 
 
@@ -349,6 +383,99 @@ def compose(request: CommunityRequest, used: _Used) -> CommunityPost:
     return post
 
 
+def _plain(text: str, limit: int) -> str:
+    """Without control characters, or ones that reorder the text around them."""
+    return "".join(
+        c for c in text if c in "\u200c\u200d" or not unicodedata.category(c).startswith("C")
+    )[:limit]
+
+
+def read_list(content: bytes, shared: Words) -> list[CommunityEntry]:
+    """The entries that are what they should be. Any other is left out."""
+    try:
+        document = json.loads(content)
+        if document["version"] != 1 or not isinstance(document["posts"], list):
+            raise ValueError
+    except (ValueError, KeyError, TypeError, RecursionError):
+        raise FinThesisError("The list of posts could not be read.") from None
+    address = re.compile(
+        rf"https://github\.com/{re.escape(shared.repository)}/discussions/\d{{1,9}}"
+    )
+    kinds = {kind.id for kind in shared.kinds}
+    found: list[CommunityEntry] = []
+    items: list[object] = document["posts"]
+    for item in items[:_MOST]:
+        try:
+            entry = CommunityEntry.model_validate(item)
+        except ValidationError:
+            continue
+        entry.title = _plain(entry.title, 200).strip()
+        entry.author = _plain(entry.author, 39)
+        if (
+            not address.fullmatch(entry.url)
+            or entry.kind not in kinds
+            or entry.topic not in {"", *shared.topics}
+            or not entry.title
+            or not entry.date.tzinfo
+            or not entry.active.tzinfo
+        ):
+            continue
+        found.append(entry)
+    return sorted(found, key=lambda entry: entry.active, reverse=True)
+
+
+def download(shared: Words, transport: httpx.BaseTransport | None = None) -> list[CommunityEntry]:
+    """The whole list. The request says nothing about the person or what they study."""
+    url = (
+        f"https://raw.githubusercontent.com/{shared.repository}/"
+        f"{shared.published.branch}/{shared.published.file}"
+    )
+    content = bytearray()
+    try:
+        with (
+            httpx.Client(timeout=15, follow_redirects=False, transport=transport) as client,
+            client.stream("GET", url, headers={"User-Agent": "finthesis-studio"}) as response,
+        ):
+            if response.status_code == 404:
+                raise FinThesisError("There is no list of posts yet.")
+            if response.status_code != 200:
+                raise FinThesisError("GitHub did not give the list. Try again later.")
+            for part in response.iter_bytes():
+                content += part
+                if len(content) > _LARGEST:
+                    raise FinThesisError("The list of posts is too large to read.")
+    except httpx.HTTPError:
+        raise FinThesisError("GitHub cannot be reached. Check your connection.") from None
+    return read_list(bytes(content), shared)
+
+
+def saved(context: ApplicationContext) -> CommunitySaved | None:
+    """A broken or missing copy is the same as none: the next look replaces it."""
+    try:
+        path = shared_directory(context) / _POSTS
+        return CommunitySaved.model_validate_json(path.read_bytes())
+    except (OSError, ValueError):
+        return None
+
+
+def look(
+    context: ApplicationContext, transport: httpx.BaseTransport | None = None
+) -> CommunitySaved:
+    if not _kept(context).enabled:
+        raise FinThesisError("Looking for others is turned off.")
+    found = CommunitySaved(fetched=datetime.now(UTC), posts=download(words(), transport))
+    with _writing:
+        _write(context, _POSTS, found.model_dump_json())
+    return found
+
+
+def switch(context: ApplicationContext, enabled: bool) -> None:
+    with _writing:
+        kept = _kept(context)
+        kept.enabled = enabled
+        _write(context, _STATE, kept.model_dump_json(indent=2))
+
+
 def router(context: ApplicationContext) -> APIRouter:
     api = APIRouter(prefix="/community", tags=["community"])
     reader = my_rows.Reader(lambda: Store(context.paths))
@@ -364,6 +491,27 @@ def router(context: ApplicationContext) -> APIRouter:
         try:
             return CommunityState(words=words(), enabled=_kept(context).enabled)
         except (FinThesisError, OSError, json.JSONDecodeError) as error:
+            raise refuse(error) from None
+
+    @api.get("/posts")
+    def posts() -> CommunityPosts:
+        try:
+            return CommunityPosts(saved=saved(context) if _kept(context).enabled else None)
+        except (FinThesisError, OSError) as error:
+            raise refuse(error) from None
+
+    @api.post("/look")
+    def look_now() -> CommunityPosts:
+        try:
+            return CommunityPosts(saved=look(context))
+        except (FinThesisError, OSError) as error:
+            raise refuse(error) from None
+
+    @api.post("/switch", status_code=204)
+    def turn(body: CommunitySwitch) -> None:
+        try:
+            switch(context, body.enabled)
+        except (FinThesisError, OSError) as error:
             raise refuse(error) from None
 
     @api.get("/projects/{selector}")
