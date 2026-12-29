@@ -1,6 +1,8 @@
 """Helpers and coding agents: they give text, and never decide anything."""
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -363,3 +365,14 @@ def test_the_commands_show_no_answer_and_cannot_decide(
     for word in ("answer", "rate", "grade", "keep", "known"):
         with pytest.raises(SystemExit):
             main(["practice", word])
+
+
+def test_ft_works_where_what_practice_needs_is_missing() -> None:
+    """A command-line install has no Studio extra, and so no `fsrs`."""
+    script = (
+        "import sys; sys.modules['fsrs'] = None\n"
+        "from forge.cli.main import main\n"
+        "sys.exit(main(['practice', 'today']))\n"
+    )
+    done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    assert done.returncode == 2 and "Practice needs fsrs" in done.stderr + done.stdout, done.stderr

@@ -11,7 +11,6 @@ from pathlib import Path
 
 from forge.practice import inbox
 from forge.practice.errors import PracticeError
-from forge.practice.service import Practice
 
 
 def configure(parser: argparse.ArgumentParser) -> None:
@@ -34,6 +33,13 @@ def _read(name: str) -> str:
 
 
 def run(arguments: argparse.Namespace) -> int:
+    # Loaded here: every other command must work without what Practice needs.
+    try:
+        from forge.practice.service import Practice
+    except ModuleNotFoundError as error:
+        raise PracticeError(
+            f"Practice needs {error.name}. It is installed with Studio: update your install."
+        ) from error
     practice = Practice()
     action = arguments.practice_action
     result: dict[str, object]
