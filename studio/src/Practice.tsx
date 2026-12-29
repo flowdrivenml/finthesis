@@ -1,6 +1,8 @@
 /** A map of what you know, and a few questions a day. All on this computer. */
 import { useQuery } from "@tanstack/react-query";
 import { api, post, type Workspace } from "./api";
+import Helper from "./practice/Helper";
+import HelpersTab from "./practice/HelpersTab";
 import Known from "./practice/Known";
 import MyCards from "./practice/MyCards";
 import Question from "./practice/Question";
@@ -59,6 +61,8 @@ export default function Practice({ navigate }: Workspace) {
         <Subjects go={go} />
       ) : tab === "mine" ? (
         <MyCards go={go} />
+      ) : tab === "helpers" ? (
+        <HelpersTab />
       ) : card || of ? (
         <AskedNow
           card={card}
@@ -198,6 +202,7 @@ function TodayView() {
           >
             {data.hand.done ? t.didItDone : t.didIt}
           </button>
+          <Helper actions={["byhand"]} />
           {(hand.error || undo.error) && (
             <p role="alert">{(hand.error ?? undo.error)!.message}</p>
           )}

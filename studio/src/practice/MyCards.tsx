@@ -17,6 +17,7 @@ import {
   type Notes,
   type Subjects,
 } from "./model";
+import Inbox from "./Inbox";
 import StudyForm from "./StudyForm";
 import { stateName, t } from "./texts";
 
@@ -30,6 +31,7 @@ export default function MyCards({ go }: { go: Go }) {
   const line = useChange<boolean>((on) => ["/practice/paper-line", { on }]);
   return (
     <div className="pr-columns pr-known-columns">
+      <Inbox />
       <section className="panel pad stack">
         <h3>{t.newCard}</h3>
         <CardForm />

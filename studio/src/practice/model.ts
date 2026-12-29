@@ -20,6 +20,11 @@ export type Explained = Schema["PracticeExplained"];
 export type Studied = Schema["PracticeStudied"];
 export type Mentions = Schema["PracticeMentions"];
 export type Source = Schema["PracticeNoteFields"]["source"];
+export type Inbox = Schema["PracticeInbox"];
+export type Suggested = Schema["PracticeSuggested"];
+export type Helpers = Schema["PracticeHelpers"];
+export type Models = Schema["PracticeModels"];
+export type Help = Schema["PracticeHelp"];
 export type Go = (changes: Record<string, string>) => void;
 
 /** A change, after which everything Practice shows is read again. */

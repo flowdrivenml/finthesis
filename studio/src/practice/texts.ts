@@ -96,6 +96,7 @@ export const t = {
     known: "What I know",
     subjects: "Subjects",
     mine: "My cards",
+    helpers: "Helpers",
   },
   loading: "Opening your practice…",
 
@@ -271,4 +272,90 @@ export const t = {
         : `You know ${known}.`,
     ].join(" "),
   hideLine: "Do not show this",
+
+  waiting: "Waiting for you",
+  waitingNote:
+    "Suggested by someone else. Nothing here is asked until you keep it. Check each one: it can be wrong.",
+  suggestedBy: (who: string) => `From ${who}`,
+  similar: (other: string) => `Looks like a card you have: ${other}`,
+  keep: "Keep",
+  discard: "Discard",
+
+  localModel: "your local model",
+  askWho: (who: string) => `Ask ${who}`,
+  helperAction: {
+    explain: "Explain it another way",
+    comment: "Comment on my answer",
+    suggest: "Suggest cards like this",
+    byhand: "Suggest something else",
+  },
+  waitingFor: (who: string) => `Waiting for ${who}. You can go on without it.`,
+  from: (who: string) => `From ${who}. It can be wrong.`,
+  whatRight: "Right:",
+  whatMissing: "Missing:",
+  suggested: (count: number) =>
+    count === 1
+      ? "1 card is waiting for you under “My cards”."
+      : `${count} cards are waiting for you under “My cards”.`,
+  used: (sent: number, received: number) =>
+    `Used ${sent} tokens to send and ${received} to answer.`,
+
+  helper: "Helper",
+  helperNote:
+    "Everything in Practice works without one. You always answer first, and a helper never grades, keeps a card or marks anything as known.",
+  helperKind: {
+    none: "None",
+    ollama: "A model on this computer (Ollama)",
+    other: "A company’s model, with my key",
+  },
+  localNote:
+    "Nothing leaves this computer. Studio talks only to Ollama here, and never downloads a model.",
+  port: "Port",
+  lookModels: "Look for models",
+  useModel: "Use",
+  chosenModel: (name: string) => `Chosen: ${name}`,
+  noModels:
+    "Ollama has no model on this computer. To get one, run “ollama pull” with its name yourself. Models are often several gigabytes.",
+  leftOut: (count: number) =>
+    count === 1
+      ? "1 model is not offered, because it runs on Ollama’s servers."
+      : `${count} models are not offered, because they run on Ollama’s servers.`,
+  address: "Address",
+  modelName: "Model name",
+  keyFor: (company: string) => `Your key for ${company}`,
+  keyKept: "It is kept in your system’s password store, never in a file.",
+  keyForgotten:
+    "No system password store was found. The key is forgotten when Studio closes.",
+  saveKey: "Save the key",
+  removeKey: "Remove the key",
+  hasKey: "A key is saved.",
+  goesTo: (company: string) => `The text you select goes to ${company}.`,
+  goesMore:
+    "When you ask about a card, the card and your answer go there too. Nothing is sent until you press a button.",
+  agree: "I agree",
+  agreed: "You agreed.",
+  mayDo: "What it may do",
+  may: {
+    explain: "Explain things another way, after you answered",
+    comment: "Comment on your answer, without a grade",
+    suggest: "Suggest new cards, which wait for your yes",
+    byhand: "Suggest something to do by hand",
+  },
+
+  agents: "Coding agents",
+  agentsNote:
+    "Claude Code, Codex and others can suggest cards with the ft command. There is no command to answer, grade or keep a card.",
+  agentsSends: "A coding agent sends what it reads to its own company.",
+  agentPrompt:
+    "Look at what we did today. Suggest at most five things I should know myself, not only you. Read `ft practice guide` first. One idea per card, in plain English. Send them with `ft practice suggest`. Do not answer or grade anything for me.",
+  copyPrompt: "Copy a prompt",
+  copied: "Copied.",
+  copyFailed: "Could not copy. Select the text above instead.",
 } as const;
+
+export const gigabytes = (bytes: number) =>
+  new Intl.NumberFormat(LOCALE, {
+    style: "unit",
+    unit: "gigabyte",
+    maximumFractionDigits: 1,
+  }).format(bytes / 1e9);

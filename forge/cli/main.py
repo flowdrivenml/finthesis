@@ -43,6 +43,8 @@ from forge.cli.commands.markets import configure as configure_markets
 from forge.cli.commands.merge import configure as configure_merge
 from forge.cli.commands.normalization import configure as configure_normalization
 from forge.cli.commands.pipeline import configure as configure_pipeline
+from forge.cli.commands.practice import configure as configure_practice
+from forge.cli.commands.practice import run as run_practice
 from forge.cli.commands.recipe_deletion import configure_delete
 from forge.cli.commands.registration import configure as configure_registration
 from forge.cli.commands.research import configure as configure_research
@@ -131,6 +133,9 @@ def build_parser() -> HelpParser:
     configure_research(commands.add_parser("research", help="Manage local research projects."))
     configure_template(commands.add_parser("template", help="Manage local notebook templates."))
     configure_environments(commands.add_parser("env", help="Manage isolated Python environments."))
+    configure_practice(
+        commands.add_parser("practice", help="Suggest cards to Practice. Never answers for you.")
+    )
     configure_instruments(
         commands.add_parser("instruments", help="The list of everything that can be traded.")
     )
@@ -402,6 +407,9 @@ def _dispatch(
                 testing=arguments.testing,
                 as_json=arguments.as_json,
             )
+        # The person's own file: no workspace or database is needed.
+        if arguments.command == "practice":
+            return run_practice(arguments)
         context = context or build_context(
             project_root=arguments.project_root,
             config_file=arguments.config_file,

@@ -22,7 +22,7 @@ from typing import Any, cast
 
 from fsrs import Card as Memory
 
-from . import cards, notes, numbers, schedule, states, transfer
+from . import cards, inbox, notes, numbers, schedule, states, transfer
 from .cards import SUBJECTS, Card
 from .errors import PracticeError
 from .models import (
@@ -36,6 +36,7 @@ from .models import (
     PracticeIdeaFields,
     PracticeIdeas,
     PracticeImported,
+    PracticeInbox,
     PracticeItem,
     PracticeMentions,
     PracticeMine,
@@ -51,6 +52,7 @@ from .models import (
     PracticeSubject,
     PracticeSubjectCard,
     PracticeSubjects,
+    PracticeSuggested,
     PracticeToday,
     PracticeUse,
     PracticeWhy,
@@ -88,6 +90,12 @@ def _bare(formula: str) -> str:
 
 def _now() -> datetime:
     return datetime.now().astimezone()
+
+
+@dataclass(frozen=True)
+class Shown:
+    material: dict[str, Any]
+    subject: str
 
 
 @dataclass
@@ -207,6 +215,14 @@ class Practice:
 
     def _off(self, db: sqlite3.Connection) -> set[str]:
         return set(json.loads(self._setting(db, "subjects_off", "[]")))
+
+    def setting(self, key: str, default: str) -> str:
+        with self.store.open() as db:
+            return self._setting(db, key, default)
+
+    def set_setting(self, key: str, value: str) -> None:
+        with self.store.open(write=True) as db:
+            self._set(db, key, value)
 
     # Schedule: a saved result of the history, rebuilt whenever it may be stale
 
@@ -1011,6 +1027,154 @@ class Practice:
 
     def remove_note(self, identity: str) -> None:
         self._notes.remove(identity)
+
+    # Suggested by someone else
+
+    def _questions(self, view: _View) -> list[str]:
+        return [c.question for c in view.cards() if c.kind not in ("word", "number") and c.question]
+
+    def suggest(self, suggestions: list[inbox.Suggestion], origin: str) -> int:
+        """Only into the waiting list. Nothing here is asked until the person keeps it."""
+        with self.store.open(write=True) as db:
+            return inbox.add(db, suggestions, origin, self._stamp())
+
+    def inbox(self) -> PracticeInbox:
+        with self.store.open() as db:
+            view = _View(db, self.deck)
+            others = self._questions(view)
+            result: list[PracticeSuggested] = []
+            for identity, text, origin in db.execute(
+                "SELECT id, data, origin FROM waiting ORDER BY id"
+            ).fetchall():
+                data = json.loads(text)
+                result.append(
+                    PracticeSuggested(
+                        id=identity,
+                        origin=origin,
+                        similar=inbox.similar(data["question"], others),
+                        **data,
+                    )
+                )
+                others.append(data["question"])
+            return PracticeInbox(cards=result)
+
+    def keep(self, identity: int, fields: PracticeCardFields) -> str:
+        """The person's yes, with the text as they left it."""
+        name = _short(fields.question)
+        card = "u" + uuid.uuid4().hex[:16]
+        with self.store.open(write=True) as db:
+            row = db.execute("SELECT origin FROM waiting WHERE id=?", (identity,)).fetchone()
+            if not row:
+                raise Moved("This card was already kept or discarded.")
+            data = self._fields(
+                _View(db, self.deck),
+                card,
+                PracticeIdeaFields(
+                    name=name,
+                    subject=fields.subject,
+                    question=fields.question,
+                    words=fields.answer,
+                    link=fields.link,
+                    met_kind="agent",
+                    met=row[0],
+                ),
+            )
+            self._write(db, card, data, self._today().isoformat())
+            db.execute("DELETE FROM waiting WHERE id=?", (identity,))
+        return card
+
+    def discard(self, identity: int) -> None:
+        with self.store.open(write=True) as db:
+            db.execute("DELETE FROM waiting WHERE id=?", (identity,))
+
+    # What a helper or a coding agent may be told
+
+    def answered(self, card_id: str, turn: int) -> Shown:
+        """This card and the person's answer, only once they have given it."""
+        with self.store.open() as db:
+            view = _View(db, self.deck)
+            card = view.card(card_id)
+            attempt = db.execute(
+                "SELECT response, correct, gave_up FROM attempt WHERE card=? AND turn=?",
+                (card.id, turn),
+            ).fetchone()
+            if not attempt:
+                raise PracticeError("Answer first. A helper comes after your answer.")
+            question = self._question(view, card)
+            if question.turn != turn:
+                # Rated already: the same question as it was then.
+                if card.kind == "number":
+                    problem = self._problem(card, turn)
+                    question.question = card.question.format(**problem.values)
+                question.options = [card.options[i] for i in self._order(card, turn)]
+            reveal = self._reveal(view, card, turn, *attempt)
+            response = reveal.response
+            if card.kind in ("code", "mistake") and response.isdigit():
+                shown = question.options if card.kind == "code" else list(card.lines)
+                response = shown[int(response)]
+            material: dict[str, Any] = {
+                "question": question.question,
+                "formula": card.formula,
+                "code": card.code or "\n".join(card.lines),
+                "answer of the card": reveal.answer,
+                "note of the card": reveal.more,
+                "answer of the person": response or "I do not know",
+            }
+            if card.kind == "mistake":
+                material["answer of the card"] = card.lines[card.right] + " is the wrong line."
+            return Shown({k: v for k, v in material.items() if v}, view.idea(card.idea).subject)
+
+    def known_names(self, most: int) -> list[str]:
+        with self.store.open(write=True) as db:
+            view = _View(db, self.deck)
+            return [
+                view.ideas[i].name
+                for i, judged in self._judged(view).items()
+                if judged.state in ("known", "used") and view.ideas[i].builtin
+            ][:most]
+
+    def subject_names(self) -> list[str]:
+        with self.store.open() as db:
+            off = self._off(db)
+        return [name for identity, name in SUBJECTS.items() if identity not in off]
+
+    def agent_today(self) -> dict[str, Any]:
+        """Counts only: no question, no answer."""
+        counts: dict[str, int] = {}
+        if self.store.exists():
+            with self.store.open(write=True) as db:
+                view = _View(db, self.deck)
+                done = self._done_today(db)
+                for identity in self._plan(view):
+                    card = view.card(identity)
+                    if identity not in done and not self._paused(view, card):
+                        subject = view.idea(card.idea).subject
+                        counts[subject] = counts.get(subject, 0) + 1
+        return {
+            "day": self._today().isoformat(),
+            "waiting": sum(counts.values()),
+            "by_subject": counts,
+        }
+
+    def agent_weak(self, most: int = 15) -> dict[str, Any]:
+        """Often forgotten, by subject and title. Titles of the person's own ideas stay here."""
+        found: list[dict[str, Any]] = []
+        if self.store.exists():
+            with self.store.open(write=True) as db:
+                view = _View(db, self.deck)
+                forgot: dict[str, int] = {}
+                for (idea,) in db.execute(
+                    f"SELECT idea FROM answer WHERE rating='forgot' AND {_EFFECTIVE}"
+                ):
+                    target = view.resolve(idea)
+                    forgot[target] = forgot.get(target, 0) + 1
+                for identity, times in sorted(forgot.items(), key=lambda i: (-i[1], i[0])):
+                    idea = view.ideas.get(identity)
+                    if idea and idea.builtin and identity not in view.removed:
+                        found.append(
+                            {"subject": idea.subject, "title": idea.name, "forgotten": times}
+                        )
+        return {"often_forgotten": found[:most]}
 
     # Out and in
 

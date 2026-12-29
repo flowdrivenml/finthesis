@@ -260,3 +260,60 @@ class PracticeImported(BaseModel):
     answers: int = 0
     notes: int = 0
     answers_total: int = 0
+
+
+class PracticeSuggested(BaseModel):
+    """A card someone else suggested, waiting for the person's yes."""
+
+    id: int
+    origin: str
+    question: str
+    answer: str
+    more: str
+    subject: str
+    similar: str  # a question that asks nearly the same, if there is one
+
+
+class PracticeInbox(BaseModel):
+    cards: list[PracticeSuggested]
+
+
+class PracticeHelperChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    kind: Literal["", "ollama", "other"] = ""
+    port: int = Field(default=11434, ge=1, le=65535)
+    model: str = Field(default="", max_length=200)
+    address: str = Field(default="", max_length=300)
+    other_model: str = Field(default="", max_length=200)
+    suggest: bool = False
+    explain: bool = False
+    comment: bool = False
+    byhand: bool = False
+
+
+class PracticeHelpers(PracticeHelperChoice):
+    model_config = ConfigDict(extra="ignore")
+    company: str = ""
+    agreed: bool = False
+    has_key: bool = False
+    keeps_keys: bool = True
+
+
+class PracticeModel(BaseModel):
+    name: str
+    size: int
+
+
+class PracticeModels(BaseModel):
+    models: list[PracticeModel]
+    left_out: int  # they run on Ollama's servers
+
+
+class PracticeHelp(BaseModel):
+    who: str
+    text: str = ""
+    right: str = ""
+    missing: str = ""
+    added: int = 0
+    tokens_in: int = 0
+    tokens_out: int = 0

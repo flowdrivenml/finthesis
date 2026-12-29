@@ -18,7 +18,7 @@ from tempfile import TemporaryDirectory
 
 from .errors import PracticeError
 
-VERSION = 2
+VERSION = 3
 # Each step takes a file from the version before it. Never edit a shipped step.
 _STEPS: dict[int, str] = {
     1: """
@@ -50,6 +50,12 @@ _STEPS: dict[int, str] = {
     """,
     2: """
     ALTER TABLE answer ADD COLUMN via TEXT NOT NULL DEFAULT ''
+    """,
+    3: """
+    CREATE TABLE waiting (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        data TEXT NOT NULL, origin TEXT NOT NULL, at TEXT NOT NULL
+    )
     """,
 }
 

@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { post } from "../api";
 import type { Explained } from "./model";
+import Helper, { useHelpers } from "./Helper";
 import StudyForm, { type Piece } from "./StudyForm";
 import { stateName, t } from "./texts";
 import "./SelectionMenu.css";
@@ -60,6 +61,8 @@ export default function SelectionMenu({
   const held = useRef(false);
   held.current = mode !== "menu";
   const client = useQueryClient();
+  // Read only once something is selected.
+  const helpers = useHelpers(chosen !== null).data;
   const note = useMutation({
     mutationFn: (piece: Chosen) =>
       post("/practice/notes", {
@@ -189,6 +192,20 @@ export default function SelectionMenu({
           ))}
           {explain.data.found.length > 0 && (
             <p className="muted">{t.explainNoHelper}</p>
+          )}
+          {helpers && !(helpers.kind && helpers.explain) ? (
+            <button
+              className="pr-quiet"
+              onClick={() => go("/practice?tab=helpers")}
+            >
+              {t.chooseHelper}
+            </button>
+          ) : (
+            <Helper
+              key={chosen.text}
+              actions={["selection"]}
+              text={chosen.text}
+            />
           )}
         </div>
       )}

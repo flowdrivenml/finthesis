@@ -10,14 +10,20 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from forge.practice.errors import PracticeError
+from forge.practice.helpers import Action, Helpers
 from forge.practice.models import (
     PracticeCardFields,
     PracticeExplained,
+    PracticeHelp,
+    PracticeHelperChoice,
+    PracticeHelpers,
     PracticeIdea,
     PracticeIdeaFields,
     PracticeIdeas,
     PracticeImported,
+    PracticeInbox,
     PracticeMentions,
+    PracticeModels,
     PracticeMyCards,
     PracticeNoteFields,
     PracticeNotes,
@@ -80,8 +86,25 @@ class PracticeImport(_Body):
     content: str = Field(max_length=30 * 1024**2)
 
 
-def router(practice: Practice) -> APIRouter:
+class PracticeAskHelper(_Body):
+    action: Action
+    card: str = Field(default="", max_length=80)
+    turn: int = Field(default=0, ge=0)
+    text: str = Field(default="", max_length=20_000)
+
+
+class PracticePort(_Body):
+    port: int = Field(ge=1, le=65535)
+
+
+class PracticeKey(_Body):
+    # No limits here: a rejected value must never come back in an error.
+    key: str
+
+
+def router(practice: Practice, helpers: Helpers | None = None) -> APIRouter:
     api = APIRouter(prefix="/practice")
+    chosen = helpers or Helpers(practice)
 
     def safely[Result](work: Callable[[], Result]) -> Result:
         # Not 409: Studio reads that as a question about the database.
@@ -224,6 +247,48 @@ def router(practice: Practice) -> APIRouter:
     @api.post("/notes/{identity}/remove")
     def remove_note(identity: str) -> None:
         safely(lambda: practice.remove_note(identity))
+
+    @api.get("/inbox")
+    def inbox() -> PracticeInbox:
+        return safely(practice.inbox)
+
+    @api.post("/inbox/{identity}/keep")
+    def keep(identity: int, body: PracticeCardFields) -> PracticeAdded:
+        return safely(lambda: PracticeAdded(id=practice.keep(identity, body)))
+
+    @api.post("/inbox/{identity}/discard")
+    def discard(identity: int) -> None:
+        safely(lambda: practice.discard(identity))
+
+    @api.get("/helpers")
+    def helper_state() -> PracticeHelpers:
+        return safely(chosen.state)
+
+    @api.post("/helpers")
+    def choose(body: PracticeHelperChoice) -> None:
+        safely(lambda: chosen.choose(body))
+
+    @api.post("/helpers/models")
+    def models(body: PracticePort) -> PracticeModels:
+        return safely(lambda: chosen.models(body.port))
+
+    @api.post("/helpers/agree")
+    def agree() -> None:
+        safely(chosen.agree)
+
+    @api.post("/helpers/key")
+    def save_key(body: PracticeKey) -> None:
+        safely(lambda: chosen.save_key(body.key))
+
+    @api.post("/helpers/forget-key")
+    def forget_key() -> None:
+        safely(chosen.forget_key)
+
+    @api.post("/helpers/ask")
+    def helper_ask(body: PracticeAskHelper) -> PracticeHelp:
+        return safely(
+            lambda: chosen.ask(body.action, card=body.card, turn=body.turn, text=body.text)
+        )
 
     @api.get("/export")
     def export() -> Response:

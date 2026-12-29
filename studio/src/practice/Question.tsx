@@ -5,6 +5,7 @@ import { ExternalLink } from "lucide-react";
 import { post } from "../api";
 import type { components } from "../schema";
 import { Formula } from "./Formula";
+import Helper from "./Helper";
 import { useChange, type Question as Asked } from "./model";
 import { ratingName, t } from "./texts";
 
@@ -217,6 +218,15 @@ export default function Question({
               </button>
             ))}
           </div>
+          <Helper
+            actions={
+              reveal.gave_up
+                ? ["explain", "suggest"]
+                : ["explain", "comment", "suggest"]
+            }
+            card={current.card}
+            turn={current.turn}
+          />
         </>
       )}
     </section>
