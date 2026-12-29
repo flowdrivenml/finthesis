@@ -18,7 +18,6 @@ from forge.startup.context import ApplicationContext
 DESCRIPTION = """\
 Run a program of a project: a folder with a finthesis.toml. Give its name, or
 run this inside its folder. The run is kept, and Studio shows it in the same list.
-This is not `ft runs`, which lists the data pipeline's executions.
 """
 
 
