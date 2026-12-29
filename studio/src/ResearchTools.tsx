@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
-import { post, request, type Project } from "./api";
+import { post, type Project } from "./api";
 
 export function ImportTemplate({ project }: { project: Project }) {
   const client = useQueryClient();
@@ -93,13 +93,7 @@ export function ImportTemplate({ project }: { project: Project }) {
   );
 }
 
-export function ResearchTools({
-  project,
-  navigate,
-}: {
-  project?: Project;
-  navigate: (path: string) => void;
-}) {
+export function ResearchTools({ project }: { project?: Project }) {
   const [open, setOpen] = useState(false);
   return (
     <details

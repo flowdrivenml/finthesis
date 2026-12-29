@@ -1,7 +1,6 @@
 import { useImperativeHandle, useState, type Ref } from "react";
 import { PinButton } from "../PinButton";
-import { useQuery } from "@tanstack/react-query";
-import { api, type Workspace } from "../api";
+import { type Workspace } from "../api";
 import { ChangeCover } from "../covers/ChangeCover";
 import { Cover } from "../covers/Cover";
 import { lookFor } from "../covers/look.ts";
@@ -10,10 +9,8 @@ import { useLab } from "../lab";
 import { editedOn, notebookTitle, projectTitle } from "../names";
 import { NotebookActions } from "../NotebookActions";
 import { label, type notebookList } from "../notebooks";
-import type { components } from "../schema";
 import { SavedOutputs } from "./SavedOutputs";
 
-type Schema = components["schemas"];
 export type Entry = ReturnType<typeof notebookList>[number];
 type Panel = "edit" | "duplicate";
 
@@ -36,14 +33,6 @@ export function SelectedNotebook({
       : undefined,
   );
   const [covering, cover] = useState(false);
-  const inspection = useQuery({
-    queryKey: ["notebook", project.id, file],
-    queryFn: ({ signal }) =>
-      api<Schema["Inspection"]>(
-        "/projects/" + project.id + "/notebook?file=" + item.name,
-        signal,
-      ),
-  });
   const marimo = editor === "marimo";
   // JupyterLab runs one server per project. It serves the last opened file.
   const server = lab.status?.state === "ready" ? lab.status : undefined;

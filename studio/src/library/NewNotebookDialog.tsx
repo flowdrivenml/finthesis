@@ -140,8 +140,7 @@ export function NewNotebookDialog({
             </Dialog.Close>
           </div>
           <Dialog.Description className="muted">
-            A new notebook has no reviewed data attached. For exact data inputs,
-            choose Use in Research in Datasets.
+            Read your data in it by the name shown in My data.
           </Dialog.Description>
           <form
             className="stack"

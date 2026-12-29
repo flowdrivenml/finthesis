@@ -187,7 +187,7 @@ export default function Notebooks(workspace: Workspace) {
               <p>
                 {filtered
                   ? "No notebooks match these filters."
-                  : "No notebooks yet. Create one, or choose Use in Research in Datasets."}
+                  : "No notebooks yet. Create one, or start from a template."}
               </p>
               {filtered && (
                 <button

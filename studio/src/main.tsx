@@ -46,7 +46,6 @@ const SELECTABLE = [
   "templates",
   "apps",
 ];
-// These keep files of their own and work without the registry.
 // Every cover drawing on one page, to look them over. Not in any menu.
 const CoverGallery = lazy(() => import("./covers/Gallery"));
 const client = new QueryClient({

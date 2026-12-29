@@ -176,15 +176,15 @@ export function UseDialog({
                 </label>
               ))}
               <p className="muted">
-                To start from a registered dataset, open{" "}
+                Read your own data in the notebook by the name shown in{" "}
                 <button
                   type="button"
                   className="tpl-link"
-                  onClick={() => navigate("/datasets")}
+                  onClick={() => navigate("/my-data")}
                 >
-                  Datasets
-                </button>{" "}
-                and choose Use in Research.
+                  My data
+                </button>
+                .
               </p>
               {create.error && (
                 <p role="alert">
