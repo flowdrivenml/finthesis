@@ -93,55 +93,6 @@ export function ImportTemplate({ project }: { project: Project }) {
   );
 }
 
-function Replay({ navigate }: { navigate: (path: string) => void }) {
-  const [target, setTarget] = useState("spectra");
-  const [file, setFile] = useState<File>();
-  const run = useMutation({
-    mutationFn: () =>
-      request<{ id: string }>("/research/replay?target=" + target, {
-        method: "POST",
-        headers: {
-          "X-FinThesis": "studio",
-          "Content-Type": "application/octet-stream",
-        },
-        body: file,
-      }),
-    onSuccess: ({ id }) => navigate("/runs?operation=" + id),
-  });
-  return (
-    <form
-      className="panel pad stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-        run.mutate();
-      }}
-    >
-      <h3>Offline replay</h3>
-      <label>
-        Managed Engine
-        <select value={target} onChange={(e) => setTarget(e.target.value)}>
-          <option value="spectra">Spectra</option>
-          <option value="paper">Paper</option>
-        </select>
-      </label>
-      <label>
-        Version 1 workload
-        <input
-          required
-          type="file"
-          accept=".json"
-          onChange={(e) => setFile(e.target.files?.[0])}
-        />
-      </label>
-      <p className="muted">
-        Run a local JSON workload with integer units. Inspect the receipt in
-        Runs.
-      </p>
-      {run.error && <p role="alert">{run.error.message}</p>}
-      <button disabled={!file || run.isPending}>Run local replay</button>
-    </form>
-  );
-}
 
 export function ResearchTools({
   project,
@@ -160,7 +111,6 @@ export function ResearchTools({
       {open && (
         <div className="grid gap-3 pt-3 lg:grid-cols-2 items-start">
           {project && <ImportTemplate key={project.id} project={project} />}
-          <Replay navigate={navigate} />
         </div>
       )}
     </details>

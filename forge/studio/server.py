@@ -19,11 +19,12 @@ from urllib.parse import urlsplit
 
 import uvicorn
 
+from forge.shared.database import old_registry
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import OwnershipConflictError, acquire_file_lock
 from forge.startup.context import ApplicationContext
 from forge.studio import lifecycle, recovery
-from forge.studio.app import ASSETS, create_app, registry
+from forge.studio.app import ASSETS, create_app
 from forge.studio.session import Session, open_or_print, private_directory, wait_for_start
 
 
@@ -37,7 +38,7 @@ def identity(context: ApplicationContext) -> bytes:
         sys.prefix,
         os.environ.get("FINTHESIS_DATA_ROOTS"),
         os.environ.get("FINTHESIS_RECORDING_ROOTS"),
-        registry(context),
+        old_registry.identity(context.paths.root, testing=context.testing),
     )
     return hashlib.sha256(repr(parts).encode()).digest()
 
@@ -110,7 +111,8 @@ def unavailable(folder: Path, context: ApplicationContext, *, answered: bool) ->
         started = record.get("registry")
         cause = (
             "Registry mismatch: the running Studio uses a different registry."
-            if started and started != registry(context)
+            if started
+            and started != old_registry.identity(context.paths.root, testing=context.testing)
             else "Configuration mismatch: the running Studio was started with different "
             "settings, data roots or installation."
         )
@@ -257,7 +259,7 @@ async def serve(
                 environment="testing" if context.testing else "production",
                 project_root=context.paths.root,
                 data_root=context.paths.data_root,
-                registry=registry(context),
+                registry=old_registry.identity(context.paths.root, testing=context.testing),
                 primary=True if ready is None else False if stoppable else None,
             )
 

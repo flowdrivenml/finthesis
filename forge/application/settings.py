@@ -1,15 +1,20 @@
 """Pydantic field discovery and TOML round-tripping for Forge settings."""
 
+from collections.abc import Mapping
+from typing import cast
+
 import tomlkit
 from tomlkit.container import Container, OutOfOrderTableProxy
 from tomlkit.items import InlineTable, Table
 
-from forge.application.controller import document
 from forge.shared.config.models import AppSettings
 from forge.shared.config.toml import configuration_item
 from forge.shared.errors import FinThesisError
 
 UNITS = {"http.timeout_seconds": "seconds", "http.requests_per_second": "requests per second"}
+
+def document(value: object) -> Mapping[str, object]:
+    return cast(Mapping[str, object], value) if isinstance(value, dict) else {}
 
 
 def application_fields(settings: AppSettings) -> list[dict[str, object]]:

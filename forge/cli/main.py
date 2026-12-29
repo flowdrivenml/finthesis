@@ -26,7 +26,6 @@ from forge.cli.commands.run import configure as configure_run
 from forge.cli.commands.studio import configure as configure_studio
 from forge.cli.commands.template import configure as configure_template
 from forge.cli.help import HelpParser
-from forge.cli.monitor import validate_monitor
 from forge.shared.database.connection import database_environment
 from forge.shared.errors import FinThesisError
 from forge.shared.terminal.console import create_console
@@ -250,7 +249,6 @@ def _dispatch(
             testing=arguments.testing,
         )
 
-        validate_monitor(arguments, context)
         if arguments.service_handler is not None:
             return arguments.service_handler(arguments, context)
 

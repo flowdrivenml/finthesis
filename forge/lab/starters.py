@@ -152,29 +152,23 @@ class Starter:
 STARTERS = {
     "market-microstructure": Starter(
         "Market microstructure",
-        "Data quality, book depth, spread by hour and trade flow.",
+        "Spread by hour, to build the rest on.",
         (
-            ("data_quality", "quality"),
-            ("book_depth", "depth"),
             ("spread_by_hour", _SPREAD),
-            ("trade_flow", "trades"),
         ),
     ),
     "basis-and-carry": Starter(
         "Basis and carry",
-        "Price alignment, basis and funding.",
+        "Basis and funding.",
         (
-            ("price_alignment", "cross-exchange"),
             ("basis", _BASIS),
             ("funding", _FUNDING),
         ),
     ),
     "execution-cost": Starter(
         "Execution cost",
-        "Trade sizes, book depth and an impact curve.",
+        "An impact curve for one book snapshot.",
         (
-            ("trade_sizes", "trades"),
-            ("book_depth", "depth"),
             ("impact_curve", _IMPACT),
         ),
     ),

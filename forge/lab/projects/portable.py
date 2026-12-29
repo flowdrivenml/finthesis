@@ -56,6 +56,19 @@ def imports(text: str) -> list[str]:
     return sorted(names - sys.stdlib_module_names)
 
 
+# What notebooks made with the old storage began with. Publishing one as a
+# template replaces it, so nothing keeps reading the old way.
+_OLD_BINDING = """@app.cell
+async def _():
+    from forge.lab.handoff import reopen as _reopen
+
+    research_project, research_inputs = await _reopen(
+$selection
+    )
+    return research_inputs, research_project
+"""
+
+
 def _same_cell(node: ast.AST, code: str) -> bool:
     return ast.dump(node) == ast.dump(ast.parse(code).body[0])
 
@@ -84,7 +97,7 @@ def native(source: bytes, *, rebind: bool = False) -> str:
     try:
         if not editors.marimo_source(source):
             raise FinThesisError("Choose a native marimo app with at least one notebook cell.")
-        return _rewrite(source.decode(), _PROJECT, "", "", {}, None, rebind)
+        return _rewrite(source.decode(), _PROJECT, "", "", {}, rebind)
     except (SyntaxError, ValueError, RecursionError) as exc:
         raise FinThesisError("Invalid marimo notebook source.") from exc
 
@@ -95,12 +108,11 @@ def render(
     reference: str,
     fingerprint: str,
     parameters: dict[str, Scalar],
-    selection: str | None,
     *,
     bound: Collection[str] = (),
 ) -> str:
     return _rewrite(
-        native(source), project, reference, fingerprint, parameters, selection, False, bound
+        native(source), project, reference, fingerprint, parameters, False, bound
     )
 
 
@@ -110,7 +122,6 @@ def _rewrite(
     reference: str,
     fingerprint: str,
     parameters: dict[str, Scalar],
-    selection: str | None,
     rebind: bool,
     literal_names: Collection[str] = (),
 ) -> str:
@@ -118,13 +129,7 @@ def _rewrite(
     tree = ast.parse(source)
     lines = source.splitlines(keepends=True)
     changes: list[tuple[int, int, str]] = []
-    bound = (
-        Template(reactive.BOUND).substitute(
-            selection=reactive.selection_literal(selection, indent=8)
-        )
-        if selection
-        else _setup(project)
-    )
+    bound = _setup(project)
     setup = False
     metadata = False
     for cell in tree.body:
@@ -166,8 +171,8 @@ def _rewrite(
                     raise FinThesisError("Separate custom code from the project setup cell.")
             elif ast.unparse(expr.func) == "_reopen":
                 if not rebind:
-                    raise FinThesisError("Replace the reviewed data binding before publishing.")
-                expected = Template(reactive.BOUND).substitute(selection=repr(literal))
+                    raise FinThesisError("Remove the old data cell before publishing.")
+                expected = Template(_OLD_BINDING).substitute(selection=repr(literal))
                 if not _same_cell(cell, expected):
                     raise FinThesisError("Separate custom code from the reviewed data cell.")
             else:
@@ -180,17 +185,6 @@ def _rewrite(
             )
     if project != _PROJECT:
         inserts: list[str] = []
-        if not setup and selection:
-            if any(
-                isinstance(n, ast.Name)
-                and n.id in ("research_inputs", "research_project")
-                and isinstance(n.ctx, ast.Store)
-                for n in ast.walk(tree)
-            ):
-                raise FinThesisError(
-                    "Use free research_inputs and research_project names to bind data."
-                )
-            inserts.append(bound)
         assignments = {k: v for k, v in parameters.items() if k not in literal_names}
         if assignments and not metadata:
             assignment = "\n".join(f"    {k} = {v!r}" for k, v in assignments.items())

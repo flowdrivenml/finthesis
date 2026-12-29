@@ -101,16 +101,6 @@ export function SelectedNotebook({
           </dd>
           <dt>Last edited</dt>
           <dd>{editedOn(item.modified)}</dd>
-          {!!inspection.data?.inputs.length && (
-            <>
-              <dt>Reviewed data</dt>
-              <dd className="mono">
-                {inspection.data.inputs.map((input) => (
-                  <div key={input}>{input}</div>
-                ))}
-              </dd>
-            </>
-          )}
         </dl>
         <SavedOutputs project={project.id} file={file} />
         {lab.error && <p role="alert">{lab.error.message}</p>}

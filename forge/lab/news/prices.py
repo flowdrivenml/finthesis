@@ -1,8 +1,9 @@
-"""Candles and price moves from the reader's own trade datasets. Nothing is downloaded."""
+"""Candles and price moves from the trades in My data. Nothing is downloaded."""
 
 from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from importlib import import_module
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
@@ -25,28 +26,40 @@ class Candle(BaseModel):
 
 
 def local_trades(root: str | None = None, data_root: str | None = None) -> Trades:
-    """Trades in the datasets on this computer, one exchange series at a time."""
+    """Trades in My data, one source at a time."""
 
     def read(symbol: str, start: int, end: int) -> Iterable[tuple[str, Any]]:
-        from forge.datasets.catalog import MarketData
+        from forge.datastore import data
+        from forge.datastore.store import Store
+        from forge.shared.errors import FinThesisError
+        from forge.shared.paths import ProjectPaths
 
-        found = (
-            MarketData(root=root, data_root=data_root)
-            .discover()
-            .find(data_type="trades", symbol=symbol, start=start, end=end)
+        pl: Any = import_module("polars")
+        paths = ProjectPaths.resolve(
+            root=Path(root) if root else None,
+            data_root=Path(data_root) if data_root else None,
         )
-        for dataset in found:
-            exchanges = {
-                str((stream.identity or {}).get("exchange", ""))
-                for stream in dataset.streams_by_key
-                if stream.kind == "trades" and (stream.identity or {}).get("symbol") == symbol
-            }
-            for exchange in sorted(exchanges):
-                rows = dataset.trades(symbol=symbol, exchange=exchange)
-                for batch in rows.batches(
-                    columns=["event_timestamp_ns", "price"], start=start, end=end
-                ):
-                    yield exchange, batch
+        store = Store(paths)
+        for kind, name in store.names():
+            if kind != "canonical":
+                continue
+            try:
+                dataset = store.load(name, kind)
+                ids = [market.id for market in dataset.markets if market.symbol == symbol]
+                if dataset.type != "trades" or not ids:
+                    continue
+                rows = (
+                    data(name, start=start, end=end, paths=paths)
+                    .filter(pl.col("market").is_in(ids))
+                    .select(
+                        pl.col("event_time").cast(pl.Int64).alias("event_timestamp_ns"), "price"
+                    )
+                    .collect()
+                )
+            except (FinThesisError, OSError):
+                # One unreadable dataset does not hide the others.
+                continue
+            yield dataset.source, rows.to_arrow()
 
     return read
 

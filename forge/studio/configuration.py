@@ -119,7 +119,7 @@ def data_roots(context: ApplicationContext) -> dict[str, str]:
 
 
 def allowed(draft: ConfigurationDraft, field: dict[str, Any]) -> bool:
-    if draft.component == "application" and field["path"] == "storage.data_root":
+    if field["path"] == "storage.data_root":
         return (
             draft.path == draft.context.paths.settings_file
             and editable(field)
@@ -195,7 +195,7 @@ def describe(draft: ConfigurationDraft, field: dict[str, Any], version: str) -> 
 
 
 def current(context: ApplicationContext, section: Section) -> tuple[ConfigurationDraft, str]:
-    draft = ConfigurationDraft(context, section)
+    draft = ConfigurationDraft(context)
     if draft.checked is None or len(draft.initial) > 1_048_576:
         raise HTTPException(409, "Cannot validate this file. Check the TOML and installed Engine.")
     # Include inherited effective settings in the displayed version.
@@ -250,8 +250,6 @@ def router(context: ApplicationContext) -> APIRouter:
                     value = location
                 draft.patch(field, value)
             change = draft.preview()
-            if not isinstance(change, ApplicationChange):
-                raise HTTPException(422, "Only application settings can be changed here.")
             changed = change.fields
             if {item["path"] for item in changed} != set(originals):
                 raise HTTPException(422, "Review only fields with a change. Check linked settings.")
@@ -298,7 +296,7 @@ def router(context: ApplicationContext) -> APIRouter:
                 if entry.root and data_roots(context).get(entry.root[0]) != entry.root[1]:
                     raise HTTPException(409, "The authorized data root changed. Review again.")
                 draft.check_editor_source()
-                draft.apply(entry.change, acknowledged=False)
+                draft.apply(entry.change)
             return {"message": "Application settings saved. Restart Studio to use them."}
         except (FinThesisError, OSError, ValueError) as error:
             raise HTTPException(

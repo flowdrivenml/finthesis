@@ -1,27 +1,63 @@
-"""Project-aware access to one exact MarketData stream."""
+"""Project-aware access for notebooks. Data is read with ``forge.datastore.data``."""
 
 import os
+import re
 import stat
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Mapping
 from contextlib import ExitStack
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, Self
+from typing import Any, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
-from forge.datasets import Dataset, MarketData, Stream
-from forge.datasets.catalog import ManagedRegistry
-from forge.datasets.metadata import bounds
 from forge.lab import projects
 from forge.shared.paths import ProjectPaths
 
-if TYPE_CHECKING:
-    from forge.lab.optimization import Selection
-    from forge.lab.tracking.registry import Connection
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 
+def timestamp_ns(value: int | str | datetime) -> int:
+    if type(value) is int:
+        result = value
+    else:
+        fraction = ""
+        if isinstance(value, str):
+            if re.fullmatch(r"-?\d+", value):
+                return timestamp_ns(int(value))
+            match = re.fullmatch(
+                r"(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})",
+                value,
+            )
+            if not match:
+                raise ValueError(
+                    "Use a timezone-aware ISO timestamp with at most nine fractional digits."
+                )
+            value, fraction = datetime.fromisoformat(match[1] + match[3]), match[2] or ""
+        if not isinstance(value, datetime) or value.utcoffset() is None:
+            raise ValueError("Use integer Unix nanoseconds or a timezone-aware timestamp.")
+        delta = value - EPOCH
+        result = (
+            (delta.days * 86400 + delta.seconds) * 10**9
+            + delta.microseconds * 1000
+            + int(fraction.ljust(9, "0"))
+        )
+    if not -(2**63) <= result < 2**63:
+        raise ValueError("Timestamp exceeds signed 64-bit nanoseconds.")
+    return result
+
+
+def bounds(start: Any, end: Any) -> tuple[int | None, int | None]:
+    lo = timestamp_ns(start) if start is not None else None
+    hi = timestamp_ns(end) if end is not None else None
+    if lo is not None and hi is not None and lo >= hi:
+        raise ValueError("Require start < end for a half-open interval.")
+    return lo, hi
+
+
+# The two shapes below describe inputs that results and studies recorded.
 class Request(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, revalidate_instances="always")
 
@@ -58,74 +94,6 @@ class StreamRequest(Request):
         return self
 
 
-@dataclass(frozen=True)
-class ResearchRows:
-    """Expose the selected stream only through reads with the original interval."""
-
-    source: Path | RegisteredSource
-    request: StreamRequest
-    _stream: Stream
-
-    @property
-    def membership(self) -> dict[str, object]:
-        return self._stream.membership()
-
-    def head(
-        self, n: int = 10, *, columns: Sequence[str] | None = None, input_rows: int | None = None
-    ) -> Any:
-        r = self.request
-        return self._stream.head(
-            n,
-            columns=columns,
-            input_rows=input_rows,
-            start=r.start,
-            end=r.end,
-            time_field=r.time_field,
-        )
-
-    def batches(
-        self, *, columns: Sequence[str] | None = None, batch_size: int = 65_536
-    ) -> Iterator[Any]:
-        r = self.request
-        return self._stream.batches(
-            columns=columns,
-            batch_size=batch_size,
-            start=r.start,
-            end=r.end,
-            time_field=r.time_field,
-        )
-
-
-def select_rows(
-    dataset: Dataset, request: StreamRequest, ref: RegisteredSource | None = None
-) -> ResearchRows:
-    if (
-        dataset.status not in ("committed", "complete")
-        or dataset.publication_path is None
-        or dataset.reason
-        or dataset.metadata_scope
-        not in {
-            "registry file summary",
-            "manifest / footer",
-            "manifest / physical provenance",
-            "publication grouping",
-        }
-    ):
-        raise ValueError("Expected a committed publication with complete membership.")
-    stream = dataset.select(
-        stream_id=request.stream_id,
-        kind=request.kind,
-        instrument_id=request.instrument_id,
-        fingerprint=request.fingerprint,
-    )
-    identity = stream.identity or {}
-    if request.instrument_namespace is not None:
-        namespace = identity.get("instrument_namespace") or dataset.instrument_namespace
-        if namespace != request.instrument_namespace:
-            raise ValueError("Instrument namespace unavailable or mismatched.")
-    return ResearchRows(ref or dataset.path, request, stream)
-
-
 class _Notebook(BaseModel):
     metadata: dict[str, Any]
 
@@ -151,10 +119,6 @@ class Research:
     configuration: Mapping[str, Any]
     notebook: Path | None
     notebook_metadata: Mapping[str, Any] | None
-    _registry: ManagedRegistry | None = field(
-        default_factory=ManagedRegistry.current, init=False, repr=False
-    )
-
     @property
     def directory(self) -> Path:
         return self.project.directory
@@ -194,73 +158,3 @@ class Research:
     @staticmethod
     def discover(*, root: Path | None = None) -> projects.Inventory:
         return projects.discover(ProjectPaths.resolve(root=root))
-
-    @property
-    def market(self) -> MarketData:
-        market = MarketData(root=self.paths.root, data_root=self.paths.data_root)
-        if market.managed_registry != self._registry:
-            raise ValueError("Managed research registry changed. Restart the notebook server.")
-        return market
-
-    def select(self, path: str | Path, request: StreamRequest) -> ResearchRows:
-        scope = StreamRequest.model_validate(request)
-        return select_rows(self.market.open(path, strict=True), scope)
-
-    async def register_result(
-        self,
-        connection: "Connection",
-        run_id: UUID,
-        *,
-        digest: str,
-        environment: Mapping[str, str] | None = None,
-        selection: "Selection | None" = None,
-        reproduced_from: UUID | None = None,
-    ) -> dict[str, Any]:
-        """Register a previously published snapshot on an explicitly verified connection."""
-        from forge.lab.tracking.registry import register
-        from forge.shared.database.connection import database_environment, registry_id
-
-        binding = self.market.managed_registry
-        if binding is not None:
-            with database_environment(testing=binding.testing):
-                if await registry_id(connection) != binding.identity:
-                    raise ValueError("The connection belongs to another research registry.")
-        return await register(
-            connection,
-            self,
-            run_id,
-            digest=digest,
-            environment=environment,
-            selection=selection,
-            reproduced_from=reproduced_from,
-        )
-
-    async def select_registered(
-        self, source: RegisteredSource, request: StreamRequest
-    ) -> ResearchRows:
-        ref = RegisteredSource.model_validate(source)
-        scope = StreamRequest.model_validate(request)
-        return select_rows(await open_source(self.market, ref), scope, ref)
-
-
-async def open_source(market: MarketData, ref: RegisteredSource) -> Dataset:
-    from forge.shared.database.connection import pinned_registry
-
-    binding = market.managed_registry
-    if binding and binding.context != f"{ref.environment}:{ref.registry}":
-        raise ValueError("Open this input in the reviewed registry and environment.")
-    with pinned_registry(str(ref.registry)):
-        dataset = await market.open_registered(
-            testing=ref.environment == "testing",
-            file_id=ref.file_id,
-            publication_id=ref.publication_id,
-            output_ref=ref.output_ref,
-        )
-    if (
-        dataset.registry_context != f"{ref.environment}:{ref.registry}"
-        or (ref.file_id is not None and dataset.dataset_id != ref.file_id)
-        or (ref.publication_id is not None and dataset.publication_id != ref.publication_id)
-        or (ref.output_ref is not None and dataset.output_ref != ref.output_ref)
-    ):
-        raise ValueError("Registry identity or source mismatch.")
-    return dataset

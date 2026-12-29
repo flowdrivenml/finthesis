@@ -1977,40 +1977,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/research/selections/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Preview */
-        post: operations["preview_api_v1_research_selections_preview_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/research/selections/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirm */
-        post: operations["confirm_api_v1_research_selections_confirm_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/imports": {
         parameters: {
             query?: never;
@@ -6239,7 +6205,6 @@ export interface components {
             /** Saved */
             saved: boolean;
         };
-        Bound: string;
         /** Candle */
         Candle: {
             /** Time */
@@ -6622,8 +6587,6 @@ export interface components {
             /** Number */
             number: number;
         };
-        /** @enum {string} */
-        Clock: "event_timestamp_ns" | "system_timestamp_ns";
         /** CodeApp */
         CodeApp: {
             /** Id */
@@ -7119,44 +7082,6 @@ export interface components {
              * @default standard
              */
             environment: string;
-        };
-        /** Confirmation */
-        Confirmation: {
-            name: components["schemas"]["Name"];
-            /**
-             * Python Environment
-             * @default
-             */
-            python_environment: string;
-            /** @default marimo */
-            editor: components["schemas"]["Editor"];
-            /** Template */
-            template?: string | null;
-            /** Parameters */
-            parameters?: {
-                [key: string]: components["schemas"]["Scalar"];
-            };
-            /** Key */
-            key: string;
-            /** Stream */
-            stream: string;
-            start?: components["schemas"]["Bound"] | null;
-            end?: components["schemas"]["Bound"] | null;
-            /** Sort */
-            sort?: string | null;
-            /** Order */
-            order?: ("asc" | "desc") | null;
-            /** @default event_timestamp_ns */
-            time_field: components["schemas"]["Clock"];
-            /**
-             * Project
-             * Format: uuid
-             */
-            project: string;
-            /** Additional Streams */
-            additional_streams?: string[];
-            /** Digest */
-            digest: string;
         };
         /** ConnectPage */
         ConnectPage: {
@@ -8980,8 +8905,6 @@ export interface components {
         Inspection: {
             /** Version */
             version: string;
-            /** Inputs */
-            inputs: string[];
             /** Project Bound */
             project_bound: boolean;
         };
@@ -13206,42 +13129,6 @@ export interface components {
             /** Project Id */
             project_id: string | null;
         };
-        /** Proposal */
-        Proposal: {
-            name: components["schemas"]["Name"];
-            /**
-             * Python Environment
-             * @default
-             */
-            python_environment: string;
-            /** @default marimo */
-            editor: components["schemas"]["Editor"];
-            /** Template */
-            template?: string | null;
-            /** Parameters */
-            parameters?: {
-                [key: string]: components["schemas"]["Scalar"];
-            };
-            /** Key */
-            key: string;
-            /** Stream */
-            stream: string;
-            start?: components["schemas"]["Bound"] | null;
-            end?: components["schemas"]["Bound"] | null;
-            /** Sort */
-            sort?: string | null;
-            /** Order */
-            order?: ("asc" | "desc") | null;
-            /** @default event_timestamp_ns */
-            time_field: components["schemas"]["Clock"];
-            /**
-             * Project
-             * Format: uuid
-             */
-            project: string;
-            /** Additional Streams */
-            additional_streams?: string[];
-        };
         /** PyPIProject */
         PyPIProject: {
             /** Name */
@@ -13477,41 +13364,6 @@ export interface components {
             second?: components["schemas"]["Evidence"] | null;
             /** Comparison */
             comparison?: components["schemas"]["Observation"][];
-        };
-        /** Review */
-        Review: {
-            editor: components["schemas"]["Editor"];
-            /** Digest */
-            digest: string;
-            /** Project */
-            project: string;
-            /** Notebook */
-            notebook: string;
-            /** Destination */
-            destination: string;
-            /** Template */
-            template: string;
-            /** Parameters */
-            parameters: {
-                [key: string]: components["schemas"]["Scalar"];
-            };
-            /** Inputs */
-            inputs: string[];
-            /** Dependencies */
-            dependencies: string[];
-            /** Python Environment */
-            python_environment: string;
-            /** Kernel */
-            kernel: string;
-            /** Environment */
-            environment: string;
-            /** Registry */
-            registry: string;
-            /** Start */
-            start: string | null;
-            /** End */
-            end: string | null;
-            time_field: components["schemas"]["Clock"];
         };
         /** RulePreview */
         RulePreview: {
@@ -18734,72 +18586,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectPreview"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    preview_api_v1_research_selections_preview_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Proposal"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Review"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    confirm_api_v1_research_selections_confirm_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Confirmation"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Review"];
                 };
             };
             /** @description Validation Error */

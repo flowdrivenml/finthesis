@@ -20,62 +20,17 @@ _MARIMO = {
     "blank": (
         "Blank notebook",
         "getting-started",
-        "A marimo notebook with your research inputs connected and nothing else written yet.",
+        "A marimo notebook connected to your project and nothing else written yet.",
     ),
     "exploration": (
         "Explore dataset",
         "exploration",
-        "Show the selected stream's membership and its first 25 rows with Polars.",
+        "Choose one of your datasets and see its first 25 rows with Polars.",
     ),
     "optimize": (
         "Optimize and track",
         "optimization",
         "Trial count and run controls around an objective you write yourself. Study execution is left for you to add.",
-    ),
-    "dataset-inspection": (
-        "Dataset inspection",
-        "exploration",
-        "Inspect a publication's streams, partitions and lineage with a bounded sample.",
-    ),
-    "pipeline": (
-        "Historical data pipeline",
-        "getting-started",
-        "Review a saved pipeline recipe and its plan before any data is downloaded.",
-    ),
-    "cross-exchange": (
-        "Cross-exchange research",
-        "microstructure",
-        "Compare sampled trade prices across venues, base and quote assets.",
-    ),
-    "trades": (
-        "Trade analysis",
-        "microstructure",
-        "Compare side, price, base size and frequency within each trade stream.",
-    ),
-    "depth": (
-        "Order book inspection",
-        "microstructure",
-        "Inspect book levels and replay compatible snapshots and absolute updates.",
-    ),
-    "quality": (
-        "Data quality and integrity",
-        "integrity",
-        "Check observed clock availability. Time bounds do not prove continuous coverage.",
-    ),
-    "distribution": (
-        "Event distribution",
-        "statistics",
-        "See how sampled events are distributed across UTC seconds.",
-    ),
-    "multi-instrument": (
-        "Multi-instrument research",
-        "microstructure",
-        "Compare sampled event counts across the streams you select.",
-    ),
-    "parameterized": (
-        "Parameterized experiment",
-        "statistics",
-        "Vary the time bucket width and see how sampled counts change.",
     ),
     "studies": (
         "Study comparison",
@@ -92,7 +47,7 @@ _JUPYTER = {
     "exploration": (
         "Explore dataset",
         "exploration",
-        "A heading and an empty code cell. Created from a dataset, it reopens the inputs and samples rows.",
+        "A heading and an empty code cell.",
     ),
     "optimize": (
         "Optimize and track",
