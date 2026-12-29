@@ -29,7 +29,9 @@ from forge.studio import (
     adapters,
     add_data,
     alpaca,
+    connect,
     data_sources,
+    databento,
     datasets,
     discovery,
     environments,
@@ -128,6 +130,8 @@ def create_app(
     mine = my_dataset.One(context, project_data, downloads)
     orders = order.Orders(context, fetching)
     brokerage.removed = lambda: fetching.stop_source("alpaca")
+    connecting = connect.Connect(fetching, brokerage)
+    bought = databento.Databento(context, fetching)
     # "For you" follows the specializations chosen in Discover.
     papers = Papers(
         catalogue.store.following,
@@ -346,12 +350,14 @@ def create_app(
     app.include_router(operations.router(context, controller), prefix=API)
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(data_sources.router(context), prefix=API)
-    app.include_router(instruments.router(context, refreshes), prefix=API)
+    app.include_router(instruments.router(context, refreshes, brokerage), prefix=API)
     app.include_router(my_data.router(context, project_data, mine), prefix=API)
     app.include_router(adapters.router(downloads), prefix=API)
     app.include_router(order.router(orders), prefix=API)
     app.include_router(get_data.router(context, fetching), prefix=API)
     app.include_router(alpaca.router(brokerage), prefix=API)
+    app.include_router(databento.router(bought), prefix=API)
+    app.include_router(connect.router(connecting), prefix=API)
     app.include_router(research.router(context), prefix=API)
     app.include_router(project_import.router(context, importing, project_data), prefix=API)
     app.include_router(discovery.router(catalogue), prefix=API)

@@ -1,4 +1,5 @@
 /** One dataset of My data, in the panel beside the list. */
+import { connectPath } from "./connect";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post, type Workspace } from "./api";
@@ -490,6 +491,15 @@ function WhatYouHave({
       get(runs, label)
     );
   const last = row.original?.at(-1)?.last;
+  const keys = useQuery({
+    queryKey: ["connect"],
+    queryFn: ({ signal }) =>
+      api<components["schemas"]["ConnectPage"]>("/connect", signal),
+    enabled: row.source === "alpaca" || row.source === "massive",
+  });
+  const keyless = keys.data?.sources.some(
+    (s) => s.id === row.source && !s.connected,
+  );
   return (
     <section aria-label="What you have">
       <h3>What you have</h3>
@@ -593,6 +603,19 @@ function WhatYouHave({
               }}
             >
               Choose days
+            </button>
+          </Part>
+        )}
+        {keyless && (
+          <Part
+            title="No key"
+            text={`${row.source_name} needs your key before it can be asked.`}
+          >
+            <button
+              type="button"
+              onClick={() => navigate(connectPath(row.source))}
+            >
+              Connect
             </button>
           </Part>
         )}

@@ -1,8 +1,9 @@
 """Alpaca, with the person's own key. Read only.
 
-Only two addresses are ever called: the list of assets on the paper-trading
-host, and historical bars. There is no code for orders, positions or money. The
-key travels in the request headers to those two and nowhere else; redirects are
+Only these addresses are ever called: the list of assets on the paper-trading
+host, and on the data host historical bars, trades, quotes and corporate
+actions. There is no code for orders, positions or money. The key travels in the
+request headers to those and nowhere else; redirects are
 not followed, and it is never part of a message, a file or a dataset.
 """
 
@@ -30,7 +31,10 @@ from .values import array, obj
 
 ASSETS = "https://paper-api.alpaca.markets/v2/assets"
 BARS = "https://data.alpaca.markets/v2/stocks/bars"
-_ALLOWED = frozenset({ASSETS, BARS})
+TRADES = "https://data.alpaca.markets/v2/stocks/trades"
+QUOTES = "https://data.alpaca.markets/v2/stocks/quotes"
+ACTIONS = "https://data.alpaca.markets/v1/corporate-actions"
+_ALLOWED = frozenset({ASSETS, BARS, TRADES, QUOTES, ACTIONS})
 FIRST_DAY = date(2016, 1, 1)
 # The free plan refuses the last 15 minutes.
 DELAY = timedelta(minutes=16)
@@ -56,6 +60,10 @@ class Key:
         return {"APCA-API-KEY-ID": self.id, "APCA-API-SECRET-KEY": self.secret}
 
 
+# Keys Alpaca has refused since Studio started, so that they stop showing as connected.
+REFUSED: set[Key] = set()
+
+
 def symbol_of(listed: str) -> str:
     """Class shares are BRK-B in the list and BRK.B at Alpaca."""
     return listed.replace("-", ".")
@@ -63,6 +71,15 @@ def symbol_of(listed: str) -> str:
 
 def assets_file(data_root: Path) -> Path:
     return store.folder(data_root) / "lists" / "alpaca-assets.json"
+
+
+def named(data_root: Path) -> dict[str, tuple[str, str]]:
+    """Each symbol's name and exchange. Empty for a list saved without them."""
+    try:
+        found = json.loads(assets_file(data_root).read_text())
+        return {str(s): (str(n), str(e)) for s, (n, e) in found.items()}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
 
 
 def assets(data_root: Path) -> frozenset[str]:
@@ -84,8 +101,9 @@ async def get(http: HttpClient, url: str, key: Key, params: Mapping[str, str]) -
         # What Alpaca wrote back is not repeated.
         status = error.response.status_code
         if status == 401 or (status == 403 and url == ASSETS):
+            REFUSED.add(key)
             message = "Alpaca did not accept the key. Use a paper-trading key and check both parts."
-        elif status == 403 and url == BARS:
+        elif status == 403:
             message = "Your Alpaca account does not allow the full-market feed for these dates."
         elif status == 429:
             message = "Alpaca says there were too many requests. Try again in a minute."
@@ -94,6 +112,7 @@ async def get(http: HttpClient, url: str, key: Key, params: Mapping[str, str]) -
         raise FinThesisError(message) from None
     except httpx.HTTPError:
         raise FinThesisError("Alpaca could not be reached. Try again.") from None
+    REFUSED.discard(key)
     try:
         return response.content, json.loads(response.content, parse_float=Decimal)
     except ValueError:
@@ -107,15 +126,19 @@ async def fetch_assets(
     settings: HttpSettings | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> int:
-    """Which US stocks and ETFs Alpaca has, by symbol. Nothing else is kept."""
+    """Which US stocks and ETFs Alpaca has: each symbol with its name and exchange.
+    The list stays on this computer."""
     async with open_configured_http_client(settings or HttpSettings(), transport=transport) as http:
         _, answer = await get(http, ASSETS, key, {"status": "active", "asset_class": "us_equity"})
-    symbols = sorted({str(obj(item)["symbol"]) for item in array(answer)})
+    symbols = {
+        str(one["symbol"]): [str(one.get("name") or ""), str(one.get("exchange") or "")]
+        for one in map(obj, array(answer))
+    }
     if not symbols:
         raise FinThesisError("Alpaca sent an empty list.")
     path = assets_file(data_root)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(symbols))
+    temporary.write_text(json.dumps(symbols, sort_keys=True))
     os.replace(temporary, path)
     return len(symbols)

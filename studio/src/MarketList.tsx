@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { api, post } from "./api";
+import type { components } from "./schema";
 import DetailPanel from "./DetailPanel";
 import MarketDetailsPanel from "./MarketDetails";
 import {
@@ -146,6 +147,17 @@ export default function MarketList({ market, own }: Props) {
       }),
   });
 
+  // Read from this computer: whether a Massive key is saved.
+  const massive = useQuery({
+    queryKey: ["source", "massive"],
+    queryFn: ({ signal }) =>
+      api<components["schemas"]["SourceState"]>(
+        "/get-data/more/massive",
+        signal,
+      ),
+    enabled: market === "stocks" || market === "etfs",
+  });
+
   const data = list.data;
   const failed = get.data && !get.data.ok ? get.data.message : "";
   const words = data?.columns ?? [];
@@ -257,32 +269,6 @@ export default function MarketList({ market, own }: Props) {
           </button>
         </section>
       )}
-      {market === "forex" && (
-        <p className="in-dukascopy">
-          <a
-            href="/add-data?from=dukascopy"
-            onClick={(e) => {
-              e.preventDefault();
-              navigate("/add-data?from=dukascopy");
-            }}
-          >
-            Have a file from Dukascopy? Add it
-          </a>
-          <br />
-          <a
-            className="muted"
-            href="https://www.dukascopy.com/swiss/english/marketwatch/historical/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Dukascopy’s historical data page
-          </a>
-          <span className="muted">
-            {" "}
-            · Dukascopy’s data is for your own, non-commercial use
-          </span>
-        </p>
-      )}
       {data?.listed && (
         <>
           <Views only={only} change={(value) => set("view", value)} />
@@ -327,6 +313,16 @@ export default function MarketList({ market, own }: Props) {
                 that still exist can make results look too good.
               </p>
             </div>
+          )}
+          {data.alpaca && (
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={params.get("alpaca") === "1"}
+                onChange={(e) => set("alpaca", e.target.checked ? "1" : "")}
+              />
+              Data with Alpaca
+            </label>
           )}
           <div className="row">
             {filters.map((filter, index) => (
@@ -378,11 +374,12 @@ export default function MarketList({ market, own }: Props) {
             <button onClick={() => setPicker("columns")}>Choose columns</button>
             {(search ||
               filters.length > 0 ||
-              CHOSEN.some((key) => params.has(key))) && (
+              CHOSEN.some((key) => params.has(key)) ||
+              params.has("alpaca")) && (
               <button
                 onClick={() =>
                   go((next) => {
-                    for (const key of [...CHOSEN, "search", "f"])
+                    for (const key of [...CHOSEN, "search", "f", "alpaca"])
                       next.delete(key);
                   })
                 }
@@ -444,6 +441,12 @@ export default function MarketList({ market, own }: Props) {
                           <span className="muted mono">{row.symbol}</span>
                           {only && row.status === "delisted" && (
                             <span className="muted">Delisted</span>
+                          )}
+                          {row.from_alpaca && (
+                            <span className="muted">From Alpaca</span>
+                          )}
+                          {row.massive && massive.data?.connected && (
+                            <span className="muted">Massive: can be tried</span>
                           )}
                           {!!row.others && (
                             <span className="muted">

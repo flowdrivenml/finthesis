@@ -545,6 +545,220 @@ traps = [
 ]
 
 [[file]]
+source = "alpaca"
+kinds = ["trades"]
+package = "JSON"
+holds = "1 answer"
+plain = "Alpaca's answer as it was sent"
+each = "answer"
+row = "one trade"
+opened = [1, 1]
+reads = "day"
+unit = "text such as 2026-12-21T14:30:00.123456789Z"
+columns = "alpaca_trades"
+checked = "docs"
+how = "Alpaca's own description. It needs your key, so we did not open a real file."
+traps = [
+  "Some trades were cancelled or corrected later: the column u says so.",
+  "Condition codes say which trades do not count for a price chart.",
+]
+
+[[file]]
+source = "alpaca"
+kinds = ["quotes"]
+package = "JSON"
+holds = "1 answer"
+plain = "Alpaca's answer as it was sent"
+each = "answer"
+row = "one change of the best price"
+opened = [1, 1]
+reads = "day"
+unit = "text such as 2026-12-21T14:30:00.123456789Z"
+columns = "alpaca_quotes"
+checked = "docs"
+how = "Alpaca's own description. It needs your key, so we did not open a real file."
+traps = [
+  "Sizes are shares from 3 November 2025, and round lots before.",
+  "A price of 0 means nobody was buying, or selling.",
+]
+
+[[file]]
+source = "databento"
+kinds = ["bars"]
+package = "DBN, zstd"
+holds = "1 day"
+plain = "Databento's own file, as it was sent"
+each = "day"
+row = "one bar"
+opened = [3, 8]
+reads = "day"
+unit = "UTC, to the nanosecond"
+columns = "databento_bars"
+checked = "docs"
+how = "Databento's own description. It costs money, so we did not open a real file."
+traps = ["No row is made for a time without trades."]
+
+[[file]]
+source = "databento"
+kinds = ["trades"]
+package = "DBN, zstd"
+holds = "1 day"
+plain = "Databento's own file, as it was sent"
+each = "day"
+row = "one trade"
+opened = [3, 8]
+reads = "day"
+unit = "UTC, to the nanosecond"
+columns = "databento_trades"
+checked = "docs"
+how = "Databento's own description. It costs money, so we did not open a real file."
+traps = ["A day can be marked degraded: part of it may be wrong or missing."]
+
+[[file]]
+source = "databento"
+kinds = ["quotes"]
+package = "DBN, zstd"
+holds = "1 day"
+plain = "Databento's own file, as it was sent"
+each = "day"
+row = "one change of the best price"
+opened = [3, 8]
+reads = "day"
+unit = "UTC, to the nanosecond"
+columns = "databento_quotes"
+checked = "docs"
+how = "Databento's own description. It costs money, so we did not open a real file."
+traps = ["Very large. Read one day at a time."]
+
+[[file]]
+source = "databento"
+kinds = ["order-book"]
+package = "DBN, zstd"
+holds = "1 day"
+plain = "Databento's own file, as it was sent"
+each = "day"
+row = "one change of the order book"
+opened = [3, 8]
+reads = "day"
+unit = "UTC, to the nanosecond"
+columns = "databento_order_book"
+checked = "docs"
+how = "Databento's own description. It costs money, so we did not open a real file."
+traps = ["Very large. Read one day at a time."]
+
+[[file]]
+source = "databento"
+kinds = ["option-trades"]
+package = "DBN, zstd"
+holds = "1 day"
+plain = "Databento's own file, as it was sent"
+each = "day"
+row = "one trade"
+opened = [3, 8]
+reads = "day"
+unit = "UTC, to the nanosecond"
+columns = "databento_option_trades"
+checked = "docs"
+how = "Databento's own description. It costs money, so we did not open a real file."
+traps = ["A day can be marked degraded: part of it may be wrong or missing."]
+
+[[file]]
+source = "deribit"
+kinds = ["bars"]
+package = "JSON"
+holds = "1 answer"
+plain = "Deribit's answer as it was sent"
+each = "answer"
+row = "one bar"
+opened = [1, 1]
+reads = "day"
+unit = "milliseconds since 1970, UTC"
+columns = "deribit_bars"
+checked = "docs"
+how = "Deribit's own description."
+traps = ["Block trades are not in the bars."]
+
+[[file]]
+source = "deribit"
+kinds = ["trades"]
+package = "JSON"
+holds = "1 answer"
+plain = "Deribit's answer as it was sent"
+each = "answer"
+row = "one trade"
+opened = [1, 1]
+reads = "day"
+unit = "milliseconds since 1970, UTC"
+columns = "deribit_trades"
+checked = "docs"
+how = "Deribit's own description."
+traps = ["Block trades can appear late, so the last days can still change."]
+
+[[file]]
+source = "deribit"
+kinds = ["option-trades"]
+package = "JSON"
+holds = "1 answer"
+plain = "Deribit's answer as it was sent"
+each = "answer"
+row = "one trade"
+opened = [1, 1]
+reads = "day"
+unit = "milliseconds since 1970, UTC"
+columns = "deribit_trades_option"
+checked = "docs"
+how = "Deribit's own description."
+traps = ["Block trades can appear late, so the last days can still change."]
+
+[[file]]
+source = "deribit"
+kinds = ["funding"]
+package = "JSON"
+holds = "1 answer"
+plain = "Deribit's answer as it was sent"
+each = "answer"
+row = "one hour"
+opened = [1, 1]
+reads = "day"
+unit = "milliseconds since 1970, UTC"
+columns = "deribit_funding"
+checked = "docs"
+how = "Deribit's own description."
+traps = ["Only perpetuals have funding."]
+
+[[file]]
+source = "deribit"
+kinds = ["dvol"]
+package = "JSON"
+holds = "1 answer"
+plain = "Deribit's answer as it was sent"
+each = "answer"
+row = "one hour"
+opened = [1, 1]
+reads = "day"
+unit = "milliseconds since 1970, UTC"
+columns = "deribit_dvol"
+checked = "docs"
+how = "Deribit's own description."
+traps = ["An index, not something that can be traded."]
+
+[[file]]
+source = "deribit"
+kinds = ["delivery"]
+package = "JSON"
+holds = "1 answer"
+plain = "Deribit's answer as it was sent"
+each = "answer"
+row = "one expiry day"
+opened = [1, 1]
+reads = "day"
+unit = "milliseconds since 1970, UTC"
+columns = "deribit_delivery"
+checked = "docs"
+how = "Deribit's own description."
+traps = ["One price for all contracts that expire that day."]
+
+[[file]]
 source = "massive"
 kinds = ["bars"]
 package = "JSON"
@@ -1038,6 +1252,136 @@ c = ["Last price", "USD", ""]
 v = ["How much was traded", "shares", ""]
 n = ["Number of trades", "", ""]
 vw = ["Average price, where larger trades count more", "USD", ""]
+
+[columns.alpaca_trades]
+main = ["t", "p", "s", "c"]
+t = ["When it happened", "UTC", "2026-12-21T14:30:00.123456789Z"]
+p = ["Price of one share", "USD", ""]
+s = ["How much", "shares", ""]
+x = ["The exchange's letter", "", ""]
+c = ["Codes that say what kind of trade it was", "", ""]
+i = ["The exchange's number for the trade", "", ""]
+z = ["Which of the price feeds, by the exchange a stock is listed on", "", ""]
+u = ["Cancelled, incorrect or corrected. Left out for a valid trade", "", ""]
+f = ["Which office reported a trade made away from an exchange. A space, B, N, Q or T", "", ""]
+
+[columns.alpaca_quotes]
+main = ["t", "bp", "bs", "ap", "as"]
+t = ["When it happened", "UTC", "2026-12-21T14:30:00.123456789Z"]
+bp = ["Best price to sell to", "USD", ""]
+bs = ["How much is wanted there", "shares", ""]
+ap = ["Best price to buy at", "USD", ""]
+as = ["How much is offered there", "shares", ""]
+bx = ["The exchange of the buying price", "", ""]
+ax = ["The exchange of the selling price", "", ""]
+c = ["Codes about the quote", "", ""]
+z = ["Which of the price feeds, by the exchange a stock is listed on", "", ""]
+
+[columns.databento_bars]
+main = ["ts_event", "open", "high", "low", "close", "volume"]
+ts_event = ["When the exchange says it happened", "UTC", ""]
+symbol = ["The contract's or share's own name", "", ""]
+instrument_id = ["Databento's number for it", "", ""]
+open = ["First price", "USD", ""]
+high = ["Highest price", "USD", ""]
+low = ["Lowest price", "USD", ""]
+close = ["Last price", "USD", ""]
+volume = ["How much was traded", "", ""]
+
+[columns.databento_trades]
+main = ["ts_recv", "price", "size", "symbol"]
+ts_event = ["When the exchange says it happened", "UTC", ""]
+symbol = ["The contract's or share's own name", "", ""]
+instrument_id = ["Databento's number for it", "", ""]
+price = ["Price", "USD", ""]
+size = ["How much", "", ""]
+side = ["Which side started it: A sell, B buy, N not known", "", ""]
+ts_recv = ["When Databento received it", "UTC", ""]
+
+[columns.databento_quotes]
+main = ["ts_recv", "bid_px_00", "ask_px_00", "symbol"]
+ts_event = ["When the exchange says it happened", "UTC", ""]
+symbol = ["The contract's or share's own name", "", ""]
+instrument_id = ["Databento's number for it", "", ""]
+price = ["Price", "USD", ""]
+size = ["How much", "", ""]
+side = ["Which side started it: A sell, B buy, N not known", "", ""]
+ts_recv = ["When Databento received it", "UTC", ""]
+bid_px_00 = ["Best price to sell to", "USD", ""]
+ask_px_00 = ["Best price to buy at", "USD", ""]
+bid_sz_00 = ["How much is wanted there", "", ""]
+ask_sz_00 = ["How much is offered there", "", ""]
+
+[columns.databento_order_book]
+main = ["ts_recv", "action", "price", "size"]
+ts_event = ["When the exchange says it happened", "UTC", ""]
+symbol = ["The contract's or share's own name", "", ""]
+instrument_id = ["Databento's number for it", "", ""]
+price = ["Price", "USD", ""]
+size = ["How much", "", ""]
+side = ["Which side started it: A sell, B buy, N not known", "", ""]
+ts_recv = ["When Databento received it", "UTC", ""]
+action = ["What changed: add, cancel, modify, trade, fill or clear", "", ""]
+order_id = ["The order's number, in every-order data", "", ""]
+
+[columns.databento_option_trades]
+main = ["ts_recv", "price", "size", "symbol"]
+ts_event = ["When the exchange says it happened", "UTC", ""]
+symbol = ["The contract's or share's own name", "", ""]
+instrument_id = ["Databento's number for it", "", ""]
+price = ["Price", "USD", ""]
+size = ["How much", "", ""]
+side = ["Which side started it: A sell, B buy, N not known", "", ""]
+ts_recv = ["When Databento received it", "UTC", ""]
+
+[columns.deribit_bars]
+main = ["ticks", "open", "high", "low", "close", "volume"]
+ticks = ["When the bar starts", "UTC", ""]
+open = ["First price", "", ""]
+high = ["Highest price", "", ""]
+low = ["Lowest price", "", ""]
+close = ["Last price", "", ""]
+volume = ["How much was traded", "{base}", ""]
+cost = ["How much it was worth", "{quote}", ""]
+
+[columns.deribit_trades]
+main = ["timestamp", "price", "amount", "direction"]
+timestamp = ["When it happened", "UTC", ""]
+price = ["Price", "", ""]
+amount = ["How much", "", ""]
+direction = ["Whether the one who took the offer bought or sold", "", ""]
+trade_seq = ["The trade's number for this instrument", "", ""]
+trade_id = ["Deribit's number for the trade", "", ""]
+
+[columns.deribit_trades_option]
+main = ["timestamp", "price", "amount", "direction"]
+timestamp = ["When it happened", "UTC", ""]
+price = ["Price", "", ""]
+amount = ["How much", "", ""]
+direction = ["Whether the one who took the offer bought or sold", "", ""]
+trade_seq = ["The trade's number for this instrument", "", ""]
+trade_id = ["Deribit's number for the trade", "", ""]
+iv = ["Implied volatility of the trade", "percent", ""]
+
+[columns.deribit_funding]
+main = ["timestamp", "interest_1h", "interest_8h"]
+timestamp = ["The hour", "UTC", ""]
+interest_1h = ["Funding for the hour", "fraction", ""]
+interest_8h = ["Funding over eight hours", "fraction", ""]
+index_price = ["The index at that time", "USD", ""]
+
+[columns.deribit_dvol]
+main = ["timestamp", "open", "high", "low", "close"]
+timestamp = ["The hour", "UTC", ""]
+open = ["First value", "percent a year", ""]
+high = ["Highest value", "percent a year", ""]
+low = ["Lowest value", "percent a year", ""]
+close = ["Last value", "percent a year", ""]
+
+[columns.deribit_delivery]
+main = ["date", "delivery_price"]
+date = ["The day of expiry", "", ""]
+delivery_price = ["The settlement price", "USD", ""]
 
 [columns.massive_bars]
 main = ["t", "o", "h", "l", "c", "v", "n"]

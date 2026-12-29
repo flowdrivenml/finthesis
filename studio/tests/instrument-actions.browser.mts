@@ -112,18 +112,18 @@ test("the rows, details, saved and several", { timeout: 170_000 }, () =>
       `import asyncio
 from pathlib import Path
 from forge.tests.unit.instruments.exchange_answers import run
-asyncio.run(run(Path.home() / "empty checkout" / "data", "deribit"))`,
+asyncio.run(run(Path.home() / "empty checkout" / "data", "bitget"))`,
     );
-    await go("/instruments?exchange=deribit&type=spot");
-    const aave = row(/AAVE/);
-    await aave.hover();
-    await aave.getByText("No source yet").waitFor();
-    const request = aave.getByRole("link", { name: "Ask for it" });
+    await go("/instruments?exchange=bitget&type=future");
+    const dated = row(/ETHCMH27/);
+    await dated.hover();
+    await dated.getByText("No source yet").waitFor();
+    const request = dated.getByRole("link", { name: "Ask for it" });
     const address = new URL((await request.getAttribute("href"))!);
     assert.equal(address.host, "github.com");
     assert.equal(
       address.searchParams.get("title"),
-      "Data of AAVE/USDC from Deribit",
+      "Data of ETH/USD 26 Mar 2027 future from Bitget",
     );
     await shot("no-source");
     await go("/instruments?market=stocks");

@@ -13,6 +13,7 @@ import DetailPanel from "./DetailPanel";
 import InstrumentDetails from "./InstrumentDetails";
 import InstrumentOptions from "./InstrumentOptions";
 import MarketList from "./MarketList";
+import Predictions from "./Predictions";
 import {
   NameCell,
   NothingOrGone,
@@ -79,7 +80,9 @@ export default function Instruments(workspace: Workspace) {
   const market = useRememberedMarket();
   // Kept here, so that what is ticked stays through every page, filter and list.
   const own = useOwn(workspace);
-  return market === "crypto" ? (
+  return market === "predictions" ? (
+    <Predictions navigate={workspace.navigate} />
+  ) : market === "crypto" ? (
     <Crypto own={own} />
   ) : (
     <MarketList key={market} market={market} own={own} />

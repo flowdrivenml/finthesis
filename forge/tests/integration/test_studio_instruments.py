@@ -1,6 +1,7 @@
 """The Instruments page's requests: filtering, paging, details and refreshing."""
 
 import asyncio
+import json
 from pathlib import Path
 
 import httpx
@@ -8,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 from pydantic import ValidationError
 
-from forge.instruments import finance_database, store
+from forge.instruments import alpaca, finance_database, markets, store
 from forge.startup.context import ApplicationContext, build_context
 from forge.studio import app as studio
 from forge.studio import data_sources
@@ -16,7 +17,7 @@ from forge.studio import instruments as page
 from forge.studio.session import Session
 from forge.tests.unit.instruments.exchange_answers import NOW, edited, run, sample
 from forge.tests.unit.instruments.fake_ccxt import VERSION, FakeCcxt, market, saved_root
-from forge.tests.unit.instruments.list_samples import SEVEN, parquet, serve
+from forge.tests.unit.instruments.list_samples import SEVEN, parquet, serve, stock
 
 DAY = 86_400 * 10**9
 
@@ -354,3 +355,67 @@ def test_the_openbb_notebook_cannot_be_given_code(context: ApplicationContext) -
     code = data_sources.openbb_code(context.paths, "currency", "EURUSD")
     compile(code, "notebook", "exec")
     assert "symbol = 'EURUSD'" in code and "obb.yfinance.currency.price.historical" in code
+
+
+def saved_lists(root: Path) -> None:
+    fund = stock("SPY", "ARCX", "United States") | {"category_group": "Equities"}
+    for tab, rows in (("stocks", SEVEN), ("etfs", [fund])):
+        table = finance_database.convert(tab, parquet(rows))
+        path = finance_database.path_of(root, tab)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        table.write_parquet(path)
+
+
+def alpaca_has(root: Path, listed: dict[str, str]) -> None:
+    path = alpaca.assets_file(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({s: [name, "NYSE"] for s, name in listed.items()}))
+
+
+@pytest.mark.anyio
+async def test_what_only_alpaca_has_is_added_by_exact_symbol(
+    context: ApplicationContext,
+) -> None:
+    root = context.paths.data_root
+    saved_lists(root)
+    async with client(context, page.Refreshes(context)) as api:
+
+        async def symbols(market: str, **params: str) -> list[dict[str, object]]:
+            found = await api.get(f"/instruments/markets/{market}", params=params)
+            return found.json()["rows"]
+
+        before = {r["symbol"] for r in await symbols("stocks")}
+        assert not (await api.get("/instruments/markets/stocks")).json()["alpaca"]
+        alpaca_has(
+            root,
+            {
+                "AAPL": "Apple Inc.",
+                "AAPLX": "Apple Inc. look-alike",
+                "NEWCO": "Newco Holdings",
+                "NEWF": "Newco Growth ETF",
+                "SPY": "SPDR S&P 500 ETF Trust",
+            },
+        )
+        rows = await symbols("stocks")
+        added = {r["symbol"] for r in rows if r["from_alpaca"]}
+        # A similar name is another instrument, and a known symbol is not repeated.
+        assert added == {"AAPLX", "NEWCO"}
+        assert {r["symbol"] for r in rows} == before | added
+        assert [r["symbol"] for r in await symbols("etfs") if r["from_alpaca"]] == ["NEWF"]
+        narrowed = await symbols("stocks", alpaca="1")
+        assert {r["symbol"] for r in narrowed} == {"AAPL", "AAPLX", "NEWCO"}
+        (apple,) = [r for r in narrowed if r["symbol"] == "AAPL"]
+        assert apple["massive"] and apple["data"] == "order" and not apple["from_alpaca"]
+        details = await api.get("/instruments/markets/stocks/details", params={"symbol": "NEWCO"})
+        assert details.json()["get"]["alpaca"] == "/get-data?kind=bars&i=stock%7CNEWCO"
+
+
+def test_without_both_lists_nothing_is_called_missing(context: ApplicationContext) -> None:
+    root = context.paths.data_root
+    saved_lists(root)
+    finance_database.path_of(root, "etfs").unlink()
+    alpaca_has(root, {"NEWCO": "Newco Holdings"})
+    assert markets.Snapshot(root, "stocks").row("NEWCO") is None
+    # A list saved by an earlier version names no one, and still says what Alpaca has.
+    alpaca.assets_file(root).write_text('["AAPL"]')
+    assert alpaca.named(root) == {} and alpaca.assets(root) == {"AAPL"}

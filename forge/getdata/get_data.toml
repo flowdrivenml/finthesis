@@ -46,6 +46,24 @@ stock = "About 2 years on the free plan"
 detail = "US stocks"
 note = "Your own Massive account. Personal use only, no model training."
 
+[[market.source]]
+id = "databento"
+page = true
+future = "US and European futures, stocks and options"
+stock = "US and European futures, stocks and options"
+detail = "Daily, hourly, minute and second bars"
+price = "Paid"
+note = "Your own Databento account. You see the price before you buy."
+
+[[market.source]]
+id = "deribit"
+page = true
+perpetual = "Years back, with ended contracts"
+future = "Years back, with ended contracts"
+option = "Years back, with ended contracts"
+detail = "BTC, ETH and USDC"
+note = "Personal use only."
+
 [[market]]
 id = "mark-index"
 group = "Prices"
@@ -72,6 +90,13 @@ name = "Every trade"
 tag = "Ticks"
 about = "Each buy and sell, with its price, size and exact time."
 try_day = true
+
+[[market.source]]
+id = "alpaca"
+stock = "Since 2016"
+detail = "US stocks and ETFs, the whole market"
+price = "Free key"
+note = "Very large. Alpaca allows 200 requests a minute, so one busy day can take several minutes: choose one day first. Only finished days."
 
 [[market.source]]
 id = "binance"
@@ -146,6 +171,23 @@ detail = "US stocks"
 price = "Paid plan"
 note = "Your own Massive account. Personal use only, no model training."
 
+[[market.source]]
+id = "databento"
+page = true
+future = "US and European futures, stocks and options"
+stock = "US and European futures, stocks and options"
+detail = "Every trade"
+price = "Paid"
+note = "Your own Databento account. You see the price before you buy."
+
+[[market.source]]
+id = "deribit"
+page = true
+perpetual = "Years back, with ended contracts"
+future = "Years back, with ended contracts"
+detail = "Every trade by its number"
+note = "Personal use only."
+
 [[market]]
 id = "option-trades"
 group = "Trades"
@@ -157,6 +199,21 @@ try_day = true
 [[market.source]]
 id = "okx"
 option = "Since late 2021 or earlier"
+
+[[market.source]]
+id = "databento"
+page = true
+option = "US stock options"
+detail = "Every option trade of one stock"
+price = "Paid"
+note = "Your own Databento account. You see the price before you buy."
+
+[[market.source]]
+id = "deribit"
+page = true
+option = "Years back, with ended contracts"
+detail = "One option at a time"
+note = "Personal use only. No past option chains."
 
 [[market]]
 id = "liquidations"
@@ -183,6 +240,22 @@ about = "The best buy and sell price at every moment."
 id = "binance"
 perpetual = "May 2023 to Mar 2024 only"
 note = "Binance stopped publishing these files. Coin-margined ones run to Oct 2024."
+
+[[market.source]]
+id = "alpaca"
+stock = "Since 2016"
+detail = "US stocks and ETFs, the whole market"
+price = "Free key"
+note = "Huge: often many times the trades. Alpaca allows 200 requests a minute, so one busy day can take a long time: choose one day first. Only finished days."
+
+[[market.source]]
+id = "databento"
+page = true
+future = "US and European futures, stocks and options"
+stock = "US and European futures, stocks and options"
+detail = "Best price"
+price = "Paid"
+note = "Your own Databento account. You see the price before you buy."
 
 [[market]]
 id = "order-book"
@@ -233,6 +306,15 @@ detail = "Their own files"
 price = "You pay Amazon"
 note = "Costs money. CryptoHFTData has Hyperliquid free since Sep 2025."
 
+[[market.source]]
+id = "databento"
+page = true
+future = "US and European futures, stocks and options"
+stock = "US and European futures, stocks and options"
+detail = "10 price levels, or every order"
+price = "Paid"
+note = "Your own Databento account. You see the price before you buy."
+
 [[market]]
 id = "funding"
 group = "Futures and options"
@@ -270,6 +352,13 @@ perpetual = "Dates vary by file"
 detail = "Their own files"
 price = "You pay Amazon"
 note = "Costs money. CryptoHFTData has Hyperliquid free since Sep 2025."
+
+[[market.source]]
+id = "deribit"
+page = true
+perpetual = "Years back, with ended contracts"
+detail = "Hourly"
+note = "Personal use only."
 
 [[market]]
 id = "open-interest"

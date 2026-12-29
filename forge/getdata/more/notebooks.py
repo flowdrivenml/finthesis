@@ -12,7 +12,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from ..targets import MORE_NAMES, SourceTarget
-from . import kalshi, massive
+from . import deribit, kalshi, massive
 
 _HOURS = '''def recorded_hours(folder, day, time):
     """CryptoHFTData's hour files of one UTC day, with a ``time`` column in UTC added."""
@@ -161,6 +161,75 @@ def kalshi_chart(frame, title):
     figure.autofmt_xdate()
     return figure'''
 
+_DERIBIT = '''def deribit_rows(folder, data, first, last):
+    """Deribit's answers as they were sent, for these UTC days, with a ``time`` column."""
+    start = datetime(first.year, first.month, first.day, tzinfo=UTC)
+    end = datetime(last.year, last.month, last.day, tzinfo=UTC) + timedelta(days=1)
+    paths = {}
+    for number in range((last - first).days + 1):
+        try:
+            paths.update(dict.fromkeys(files_of(folder, first + timedelta(days=number))))
+        except ValueError:
+            continue
+    rows = []
+    for path in paths:
+        result = json.loads(path.read_text())["result"]
+        if data == "trades":
+            rows += result["trades"]
+        elif data.startswith("bars"):
+            names = ["ticks", "open", "high", "low", "close", "volume", "cost"]
+            found = zip(*(result.get(name) or [] for name in names))
+            rows += [dict(zip(["timestamp", *names[1:]], row)) for row in found]
+        elif data == "funding":
+            rows += result
+        elif data == "dvol":
+            columns = ["timestamp", "open", "high", "low", "close"]
+            rows += [dict(zip(columns, row)) for row in result.get("data") or []]
+        else:
+            for row in result.get("data") or []:
+                moment = datetime.fromisoformat(row["date"] + "T00:00+00:00")
+                rows.append(row | {"timestamp": int(moment.timestamp()) * 1000})
+    if not rows:
+        return pl.DataFrame()
+    frame = pl.DataFrame(rows, infer_schema_length=None, strict=False)
+    moment = pl.from_epoch("timestamp", time_unit="ms").dt.replace_time_zone("UTC")
+    frame = frame.with_columns(time=moment).filter(
+        pl.col("time").is_between(start, end, closed="left")
+    )
+    # A trade or a row that two answers both hold is one.
+    key = "trade_id" if data == "trades" else "timestamp"
+    return frame.unique(key, keep="last").sort("trade_seq" if data == "trades" else "timestamp")'''
+
+
+def _deribit(
+    target: SourceTarget,
+    data: str,
+    folder: Path,
+    first: date,
+    last: date,
+    day_name: str,
+    variable: str,
+) -> tuple[str, str, str, str, str, str]:
+    # Trades are large, so one day; everything else is all that was chosen.
+    end = day_name if data == "trades" else f"date({last.year}, {last.month}, {last.day})"
+    call = f"deribit_rows({str(folder)!r}, {data!r}, {day_name}, {end})"
+    said = {
+        "trades": "# price, amount, and the direction of the one who took the offer.",
+        "funding": "# interest_1h and interest_8h are fractions: 0.0001 = 0.01 %.",
+        "dvol": "# Deribit's volatility index, in percent a year, hour by hour.",
+        "delivery": "# The price that contracts expiring that day were settled at.",
+    }.get(data, "# Bars. volume is in the base coin, cost in the quote currency.")
+    lines = [f"# {line}" for line in _comment(deribit.TERMS)]
+    lines += [
+        f"# {target.symbol}: {data}. Times are UTC.",
+        said,
+        f"{day_name} = date({first.year}, {first.month}, {first.day})",
+        f"{variable} = {call}",
+        f"{variable}.head()",
+    ]
+    return _DERIBIT, "deribit_rows", variable, day_name, "\n".join(lines), call
+
+
 # The helpers, and the names each gives the other cells.
 GIVEN = {
     _HOURS: ["recorded_hours"],
@@ -169,6 +238,7 @@ GIVEN = {
     _HYPERLIQUID: ["hyperliquid_bytes"],
     _MASSIVE: ["massive_rows"],
     _KALSHI: ["kalshi_files", "kalshi_bars", "kalshi_trades", "kalshi_chart"],
+    _DERIBIT: ["deribit_rows"],
 }
 
 _UNITS = (
@@ -213,6 +283,8 @@ def cell(
     variable = f"{data.replace('-', '_')}_{number}"
     if target.source == "kalshi":
         return _kalshi(target, data, folder, number, variable)
+    if target.source == "deribit":
+        return _deribit(target, data, folder, first, last, day_name, variable)
     if target.source == "massive":
         return _massive(target, data, folder, first, last, day_name, variable)
     if target.source == "hyperliquid":

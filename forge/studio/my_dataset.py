@@ -353,7 +353,7 @@ class One:
         if not pair.original:
             return "absent"
         dataset = pair.original.dataset
-        if dataset.source == "alpaca" and target_of(dataset):
+        if dataset.source == "alpaca" and dataset.type.startswith("bars") and target_of(dataset):
             return "ready"
         if adapter_folder(self.reader.store(), dataset, self.root):
             return "ready" if adapters.program(self.context) else "absent"

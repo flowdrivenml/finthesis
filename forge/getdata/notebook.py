@@ -108,7 +108,38 @@ def one_day(folder, day, time, columns=None, instrument=None):
         frames.append(frame)
     return pl.concat(frames, how="diagonal_relaxed")'''
 
-_ALPACA = '''def alpaca_bars(folder, first, last):
+_ALPACA = '''def alpaca_events(folder, first, last):
+    """Splits and dividends of these days, by ex-date, from Alpaca's answers."""
+    events = {}
+    for path in files_of(folder):
+        if not path.name.startswith("actions_"):
+            continue
+        for kind, rows in (json.loads(path.read_text()).get("corporate_actions") or {}).items():
+            for row in rows:
+                day = str(row.get("ex_date") or "")
+                if not first.isoformat() <= day <= last.isoformat():
+                    continue
+                said = kind.rstrip("s").replace("_", " ")
+                if "old_rate" in row:
+                    said += f" {row['new_rate']} for {row['old_rate']}"
+                elif "rate" in row:
+                    said += f" {row['rate']}"
+                events.setdefault(day, {})[row.get("id")] = said
+    return {day: ", ".join(found.values()) for day, found in events.items()}
+
+
+def alpaca_rows(folder, day, kind):
+    """Alpaca's trades or quotes of one UTC day, from the answers as they were sent."""
+    frames = []
+    for path in files_of(folder, day):
+        found = json.loads(path.read_text()).get(kind) or {}
+        rows = [row for some in found.values() for row in some if row["t"][:10] == day.isoformat()]
+        if rows:
+            frames.append(pl.DataFrame(rows, infer_schema_length=None))
+    return pl.concat(frames, how="diagonal_relaxed") if frames else pl.DataFrame()
+
+
+def alpaca_bars(folder, first, last):
     """Alpaca's bars of these UTC days, from the answers as they were sent."""
     bars = {}
     for number in range((last - first).days + 1):
@@ -122,7 +153,13 @@ _ALPACA = '''def alpaca_bars(folder, first, last):
                 for bar in found:
                     if bar["t"][:10] == day.isoformat():
                         bars[bar["t"]] = bar
-    return pl.DataFrame([bars[t] for t in sorted(bars)], infer_schema_length=None)'''
+    table = pl.DataFrame([bars[t] for t in sorted(bars)], infer_schema_length=None)
+    events = alpaca_events(folder, first, last) if bars else {}
+    if events:
+        # A column of FinThesis's own: the reason a price may jump on that day.
+        on_day = [events.get(t[:10]) for t in table["t"]]
+        table = table.with_columns(pl.Series("split_or_dividend", on_day, dtype=pl.String))
+    return table'''
 
 _JSON_BOOK = '''import io
 import tarfile
@@ -278,6 +315,8 @@ class _Cell:
 
 
 def _call(source: Source, number: int) -> _Cell:
+    if source.target.source == "databento":
+        return _databento(source, number)
     if isinstance(source.target, SourceTarget):
         return _Cell(
             *more.cell(source.target, source.data, source.folder, source.first, source.last, number)
@@ -370,22 +409,73 @@ def columns(target: DataTarget, data: str) -> list[str]:
     return _table(target, data, [])[1] or []
 
 
-def _alpaca(source: Source, number: int) -> _Cell:
-    variable, day_name = f"bars_{number}", f"day_{number}"
-    first, last = source.first, source.last
-    call = (
-        f"alpaca_bars({str(source.folder)!r}, {day_name}, "
-        f"date({last.year}, {last.month}, {last.day}))"
-    )
+_DATABENTO = '''import databento as db
+import matplotlib  # noqa: F401  (draws the chart)
+import pandas as pd
+
+
+def databento_rows(folder, day):
+    """Databento's records of one UTC day, read with its own package. No key, no request."""
+    frames = [db.DBNStore.from_file(path).to_df() for path in files_of(folder, day)]
+    return pd.concat(frames) if frames else pd.DataFrame()'''
+
+
+def _databento(source: Source, number: int) -> _Cell:
+    variable, day_name = f"databento_{number}", f"day_{number}"
+    first = source.first
+    call = f"databento_rows({str(source.folder)!r}, {day_name})"
     lines = [
-        "# For your own research only. Do not share or publish this data.",
-        "# Works with Alpaca: https://alpaca.markets",
-        f"# {source.target.symbol}: {source.data}. Times are UTC; volume is in shares.",
+        "# Your agreement with Databento applies. Do not share or publish this data.",
+        "# Times are UTC, to the nanosecond. ts_recv is when Databento received a record,",
+        "# ts_event when the exchange says it happened. symbol is the contract's own name.",
+        "# A front contract changes to the next one over time, so its price jumps then.",
+        "# Databento calls a day degraded when part of it may be wrong or missing.",
+        "# One day at a time: years at once can fill the memory.",
         f"{day_name} = date({first.year}, {first.month}, {first.day})",
         f"{variable} = {call}",
-        variable,
+        f"price_{number} = [c for c in ('close', 'price', 'bid_px_00') if c in {variable}]",
+        f"if price_{number}:",
+        f"    {variable}[price_{number}[0]].plot(figsize=(9, 3))",
+        f"{variable}.head()",
     ]
-    return _Cell(_ALPACA, "alpaca_bars", variable, day_name, "\n".join(lines), call)
+    return _Cell(_DATABENTO, "databento_rows", variable, day_name, "\n".join(lines), call)
+
+
+def _alpaca(source: Source, number: int) -> _Cell:
+    family = source.data.partition("-")[0]
+    variable, day_name = f"{family}_{number}", f"day_{number}"
+    first, last = source.first, source.last
+    head = [
+        "# For your own research only. Do not share or publish this data.",
+        "# Works with Alpaca: https://alpaca.markets",
+    ]
+    if family == "bars":
+        function = "alpaca_bars"
+        call = (
+            f"alpaca_bars({str(source.folder)!r}, {day_name}, "
+            f"date({last.year}, {last.month}, {last.day}))"
+        )
+        notes = [f"# {source.target.symbol}: {source.data}. Times are UTC; volume is in shares."]
+    else:
+        function = "alpaca_rows"
+        call = f"alpaca_rows({str(source.folder)!r}, {day_name}, {family!r})"
+        notes = [f"# {source.target.symbol}: every {family[:-1]} of the whole market, one UTC day."]
+        notes += (
+            ["# p is the price, s the shares, x the exchange, c the condition codes."]
+            if family == "trades"
+            else [
+                "# bp and ap are the best buy and sell price; bs and as their sizes, in shares",
+                "# from 3 November 2025 and in round lots (mostly 100 shares) before.",
+            ]
+        )
+    lines = [
+        *head,
+        *notes,
+        f"{day_name} = date({first.year}, {first.month}, {first.day})",
+        f"{variable} = {call}",
+        variable if family == "bars" else f"{variable}.head()",
+    ]
+    return _Cell(_ALPACA, function, variable, day_name, "\n".join(lines), call)
 
 
 # What a bar's time and closing price are called.
@@ -402,7 +492,7 @@ def can_compare(source: Source) -> bool:
 
 def _any_day(source: Source, cell: _Cell) -> str:
     """The call that reads one day, with ``day`` as the name of its day."""
-    if source.target.source == "alpaca":
+    if source.target.source == "alpaca" and source.data.startswith("bars"):
         return f"alpaca_bars({str(source.folder)!r}, day, day)"
     return re.sub(rf"\b{cell.day}\b", "day", cell.call)
 
@@ -504,8 +594,16 @@ def loader(source: Source, text: str) -> tuple[str, str, str]:
     ``text``, is changed.
     """
     number = 1
-    while re.search(rf"\b(read_)?{re.sub(r'[^a-z0-9]', '_', source.data)}_{number}\b", text) or (
-        source.target.source == "alpaca" and re.search(rf"\b(read_)?bars_{number}\b", text)
+    while (
+        re.search(rf"\b(read_)?{re.sub(r'[^a-z0-9]', '_', source.data)}_{number}\b", text)
+        or (
+            source.target.source == "alpaca"
+            and re.search(rf"\b(read_)?{source.data.partition('-')[0]}_{number}\b", text)
+        )
+        or (
+            source.target.source == "databento"
+            and re.search(rf"\b(read_)?databento_{number}\b", text)
+        )
     ):
         number += 1
     cell = _call(source, number)
@@ -577,7 +675,8 @@ _GIVEN = {
     _JSON_BOOK: ["first_book", "messages"],
     _SHEET_BOOK: ["first_sheet_book", "rows"],
     _HOUR_BOOK: ["first_hour_book"],
-    _ALPACA: ["alpaca_bars"],
+    _ALPACA: ["alpaca_bars", "alpaca_events", "alpaca_rows"],
+    _DATABENTO: ["databento_rows"],
     **more.GIVEN,
 }
 

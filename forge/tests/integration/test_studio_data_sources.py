@@ -22,6 +22,7 @@ from forge.startup.context import ApplicationContext, build_context
 from forge.studio import data_sources, layout
 
 
+@pytest.mark.usefixtures("deribit_on")
 def test_works_means_the_downloader_accepts_it() -> None:
     supported: dict[str, set[str]] = {}
     for row in source_capabilities():
@@ -67,6 +68,8 @@ def test_works_means_the_downloader_accepts_it() -> None:
         "hyperliquid": {"trades", "snapshots", "funding", "open_interest"},
         "massive": {"trades", "bars"},
         "kalshi": {"trades", "bars"},
+        "databento": {"trades", "order_book", "order_book_l3", "bars"},
+        "deribit": {"option_trades", "trades", "bars", "funding"},
     }
     assert all(
         item.status == "works"

@@ -28,6 +28,9 @@ from forge.tests.integration.test_studio_order import (
     no_waiting,
 )
 
+# Deribit is one of the examples here, so it is switched on for these pretend answers.
+pytestmark = pytest.mark.usefixtures("deribit_on")
+
 __all__ = ["context", "lists", "no_waiting"]
 
 FIRST, LAST = date(2025, 3, 1), date(2026, 2, 28)

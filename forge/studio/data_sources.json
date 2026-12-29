@@ -256,25 +256,29 @@
    "name": "Deribit",
    "about": "The main exchange for crypto options.",
    "website": "https://www.deribit.com",
-   "terms": "Check its terms before sharing the data.",
+   "terms": "Personal use only: no publishing or passing on. No past order books or option chains.",
    "access": "free",
-   "tag": "Later",
+   "tag": "",
    "data": [
     {
      "type": "option_trades",
-     "status": "later"
-    },
-    {
-     "type": "option_chains",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "trades",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
+    },
+    {
+     "type": "bars",
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "funding",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     }
    ],
    "ccxt": {
@@ -414,25 +418,6 @@
    ]
   },
   {
-   "id": "dukascopy",
-   "name": "Dukascopy",
-   "about": "Forex and other markets, tick by tick.",
-   "website": "https://www.dukascopy.com",
-   "terms": "Check its terms before sharing the data.",
-   "access": "free",
-   "tag": "Later",
-   "data": [
-    {
-     "type": "quotes",
-     "status": "later"
-    },
-    {
-     "type": "bars",
-     "status": "later"
-    }
-   ]
-  },
-  {
    "id": "cryptohftdata",
    "name": "CryptoHFTData",
    "about": "Free recordings from nine exchanges.",
@@ -471,27 +456,31 @@
   {
    "id": "databento",
    "name": "Databento",
-   "about": "Professional stock and futures data. Needs a paid account.",
+   "about": "US futures, stocks and options with your own account. You pay Databento for what you buy, and see the price first.",
    "website": "https://databento.com",
    "terms": "Your agreement with Databento decides how you can use it.",
    "access": "paid",
-   "tag": "Paid",
+   "tag": "",
    "data": [
     {
      "type": "trades",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "order_book",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "order_book_l3",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "bars",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     }
    ]
   }

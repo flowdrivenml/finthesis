@@ -51,7 +51,6 @@ OPENBB
 | [AKShare](https://github.com/akfamily/akshare) | Chinese equities, futures, commodities, bonds and macroeconomics | MIT | 🟠 High |
 | [yfinance](https://github.com/ranaroussi/yfinance) | Yahoo Finance historical prices, financials and options | Apache 2.0 | 🟠 High |
 | [FinMind](https://github.com/FinMind/FinMind) | Taiwanese financial markets | Apache 2.0 | 🟡 Medium |
-| [Dukascopy Python](https://github.com/theorycraft-trading/dukascopy) | Forex and multi-asset tick downloads | Apache 2.0 | 🔴 Essential |
 | [QuantConnect LEAN](https://github.com/QuantConnect/Lean) | Data readers, instrument mapping and provider architecture | Apache 2.0 | 🟠 High |
 | [FinceptTerminal](https://github.com/Fincept-Corporation/FinceptTerminal) | Extensive financial provider catalogue | AGPL 3.0 | Reference |
 | [Cryptofeed](https://github.com/bmoscon/cryptofeed) | Cryptocurrency exchange feed implementations | AGPL 3.0 | Reference |

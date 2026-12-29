@@ -1,4 +1,8 @@
-"""Alpaca bars for Get data: the answers exactly as sent, and ``bars`` beside them.
+"""Alpaca for Get data: the answers exactly as sent, and ``bars`` beside the bars.
+
+Trades and quotes can be millions of rows a day. Each page is written as it
+arrives and none is held in memory. All are the whole market (``sip``), never the
+one small exchange. Splits and dividends of the symbol are kept beside them.
 
 Only days that are not here yet are asked for. Prices adjusted for splits change
 when a company splits again, so those are asked for whole each time and never
@@ -10,8 +14,9 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shutil
 import uuid
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -35,7 +40,14 @@ TERMS = "Alpaca market data. For your own research only. Do not share or publish
 _DATA = re.compile(
     r"bars-(?P<interval>1m|5m|15m|1h|4h|1d)"
     r"(?P<split>-split-\d{4}-\d\d-\d\d-\d{4}-\d\d-\d\d)?"
+    r"|(?P<ticks>trades|quotes)"
 )
+_URLS = {"bars": alpaca.BARS, "trades": alpaca.TRADES, "quotes": alpaca.QUOTES}
+# The most rows one answer holds, and the requests the free plan allows in a minute.
+PAGE = 10_000
+PER_MINUTE = int(alpaca.PER_SECOND * 60)
+# A trade as Alpaca writes it takes about this many bytes.
+_TRADE_BYTES = 110
 
 
 def _ns(stamp: str) -> int:
@@ -89,25 +101,55 @@ def _keep_as_sent(folder: Path, name: str, content: bytes) -> tuple[Path, bool]:
     return path, True
 
 
-async def _answers(
+async def _pages(
     http: HttpClient,
     key: alpaca.Key,
     target: DataTarget,
+    family: str,
     params: dict[str, str],
     check: Callable[[], None],
     progress: engine.Progress,
-) -> list[tuple[bytes, list[dict[str, object]]]]:
-    """Every page of one request, with its bars."""
-    pages: list[tuple[bytes, list[dict[str, object]]]] = []
+) -> AsyncIterator[tuple[bytes, list[dict[str, object]]]]:
+    """One page after another of one request, each with its rows."""
     while True:
         check()
-        content, answer = await alpaca.get(http, alpaca.BARS, key, params)
+        content, answer = await alpaca.get(http, _URLS[family], key, params)
         progress.bytes += len(content)
-        found = obj(obj(answer).get("bars")).get(target.symbol)
-        pages.append((content, [obj(item) for item in array(found or [])]))
+        found = obj(obj(answer).get(family)).get(target.symbol)
+        yield content, [obj(item) for item in array(found or [])]
         token = obj(answer).get("next_page_token")
         if not token:
-            return pages
+            return
+        params = {**params, "page_token": str(token)}
+
+
+async def _actions(
+    http: HttpClient,
+    key: alpaca.Key,
+    target: DataTarget,
+    into: Path,
+    today: date,
+    check: Callable[[], None],
+) -> list[dict[str, object]]:
+    """Splits and dividends since the first day of the data, so that a jump in the
+    prices has its reason beside it."""
+    params = {
+        "symbols": target.symbol,
+        "types": "forward_split,reverse_split,cash_dividend,stock_dividend",
+        "start": str(alpaca.FIRST_DAY),
+        "end": str(today),
+        "limit": "1000",
+    }
+    files: list[dict[str, object]] = []
+    while True:
+        check()
+        content, answer = await alpaca.get(http, alpaca.ACTIONS, key, params)
+        label = f"actions_{len(files) + 1}"
+        path, _ = _keep_as_sent(into, label, content)
+        files.append(_file(path, key=label, url=alpaca.ACTIONS))
+        token = obj(answer).get("next_page_token")
+        if not token:
+            return files
         params = {**params, "page_token": str(token)}
 
 
@@ -241,7 +283,7 @@ def convert(
     return total
 
 
-async def look(
+async def counts(
     target: DataTarget,
     first: date,
     last: date,
@@ -251,14 +293,15 @@ async def look(
     transport: httpx.AsyncBaseTransport | None = None,
     stopped: Callable[[], bool] = lambda: False,
     now: datetime | None = None,
-) -> list[date]:
-    """The days with trading, asked for as one bar a day. Nothing is saved."""
+) -> dict[date, int]:
+    """The days with trading and the trades on each, asked for as one bar a day.
+    Nothing is saved."""
     if key is None:
         raise FinThesisError("Add your Alpaca key under Sources and keys first.")
     over = ((now or datetime.now(UTC)) - alpaca.DELAY).date() - timedelta(days=1)
     last = min(last, over)
     if last < first:
-        return []
+        return {}
 
     def check() -> None:
         if stopped():
@@ -280,8 +323,50 @@ async def look(
             "feed": "sip",
             "sort": "asc",
         }
-        pages = await _answers(http, key, target, params, check, engine.Progress())
-    return sorted({date.fromisoformat(str(bar["t"])[:10]) for _, found in pages for bar in found})
+        pages = _pages(http, key, target, "bars", params, check, engine.Progress())
+        return {
+            date.fromisoformat(str(bar["t"])[:10]): int(str(bar.get("n") or 0))
+            async for _, found in pages
+            for bar in found
+        }
+
+
+async def look(
+    target: DataTarget,
+    first: date,
+    last: date,
+    *,
+    key: alpaca.Key | None,
+    settings: HttpSettings | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    stopped: Callable[[], bool] = lambda: False,
+    now: datetime | None = None,
+) -> list[date]:
+    """The days with trading."""
+    found = await counts(
+        target, first, last, key=key, settings=settings, transport=transport,
+        stopped=stopped, now=now,
+    )  # fmt: skip
+    return sorted(found)
+
+
+def newer(data: str, found: dict[date, int]) -> engine.Newer:
+    """What a download of these days would be. Alpaca does not say sizes: for
+    trades they follow from the number of trades, for quotes from nothing."""
+    days = sorted(found)
+    if data.startswith("bars") or not days:
+        return engine.Newer(days, None if days else 0)
+    trades = sum(found.values())
+    requests = sum(-(-count // PAGE) or 1 for count in found.values())
+    minutes = max(1, -(-requests // PER_MINUTE))
+    if data == "quotes":
+        said = (
+            f"Quotes are usually many times more than the {trades:,} trades of these days: "
+            f"well over {minutes} minutes at Alpaca's limit. Try one day first."
+        )
+        return engine.Newer(days, None, said=said)
+    said = f"About {trades:,} trades, about {minutes} minutes at Alpaca's limit."
+    return engine.Newer(days, trades * _TRADE_BYTES, exact=False, files=requests, said=said)
 
 
 async def run(
@@ -313,6 +398,7 @@ async def run(
     if key is None:
         raise FinThesisError("Add your Alpaca key under Sources and keys first.")
     interval, split = asked["interval"], bool(asked["split"])
+    family = asked["ticks"] or "bars"
     moment = now or datetime.now(UTC)
     # The free plan refuses the last 15 minutes, so a day counts once it is older.
     over = (moment - alpaca.DELAY).date() - timedelta(days=1)
@@ -344,7 +430,9 @@ async def run(
     have = [day for day in engine.covered(spans, first, last) if day in set(every)]
     progress.days, progress.days_wanted = len(have), len(every)
     chunks = _chunks(
-        [day for day in every if day not in have], 31 if interval in ("1m", "5m") else 366
+        [day for day in every if day not in have],
+        # Trades and quotes are added a day at a time, so a stop loses one day at most.
+        1 if family != "bars" else 31 if interval in ("1m", "5m") else 366,
     )
     if not chunks:
         progress.message = "You already have this."
@@ -357,12 +445,29 @@ async def run(
 
     downloads = data_root / folder
     _ignored(downloads / "alpaca")
-    _ignored(downloads / "canonical" / "alpaca")
     into, tables = downloads / name, downloads / "canonical" / name
     into.mkdir(parents=True, exist_ok=True)
-    tables.mkdir(parents=True, exist_ok=True)
+    if family == "bars":
+        _ignored(downloads / "canonical" / "alpaca")
+        tables.mkdir(parents=True, exist_ok=True)
     market = target.market()
-    bars_total = 0
+    total, unread = 0, ""
+
+    def add(files: list[dict[str, object]]) -> None:
+        engine.add_raw(
+            data,
+            downloads,
+            target,
+            wanted,
+            name,
+            files,
+            keep,
+            terms=TERMS,
+            format="json",
+            adjustment="split" if split else "raw",
+            feed="sip",
+        )
+
     settings = settings or HttpSettings()
     async with open_configured_http_client(
         settings,
@@ -375,63 +480,80 @@ async def run(
             close_ns = engine.nanoseconds(engine.moment(end + timedelta(days=1))) - 1
             params = {
                 "symbols": target.symbol,
-                "timeframe": alpaca.TIMEFRAMES[interval],
                 "start": f"{start}T00:00:00Z",
-                "end": f"{end}T23:59:59Z",
-                "limit": "10000",
-                "adjustment": "split" if split else "raw",
+                "end": f"{end}T23:59:59.999999999Z",
+                "limit": str(PAGE),
                 # The whole market. Never changed to the one small exchange by itself.
                 "feed": "sip",
                 "sort": "asc",
             }
-            pages = await _answers(http, key, target, params, check, progress)
-            bars = [bar for _, found in pages for bar in found]
-            progress.done += 1
-            if not bars:
-                if not split:
-                    days = [start + timedelta(days=n) for n in range((end - start).days + 1)]
-                    engine.remember_nothing(data, name, days, moment.date())
-                continue
-            # Where each page begins, so that together they cover the whole chunk.
-            begins = [open_ns]
-            for _, found in pages[1:]:
-                begins.append(_ns(str(found[0]["t"])) if found else begins[-1])
-            ends = [begin - 1 for begin in begins[1:]] + [close_ns]
+            if family == "bars":
+                params["timeframe"] = alpaca.TIMEFRAMES[interval]
+                params["adjustment"] = "split" if split else "raw"
             files: list[dict[str, object]] = []
             made: list[Path] = []
+            bars: list[dict[str, object]] = []
+            contents: list[bytes] = []
+            rows = 0
+            table: Path | None = None
             try:
-                for number, (content, _) in enumerate(pages):
-                    label = f"{start}_{end}-p{number + 1:05}"
+                async for content, found in _pages(
+                    http, key, target, family, params, check, progress
+                ):
+                    if not found:
+                        continue
+                    if shutil.disk_usage(into).free < engine.KEEP_FREE + len(content):
+                        raise FinThesisError("There is not enough free disk space.")
+                    label = f"{start}_{end}-p{len(files) + 1:05}"
                     path, new = _keep_as_sent(into, label, content)
                     if new:
                         made.append(path)
+                    # Each page's span ends where the next begins, so that together
+                    # they cover the whole chunk.
+                    begins = _ns(str(found[0]["t"])) if files else open_ns
+                    if files:
+                        files[-1]["end_time"] = max(int(str(files[-1]["start_time"])), begins - 1)
                     files.append(
-                        _file(path, key=label, start_time=begins[number], end_time=ends[number])
+                        _file(
+                            path,
+                            key=label,
+                            url=_URLS[family],
+                            start_time=begins,
+                            end_time=close_ns,
+                        )
                     )
-                contents = [content for content, _ in pages]
-                table = _write_table(
-                    tables, f"{start}_{end}", contents, str(market["id"]), interval, bars
-                )
+                    rows += len(found)
+                    if family == "bars":
+                        bars += found
+                        contents.append(content)
+                    else:
+                        progress.message = f"{target.symbol} {start}: {rows:,} {family}"
+                if rows and family == "bars":
+                    table = _write_table(
+                        tables, f"{start}_{end}", contents, str(market["id"]), interval, bars
+                    )
             except BaseException:
                 # Made just now and in no dataset yet.
                 for path in made:
                     path.unlink(missing_ok=True)
                 raise
-            engine.add_raw(
-                data,
-                downloads,
-                target,
-                wanted,
-                name,
-                files,
-                keep,
-                terms=TERMS,
-                format="json",
-                adjustment="split" if split else "raw",
-                feed="sip",
-            )
-            _add_table(data, downloads, name, market, keep, _file(table, key=f"{start}_{end}"))
-            bars_total += len(bars)
-    if not bars_total:
-        raise FinThesisError("Alpaca has no bars for these days. The market may have been closed.")
-    progress.message = f"{bars_total:,} bars."
+            progress.done += 1
+            if not rows:
+                if not split:
+                    days = [start + timedelta(days=n) for n in range((end - start).days + 1)]
+                    engine.remember_nothing(data, name, days, moment.date())
+                continue
+            add(files)
+            if table:
+                _add_table(data, downloads, name, market, keep, _file(table, key=f"{start}_{end}"))
+            total += rows
+        if total:
+            try:
+                add(await _actions(http, key, target, into, moment.date(), check))
+            except FinThesisError as error:
+                unread = f" Splits and dividends could not be read: {error}"
+    if not total:
+        raise FinThesisError(
+            f"Alpaca has no {family} for these days. The market may have been closed."
+        )
+    progress.message = f"{total:,} {family}.{unread}"

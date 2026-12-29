@@ -70,6 +70,19 @@ export default function DataSourcesMenu({
       </button>
       {open && (
         <div className="sb-list" role="group" aria-label="Sources">
+          <a
+            href="/connect"
+            aria-current={location.pathname === "/connect" ? "page" : undefined}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey) return;
+              e.preventDefault();
+              navigate("/connect");
+            }}
+          >
+            <span>Connect</span>
+            <small>Keys</small>
+          </a>
+          <hr />
           {sources.map((s) => link(s.id, s.name, s.tag))}
           <hr />
           {libraries.map((l) => link(l.id, l.name, l.tag))}

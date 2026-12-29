@@ -63,6 +63,7 @@ downloads/
 *.json
 !/forge/historical/profiles/schema.json
 !/forge/studio/apps/catalogue.json
+!/forge/shared/switched_off.json
 
 # Obsidian
 .obsidian/

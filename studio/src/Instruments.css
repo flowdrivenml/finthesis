@@ -554,9 +554,6 @@ button.in-word:hover {
   width: 100%;
   text-align: left;
 }
-.in-dukascopy {
-  margin: 0;
-}
 .in-elsewhere {
   flex-wrap: wrap;
   margin: 0;
@@ -738,4 +735,8 @@ tr:is(:hover, :focus-within, .in-current) .in-tools {
   display: flex;
   justify-content: space-between;
   gap: 12px;
+}
+
+.in-predictions td > span {
+  display: block;
 }

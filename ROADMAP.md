@@ -38,6 +38,17 @@ These local tools remain available on `main`. Experimental examples establish be
 
 ## Development roadmap
 
+### Deribit is switched off
+
+Section 11.1(h) of [Deribit's Terms of Service](https://statics.deribit.com/files/TermsofServiceDeribit.pdf)
+forbids systematic or automated data collection. Permission has been asked for. Until it is
+given, Deribit is not shown, cannot be used and is never asked: not for downloads, the
+Instruments list, News, or notebooks made through OpenBB or CCXT. The code is kept.
+
+To switch it on again, take `deribit` out of `forge/shared/switched_off.json` and rebuild
+the Studio. The browser tests then need their Deribit examples back, and
+`forge/tests/integration/test_switched_off.py` goes.
+
 ### M01 — Architectural restructuring
 
 **Status** · Live separation and SQLite migration complete. Follow-up work remains.

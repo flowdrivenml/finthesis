@@ -1,4 +1,5 @@
 /** Companies, economy and options: OpenBB loads the table inside a notebook. */
+import { connectPath } from "./connect";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, post, type Workspace } from "./api";
@@ -10,8 +11,6 @@ type Schema = components["schemas"];
 export type Topic = Schema["DataTopic"];
 type Values = Record<string, string>;
 
-const KEYS = "https://docs.openbb.co/odp/python/settings/authorization";
-const FRED = "https://fred.stlouisfed.org/docs/api/api_key.html";
 const COUNTRIES = [
   "united_states",
   "united_kingdom",
@@ -442,14 +441,13 @@ export function TopicPanel({
                   </span>
                   {source.key && (
                     <small>
-                      <a href={FRED} target="_blank" rel="noreferrer">
-                        Get a FRED key
-                      </a>{" "}
-                      and store it{" "}
-                      <a href={KEYS} target="_blank" rel="noreferrer">
-                        in OpenBB
-                      </a>
-                      . FinThesis never stores or shows it.
+                      <button
+                        type="button"
+                        onClick={() => workspace.navigate(connectPath("fred"))}
+                      >
+                        Connect
+                      </button>{" "}
+                      Your FRED key goes into OpenBB’s own file.
                     </small>
                   )}
                 </div>

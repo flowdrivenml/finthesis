@@ -28,6 +28,7 @@ from forge.shared.database.connection import database_environment
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
+from forge.shared.switched_off import is_off
 from forge.startup.context import ApplicationContext
 from forge.studio import more_sources
 
@@ -292,7 +293,10 @@ def parts_of(
             if getattr(source, target.type) is None:
                 continue
             for data in _sets(kind, interval):
-                part = GetPart(target=target, kind=kind, data=data + split)
+                # Only bars have prices adjusted for splits.
+                part = GetPart(
+                    target=target, kind=kind, data=data + (split if kind == "bars" else "")
+                )
                 if part not in parts:
                     parts.append(part)
     return parts
@@ -347,6 +351,8 @@ def ignore_saved(paths: ProjectPaths, project: projects.Project) -> None:
 
 
 # What a notebook that reads private data names: its folder, or the dataset.
+# What Alpaca has for a US stock or ETF.
+_STOCK_KINDS = ("bars", "trades", "quotes")
 _PRIVATE = {"Alpaca": re.compile(r"alpaca/stock/")} | {
     name: re.compile(rf"downloads(-testing)?/{source}/|\b{source}/[a-z0-9-]+/")
     for source, name in MORE_NAMES.items()
@@ -474,7 +480,12 @@ def openbb_notebook(context: ApplicationContext, body: OpenbbNotebook) -> Openbb
         raise FinThesisError(f"These calls need OpenBB {openbb.NEEDS}.0 or later, not {version}.")
     if body.call:
         found = next(
-            (c for c in openbb.calls(paths, body.environment) if c.call == body.call), None
+            (
+                c
+                for c in openbb.calls(paths, body.environment)
+                if c.call == body.call and not is_off(c.call.split(".")[0])
+            ),
+            None,
         )
         if not found:
             raise FinThesisError("Your OpenBB has no such call.")
@@ -726,7 +737,7 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
     def found(search: str = "", id: str = "", kind: str = "") -> list[GetInstrument]:
         chosen = [one for one in id.split(",") if one]
         crypto = instruments(saved.snapshot(), search, chosen)
-        if kind != "bars" and not any(one.startswith("stock|") for one in chosen):
+        if kind not in _STOCK_KINDS and not any(one.startswith("stock|") for one in chosen):
             return crypto
         shares = stocks(listed, search, chosen)
         # A company's own symbol, typed exactly, comes before coins that look like it.

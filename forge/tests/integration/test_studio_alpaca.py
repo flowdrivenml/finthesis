@@ -1,5 +1,6 @@
 """Alpaca with invented bars and an invented key. Nothing leaves this computer."""
 
+import asyncio
 import json
 import logging
 import subprocess
@@ -15,7 +16,7 @@ from fastapi import FastAPI
 from forge.datastore.formats import arrow
 from forge.datastore.store import Store
 from forge.getdata import alpaca as bars
-from forge.getdata import engine, use
+from forge.getdata import engine, notebook, use
 from forge.getdata.jobs import GetJob, GetPart, Queue
 from forge.getdata.targets import DataTarget
 from forge.instruments import alpaca
@@ -36,6 +37,20 @@ def bar(stamp: str) -> dict[str, object]:
     return {"t": stamp, "o": 10.5, "h": 11, "l": 10, "c": 10.25, "v": 1200, "n": 7, "vw": 10.4}
 
 
+TICKS: dict[str, dict[str, object]] = {
+    "trades": {"p": 10.25, "s": 100, "x": "V", "c": ["@"], "i": 7, "z": "C"},
+    "quotes": {"bp": 10.2, "bs": 300, "ap": 10.3, "as": 200, "bx": "V", "ax": "Q", "z": "C"},
+}
+# A four-for-one split and a dividend, both invented.
+ACTIONS = {
+    "corporate_actions": {
+        "forward_splits": [{"id": "s", "ex_date": "2026-03-03", "old_rate": 1, "new_rate": 4}],
+        "cash_dividends": [{"id": "d", "ex_date": "2020-01-02", "rate": 0.5}],
+    },
+    "next_page_token": None,
+}
+
+
 class Fake:
     """Answers like Alpaca: two bars a day, one to a page. Remembers what was asked."""
 
@@ -54,6 +69,9 @@ class Fake:
             headers |= {"Location": "https://example.com/elsewhere"} if self.status == 302 else {}
             return httpx.Response(self.status, headers=headers, json={"message": KEY})
         asked = request.url.params
+        if request.url.path == "/v1/corporate-actions":
+            return httpx.Response(200, json=ACTIONS)
+        family = request.url.path.rsplit("/", 1)[-1]
         day, last = date.fromisoformat(asked["start"][:10]), date.fromisoformat(asked["end"][:10])
         stamps: list[str] = []
         while day <= last:
@@ -63,7 +81,9 @@ class Fake:
         at = int(asked.get("page_token", "0"))
         following = str(at + 2) if at + 2 < len(stamps) else None
         found = [bar(stamp) for stamp in stamps[at : at + 2]]
-        return httpx.Response(200, json={"bars": {"AAPL": found}, "next_page_token": following})
+        if family != "bars":
+            found = [TICKS[family] | {"t": stamp} for stamp in stamps[at : at + 2]]
+        return httpx.Response(200, json={family: {"AAPL": found}, "next_page_token": following})
 
     def bar_requests(self) -> list[httpx.QueryParams]:
         return [r.url.params for r in self.asked if r.url.path == "/v2/stocks/bars"]
@@ -220,7 +240,11 @@ async def test_every_page_is_kept_as_sent_and_only_missing_days_are_asked(
     data = store(context)
     raw = data.load("alpaca/stock/aapl/bars-1m", "raw")
     sent = [fake(request).content for request in fake.asked[:2]]
-    assert [data.location(raw, f).read_bytes() for f in raw.latest.files] == sent
+    kept = [data.location(raw, f) for f in raw.latest.files]
+    assert [p.read_bytes() for p in kept if not p.name.startswith("actions_")] == sent
+    # Splits and dividends are kept beside the bars, also as sent.
+    (actions,) = [p for p in kept if p.name.startswith("actions_")]
+    assert json.loads(actions.read_text()) == ACTIONS
     made = data.load("alpaca/stock/aapl/bars-1m", "canonical")
     (file,) = made.latest.files
     table = arrow("parquet").read_table(data.location(made, file)).to_pydict()
@@ -246,7 +270,7 @@ async def test_the_last_fifteen_minutes_are_never_asked_for(
     # Ten minutes after midnight, yesterday's last minutes are still too new.
     early = datetime(2026, 3, 5, 0, 10, tzinfo=UTC)
     await fetch(context, fake, date(2026, 3, 2), date(2026, 3, 5), now=early)
-    assert max(p["end"] for p in fake.bar_requests()) == "2026-03-03T23:59:59Z"
+    assert max(p["end"] for p in fake.bar_requests()) == "2026-03-03T23:59:59.999999999Z"
     with pytest.raises(FinThesisError, match="finished days"):
         await fetch(context, fake, date(2026, 3, 5), date(2026, 3, 5))
 
@@ -386,3 +410,114 @@ def test_the_instrument_search_offers_us_shares(context: ApplicationContext) -> 
     assert found.id == "stock|BRK.B" and found.targets["alpaca"].symbol == "BRK.B"
     (again,) = get_data.stocks(listed, "", ["stock|AAPL"])
     assert again.label.startswith("AAPL")
+
+
+def ticks(context: ApplicationContext, kind: str) -> list[Path]:
+    data = store(context)
+    raw = data.load(f"alpaca/stock/aapl/{kind}", "raw")
+    return [data.location(raw, f) for f in raw.latest.files]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("kind", ["trades", "quotes"])
+async def test_every_trade_and_quote_is_kept_page_by_page(
+    context: ApplicationContext, kind: str
+) -> None:
+    fake = Fake()
+    progress = await fetch(context, fake, date(2026, 3, 2), date(2026, 3, 3), kind)
+    assert progress.message == f"4 {kind}."
+    asked = [r for r in fake.asked if r.url.path == f"/v2/stocks/{kind}"]
+    # The whole market, one day to a request run, and no settings that belong to bars.
+    assert {r.url.params["feed"] for r in asked} == {"sip"}
+    assert [r.url.params["start"][:10] for r in asked] == ["2026-03-02", "2026-03-03"]
+    assert not any("timeframe" in r.url.params or "adjustment" in r.url.params for r in asked)
+    data = store(context)
+    raw = data.load(f"alpaca/stock/aapl/{kind}", "raw")
+    assert (raw.model_extra or {})["feed"] == "sip"
+    assert not (data.folder("canonical", raw.name) / "dataset.json").exists()
+    fake.asked.clear()
+    await fetch(context, fake, date(2026, 3, 2), date(2026, 3, 3), kind)
+    assert not fake.asked
+    nowhere_in(context)
+
+
+@pytest.mark.anyio
+async def test_a_stop_or_a_full_disk_leaves_no_half_day(
+    context: ApplicationContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Stops(Fake):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            if request.url.params.get("page_token"):
+                raise FinThesisError("stopped here")
+            return super().__call__(request)
+
+    # Two pages a day: the first is written, then the run ends.
+    class Two(Stops):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            answer = super().__call__(request)
+            body = json.loads(answer.content)
+            if "trades" in body:
+                body["next_page_token"] = "2"
+            return httpx.Response(200, json=body)
+
+    with pytest.raises(FinThesisError):
+        await fetch(context, Two(), date(2026, 3, 2), date(2026, 3, 2), "trades")
+    downloads = context.paths.data_root / "downloads/alpaca"
+    assert not list(downloads.rglob("*-p*.json"))
+    monkeypatch.setattr(engine, "KEEP_FREE", 10**18)
+    with pytest.raises(FinThesisError, match="free disk space"):
+        await fetch(context, Fake(), date(2026, 3, 2), date(2026, 3, 2), "quotes")
+    assert not list(downloads.rglob("*-p*.json"))
+
+
+def test_the_time_a_download_takes_is_said_before() -> None:
+    days = {date(2026, 3, 2): 650_000, date(2026, 3, 3): 500_000}
+    trades = bars.newer("trades", days)
+    assert trades.said == "About 1,150,000 trades, about 1 minutes at Alpaca's limit."
+    assert trades.bytes == 1_150_000 * 110 and not trades.exact and trades.files == 115
+    quotes = bars.newer("quotes", days)
+    assert quotes.bytes is None and "Try one day first" in quotes.said
+    assert bars.newer("bars-1m", days).bytes is None
+    assert bars.newer("trades", {}).bytes == 0
+
+
+@pytest.mark.parametrize("editor", ["marimo", "jupyter"])
+def test_notebooks_read_trades_quotes_and_say_why_prices_jump(
+    context: ApplicationContext, editor: str
+) -> None:
+    async def all_three() -> None:
+        for kind in ("bars-1m", "trades", "quotes"):
+            await fetch(context, Fake(), date(2026, 3, 2), date(2026, 3, 3), kind)
+
+    asyncio.run(all_three())
+    data = store(context)
+    sources = [
+        notebook.Source(
+            AAPL,
+            data.folder("raw", f"alpaca/stock/aapl/{kind}"),
+            date(2026, 3, 2),
+            date(2026, 3, 3),
+            kind,
+        )
+        for kind in ("bars-1m", "trades", "quotes")
+    ]
+    text = notebook.content(editor, sources)  # pyright: ignore[reportArgumentType]
+    assert "Do not share or publish" in text and KEY not in text
+    if editor == "jupyter":
+        cells = json.loads(text)["cells"]
+        code = "\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "code")
+        show = "print(bars_1, trades_2, quotes_3, sep='\\n')"
+    else:
+        code = text
+        show = "_, found = app.run()\nprint(found['bars_1'], found['trades_2'], found['quotes_3'])"
+    path = context.paths.root / "book.py"
+    path.write_text(f"{code}\n{show}\n")
+    ran = subprocess.run([sys.executable, str(path)], capture_output=True, text=True)
+    assert ran.returncode == 0, ran.stderr
+    # The split is on its own day, and a dividend of another year is not.
+    assert "forward split 4 for 1" in ran.stdout and "cash dividend" not in ran.stdout
+    assert "split_or_dividend" in ran.stdout and "bp" in ran.stdout
+    # One cell added to a notebook that exists reads them too.
+    code, _, function = notebook.loader(sources[1], text)
+    assert function == "read_trades_1" or function.startswith("read_trades_")
+    compile(code, "cell", "exec")

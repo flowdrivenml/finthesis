@@ -4,7 +4,14 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import type { MarketTab } from "./instruments";
 
-export const MARKETS = ["crypto", "stocks", "etfs", "indices", "forex"];
+export const MARKETS = [
+  "crypto",
+  "stocks",
+  "etfs",
+  "indices",
+  "forex",
+  "predictions",
+];
 const LAST = "instrument-market";
 const viewOf = (market: string) => "instrument-view-" + market;
 
@@ -86,6 +93,17 @@ export default function MarketTabs({ market, search, navigate }: Props) {
           )}
         </button>
       ))}
+      {/* Kalshi's markets are searched there, never counted or listed here. */}
+      {tabs.data && (
+        <button
+          aria-current={market === "predictions" ? "page" : undefined}
+          onClick={() =>
+            market !== "predictions" && navigate(target("predictions"))
+          }
+        >
+          Prediction markets
+        </button>
+      )}
     </nav>
   );
 }

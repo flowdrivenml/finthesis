@@ -120,22 +120,25 @@ test("stocks and other markets", { timeout: 180_000 }, async () => {
     await page.getByText("Nothing matches these filters.").waitFor();
     await page.setViewportSize({ width: 390, height: 800 });
     await fits();
-    // Forex points at files people export themselves. Studio fetches none.
+    // Forex points at no outside files, and an old address still opens Add data.
     await page.setViewportSize({ width: 1440, height: 1000 });
     await tabs.getByRole("button", { name: "Forex" }).click();
-    await page.getByRole("link", { name: /from Dukascopy\? Add it/ }).click();
-    await page
-      .getByRole("region", { name: "Files from Dukascopy" })
-      .getByText("cannot read these files yet")
-      .waitFor();
-    await shot("dukascopy");
-    // Alpaca: two hidden key fields, and nothing goes out on opening the page.
+    await page.waitForURL(/market=forex/);
+    await page.waitForLoadState("networkidle");
+    assert.equal(await page.getByText("Dukascopy").count(), 0);
+    await page.goto(new URL("/add-data?from=dukascopy", page.url()).href);
+    await page.getByRole("heading", { name: "Add data", level: 1 }).waitFor();
+    // Alpaca: the key is entered in one place, and nothing goes out on opening.
     await page.goto(new URL("/data-sources/alpaca", page.url()).href);
-    const keys = page.getByRole("form", { name: "Your Alpaca key" });
-    await keys.waitFor();
-    assert.equal(await keys.locator("input[type=password]").count(), 2);
-    await keys.getByText("Do not share or publish this data.").waitFor();
     await page.getByText("Works with Alpaca.").waitFor();
+    assert.equal(await page.locator("input[type=password]").count(), 0);
+    await page
+      .getByRole("region", { name: "Your Alpaca key" })
+      .getByRole("button", { name: "Connect" })
+      .click();
+    const steps = page.getByRole("region", { name: "Steps" });
+    await steps.getByText("Do not share or publish this data.").waitFor();
+    await steps.getByRole("button", { name: "Paste and connect" }).waitFor();
     await shot("alpaca");
     assert.equal(outside, 0);
     assert.deepEqual(failures, []);

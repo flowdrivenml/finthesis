@@ -11,6 +11,7 @@ import httpx
 
 from forge.shared.http.rate_limit import RequestRateLimiter
 from forge.shared.http.retry import RETRYABLE_STATUSES, RetryPolicy, parse_retry_after
+from forge.shared.switched_off import check_url
 
 
 class ResponseSizeLimitError(httpx.RequestError):
@@ -106,6 +107,7 @@ class HttpClient:
         allowed_statuses: frozenset[int] = frozenset(),
         follow_redirects: bool = False,
     ) -> AsyncGenerator[httpx.Response, None]:
+        check_url(url)
         attempt = 0
         redirects = 0
         while True:

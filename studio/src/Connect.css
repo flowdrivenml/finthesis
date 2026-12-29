@@ -1,0 +1,95 @@
+.cn-lead {
+  font-size: 18px;
+  margin-top: 8px;
+}
+.cn-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+.cn-list {
+  flex: 1 1 300px;
+  overflow: hidden;
+}
+.cn-list > button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 20px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  text-align: left;
+}
+.cn-list > button[aria-pressed="true"] {
+  background: var(--panel-active);
+  box-shadow: inset 3px 0 var(--up);
+}
+.cn-list > button > span:first-child {
+  display: grid;
+}
+.cn-tag {
+  color: var(--up-text);
+  font-weight: var(--weight-strong);
+}
+.cn-steps {
+  flex: 2 1 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 26px;
+}
+.cn-good {
+  font-size: 18px;
+}
+.cn-warn {
+  color: var(--choice);
+}
+.cn-steps ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.cn-steps li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.cn-steps li > div:first-child {
+  flex: 1 1 260px;
+}
+.cn-password,
+.cn-rules,
+.cn-field {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.cn-password {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.cn-password code {
+  font-size: 16px;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.cn-done {
+  display: grid;
+  gap: 10px;
+  padding: 20px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--up) 12%, var(--panel));
+}
+.cn-list small {
+  font-weight: var(--weight-body);
+}

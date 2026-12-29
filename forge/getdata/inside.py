@@ -15,6 +15,8 @@ from typing import Literal, NamedTuple, cast
 
 from pydantic import BaseModel, Field
 
+from forge.shared.switched_off import is_off
+
 from .targets import DataTarget, SourceTarget
 
 _STEPS = {"1m": 60, "5m": 300, "15m": 900, "1h": 3600, "4h": 14_400, "1d": 86_400}
@@ -216,6 +218,8 @@ def _rows(file: _File, one: Asked) -> int | None:
 
 
 def describe(one: Asked) -> Inside | None:
+    if is_off(one.source):
+        return None
     file = _file(one)
     if not file:
         return None

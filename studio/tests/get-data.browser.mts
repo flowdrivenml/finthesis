@@ -154,8 +154,9 @@ test("choose trades and get them", { timeout: 180_000 }, async () => {
         .isDisabled(),
     );
     await shot("alpaca-get-data");
-    await alpaca.getByRole("button", { name: "Add your key" }).click();
-    await page.getByRole("form", { name: "Your Alpaca key" }).waitFor();
+    await alpaca.getByRole("button", { name: "Connect" }).click();
+    await page.getByRole("heading", { name: "Connect", level: 1 }).waitFor();
+    await page.getByText("Do not share or publish this data.").waitFor();
     await page.goto(chosen);
 
     // A notebook that saved what it showed of Alpaca's data warns before it travels.

@@ -1,0 +1,6 @@
+{
+  "deribit": {
+    "hosts": ["deribit.com"],
+    "why": "Section 11.1(h) of Deribit's Terms of Service forbids systematic or automated data collection. Permission has been asked for."
+  }
+}
