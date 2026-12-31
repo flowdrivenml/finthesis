@@ -48,7 +48,7 @@ test(
           .getByText(/rows from 4 files\. .* same as in the Original/)
           .waitFor();
         await format
-          .getByText(/amount paid are only in the Original/)
+          .getByText("The amount paid is only in the Original.")
           .waitFor();
         await themes("my-data-after");
 
@@ -85,7 +85,7 @@ test("both formats in one order", { timeout: 110_000 }, () =>
       await panel.getByText("The source’s own files, unchanged.").waitFor();
       await name("Original and Standard format").click();
       await panel
-        .getByText(/only it has “best match” and the amount/)
+        .getByText(/Only it has the amount paid and, for spot/)
         .waitFor();
       await name("One day").click();
       await name("Just download").click();

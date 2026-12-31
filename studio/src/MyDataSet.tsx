@@ -793,7 +793,9 @@ function FormatPart({
       {a.made && <Made made={a.made} />}
       {a.made && row.kind === "Trades" && a.original && (
         <p className="muted">
-          “Best match” and the amount paid are only in the Original.
+          {row.instrument === "spot"
+            ? "“Best match” and the amount paid are only in the Original."
+            : "The amount paid is only in the Original."}
         </p>
       )}
       {a.original &&

@@ -410,7 +410,7 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
                   </div>
                   <p className="muted">
                     {both
-                      ? "The same columns for every source, for trading programs. The original is kept, and only it has “best match” and the amount paid."
+                      ? "The same columns for every source, for trading programs. The original is kept. Only it has the amount paid and, for spot, “best match”."
                       : "The source’s own files, unchanged."}
                   </p>
                 </>

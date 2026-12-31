@@ -567,7 +567,7 @@ def make_notebook(
     return make
 
 
-_NOTE = "# The Standard format. The amount paid and “best match” are only in the Original."
+_NOTE = "# The Standard format. Only the Original has the amount paid and, for spot, best match."
 
 
 def _standard(name: str, first: date, last: date) -> str:

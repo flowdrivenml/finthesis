@@ -284,7 +284,7 @@ def test_the_notebook_reads_the_standard_format(context: ApplicationContext, pro
     job = ordered(mine, 1, 2, **more)
     text = (project.directory / "notebooks" / job.notebook).read_text()
     assert f'data("{NAME}", start="2026-03-01", end="2026-03-03")' in text
-    assert "only in the Original" in text
+    assert "Only the Original has" in text
     compile(text, "notebook", "exec")
     job = ordered(mine, 1, 2, **more, editor="jupyter", standard=False)
     text = (project.directory / "notebooks" / job.notebook).read_text()
