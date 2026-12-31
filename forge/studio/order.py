@@ -20,11 +20,14 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from forge.datastore.store import Store
+from forge.datastore import coverage
+from forge.datastore.store import MANIFEST, Store
 from forge.getdata import alpaca, catalogue, engine, inside, questions
 from forge.getdata.catalogue import DataKind, KindSource
 from forge.getdata.inside import Amounts, Inside
 from forge.getdata.jobs import GetJob, GetKind, GetPart, Queue
+from forge.getdata.standard import left as unmade
+from forge.getdata.standard import within
 from forge.getdata.targets import MORE_NAMES, NAMES, DataTarget, category
 from forge.instruments import alpaca as brokerage
 from forge.instruments import markets
@@ -72,6 +75,8 @@ class OrderAsk(BaseModel):
     interval: Interval = "1m"
     # Only these days, such as the missing ones.
     days: list[MyDays] = Field(default_factory=list[MyDays], max_length=2000)
+    # The Standard format too, for what can be converted.
+    standard: bool = False
 
 
 class OrderKind(BaseModel):
@@ -109,6 +114,11 @@ class OrderLine(BaseModel):
     days: int | None = None
     newest: date | None = None
     said: str = ""
+    # Whether the Standard format can be made of this, or why not now.
+    standard: Literal["", "ready", "missing", "old"] = ""
+    # The days that are here without it, and about how much room it needs.
+    unmade: int = 0
+    standard_bytes: int = 0
 
 
 class OrderInside(BaseModel):
@@ -152,6 +162,8 @@ class OrderCheck(BaseModel):
     lines: list[OrderLine]
     inside: list[OrderInside] = []
     bytes: int = 0
+    # About how much more the Standard format needs, when it was asked for.
+    standard_bytes: int = 0
     exact: bool = True
     unknown: int = 0
     fits: bool = True
@@ -439,7 +451,32 @@ class Orders:
             line.state, line.why = "key", "Needs your own free Alpaca key"
         else:
             line.state = "get"
+        self._standard(line, target, parts, wanted)
         return line
+
+    def _standard(
+        self, line: OrderLine, target: DataTarget, parts: list[GetPart], wanted: list[date]
+    ) -> None:
+        """Whether this can be had in the Standard format, and what is here without it."""
+        maker = self.downloads.standard
+        if not maker or len(parts) != 1:
+            return
+        data, name = parts[0].data, target.dataset(parts[0].data)
+        offer = maker.offers(target.source, target.category, data)
+        if not offer:
+            line.standard = maker.needed(target.source, data) or ""
+            return
+        line.standard = "ready"
+        store = self.store()
+        if not wanted or not (store.folder("raw", name) / MANIFEST).is_file():
+            return
+        runs = coverage.merged((day.toordinal(), day.toordinal()) for day in wanted)
+        left = within(unmade(store.load(name, "raw"), maker.made(name)), runs)
+        touched = [days for file in left if (days := coverage.touched(file))]
+        line.unmade = len(
+            {day for a, b in touched for day in range(a, b + 1)} & {d.toordinal() for d in wanted}
+        )
+        line.standard_bytes = round(sum(file.bytes for file in left) * offer.size)
 
     def _lines(self, ask: OrderAsk, chosen: list[_Chosen], wanted: list[date]) -> list[OrderLine]:
         kinds = [kind for kind in catalogue.load().kinds if kind.id in ask.kinds]
@@ -578,12 +615,22 @@ class Orders:
                 line.size, line.said = "unknown", "Not asked"
         known = [line for line in check.lines if line.size == "known"]
         check.bytes = sum(line.bytes or 0 for line in known)
+        for line in check.lines if work.ask.standard else []:
+            if line.standard == "ready":
+                line.standard_bytes += self._more(work.chosen[line.item].target, line)
+                check.standard_bytes += line.standard_bytes
         check.exact = all(line.exact for line in known)
         check.inside = _inside(work.ask, work.chosen, check.lines)
         check.unknown = sum(line.size == "unknown" for line in check.lines)
         check.free = free_space(self.root)
-        check.fits = not check.bytes or check.free - check.bytes >= engine.KEEP_FREE
+        room = check.bytes + check.standard_bytes
+        check.fits = not room or check.free - room >= engine.KEEP_FREE
         check.state = "stopped" if work.stopped else "done"
+
+    def _more(self, target: DataTarget, line: OrderLine) -> int:
+        maker = self.downloads.standard
+        offer = maker and maker.offers(target.source, target.category, line.kind)
+        return round((line.bytes or 0) * offer.size) if offer else 0
 
     async def _ask(
         self, work: _Work, line: OrderLine, at_once: asyncio.Semaphore, alone: asyncio.Lock
@@ -683,6 +730,19 @@ class Orders:
             for kind in ask.kinds:
                 targets = [one.target for n, one in enumerate(chosen) if (n, kind) in wanted]
                 parts += parts_of(source, targets, [kind], ask.interval)
+        if ask.standard:
+            # What is here whole is only converted. Its source is not asked again.
+            here = {
+                part.target.dataset(part.data)
+                for line in lines
+                if line.state == "here"
+                for part in parts_of(
+                    line.source, [chosen[line.item].target], [line.kind], ask.interval
+                )
+            }
+            for part in parts:
+                if (name := part.target.dataset(part.data)) in here:
+                    part.here, part.dataset = True, name
         if not parts:
             raise FinThesisError("The sources have nothing for these days.")
         return GetJob(
@@ -692,6 +752,7 @@ class Orders:
             last=ask.last,
             only=[(run.first, run.last) for run in ask.days] or None,
             one_day=ask.one_day,
+            standard=ask.standard,
         )
 
     def start(self, body: OrderStart) -> GetJob:
@@ -702,7 +763,8 @@ class Orders:
         if body.then == "notebook" and not body.project:
             raise FinThesisError("Choose a project for the notebook.")
         job = self._job(work.ask, work.chosen, check.lines)
-        if check.bytes and free_space(self.root) - check.bytes < engine.KEEP_FREE:
+        room = check.bytes + check.standard_bytes
+        if room and free_space(self.root) - room < engine.KEEP_FREE:
             raise FinThesisError("This does not fit on your disk.")
         job.then, job.project, job.editor = body.then, body.project, body.editor
         job.compare = body.compare and body.then == "notebook"
@@ -730,6 +792,14 @@ class Orders:
         job.question = questions.find(body.question).id if body.question else ""
         for part in job.parts:
             part.state, part.dataset = "done", part.target.dataset(part.data or part.kind)
+        if body.standard:
+            made = {
+                chosen[line.item].target.dataset(line.kind)
+                for line in lines
+                if line.standard == "ready" and line.here and not line.unmade
+            }
+            for part in job.parts:
+                part.standard = part.dataset in made
         if not self.downloads.notebook or not (name := self.downloads.notebook(job)):
             raise FinThesisError("The notebook could not be made.")
         if self.downloads.used:

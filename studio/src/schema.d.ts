@@ -5971,6 +5971,17 @@ export interface components {
         AdapterProgram: {
             /** Ready */
             ready: boolean;
+            /**
+             * State
+             * @default missing
+             * @enum {string}
+             */
+            state: "ready" | "missing" | "old";
+            /**
+             * Converts
+             * @default []
+             */
+            converts: components["schemas"]["Converts"][];
             /** Build */
             build: string;
             /**
@@ -7256,6 +7267,26 @@ export interface components {
              */
             restarted: boolean;
         };
+        /**
+         * Converts
+         * @description One thing the program can convert, in its own words.
+         */
+        Converts: {
+            /** Source */
+            source: string;
+            /** Data */
+            data: string;
+            /** Format */
+            format: string;
+            /** Markets */
+            markets: string[];
+            /** Event Time */
+            event_time: boolean;
+            /** Receive Time */
+            receive_time: boolean;
+            /** Size */
+            size: number;
+        };
         /** CoverChoice */
         CoverChoice: {
             /** Notebook */
@@ -8315,6 +8346,16 @@ export interface components {
              * @default
              */
             question: string;
+            /**
+             * Standard
+             * @default false
+             */
+            standard: boolean;
+            /**
+             * Standard Size
+             * @default 0
+             */
+            standard_size: number;
         };
         /** @enum {string} */
         GetKind: "bars" | "mark-index" | "trades" | "option-trades" | "quotes" | "order-book" | "funding" | "open-interest" | "liquidations";
@@ -8348,6 +8389,16 @@ export interface components {
              * @default 0
              */
             days: number;
+            /**
+             * Here
+             * @default false
+             */
+            here: boolean;
+            /**
+             * Standard
+             * @default false
+             */
+            standard: boolean;
         };
         /** GetQueue */
         GetQueue: {
@@ -8403,6 +8454,11 @@ export interface components {
              * @enum {string}
              */
             adjustment: "raw" | "split";
+            /**
+             * Standard
+             * @default false
+             */
+            standard: boolean;
         };
         /** @enum {string} */
         GetState: "queued" | "running" | "done" | "failed" | "stopped" | "confirm";
@@ -9978,8 +10034,25 @@ export interface components {
              * @enum {string}
              */
             converter: "ready" | "absent" | "none";
+            /**
+             * Program
+             * @default
+             * @enum {string}
+             */
+            program: "" | "missing" | "old";
             /** Unconverted */
             unconverted: components["schemas"]["MyDays"][];
+            /**
+             * Standard Bytes
+             * @default 0
+             */
+            standard_bytes: number;
+            /**
+             * Free
+             * @default 0
+             */
+            free: number;
+            made?: components["schemas"]["MyMade"] | null;
             /** Own */
             own: boolean;
             /** Keep */
@@ -10023,6 +10096,13 @@ export interface components {
             variable: string;
             /** Added */
             added: boolean;
+        };
+        /** MyBegin */
+        MyBegin: {
+            /** Id */
+            id: string;
+            /** Days */
+            days?: components["schemas"]["MyDays"][];
         };
         /** MyChoice */
         MyChoice: {
@@ -10336,6 +10416,20 @@ export interface components {
             downloaded: boolean;
         };
         /**
+         * MyMade
+         * @description What was compared when the Standard format was made.
+         */
+        MyMade: {
+            /** Files */
+            files: number;
+            /** Rows */
+            rows: number;
+            /** Notes */
+            notes: components["schemas"]["MyNote"][];
+            /** Noted */
+            noted: number;
+        };
+        /**
          * MyMoved
          * @description A file that was found again.
          */
@@ -10354,6 +10448,16 @@ export interface components {
             kind: "raw" | "canonical";
             /** Name */
             name: string;
+        };
+        /**
+         * MyNote
+         * @description What a conversion found odd in one file. Nothing was changed because of it.
+         */
+        MyNote: {
+            /** Day */
+            day: string;
+            /** Text */
+            text: string;
         };
         /** MyNotebook */
         MyNotebook: {
@@ -11057,6 +11161,11 @@ export interface components {
             interval: components["schemas"]["Interval"];
             /** Days */
             days?: components["schemas"]["MyDays"][];
+            /**
+             * Standard
+             * @default false
+             */
+            standard: boolean;
         };
         /** OrderCheck */
         OrderCheck: {
@@ -11080,6 +11189,11 @@ export interface components {
              * @default 0
              */
             bytes: number;
+            /**
+             * Standard Bytes
+             * @default 0
+             */
+            standard_bytes: number;
             /**
              * Exact
              * @default true
@@ -11224,6 +11338,22 @@ export interface components {
              * @default
              */
             said: string;
+            /**
+             * Standard
+             * @default
+             * @enum {string}
+             */
+            standard: "" | "ready" | "missing" | "old";
+            /**
+             * Unmade
+             * @default 0
+             */
+            unmade: number;
+            /**
+             * Standard Bytes
+             * @default 0
+             */
+            standard_bytes: number;
         };
         /** OrderNotebook */
         OrderNotebook: {
@@ -11250,6 +11380,11 @@ export interface components {
             interval: components["schemas"]["Interval"];
             /** Days */
             days?: components["schemas"]["MyDays"][];
+            /**
+             * Standard
+             * @default false
+             */
+            standard: boolean;
             /** Project */
             project: string;
             /**
@@ -16174,7 +16309,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MyOne"];
+                "application/json": components["schemas"]["MyBegin"];
             };
         };
         responses: {

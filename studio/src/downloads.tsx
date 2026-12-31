@@ -92,11 +92,13 @@ export function Line({
         <strong>{title}</strong>
         <span role="status">
           {running
-            ? `Getting ${job.done} of ${job.files || "?"} files · ${gigabytes(job.bytes ?? 0)}`
+            ? job.message?.startsWith("Making")
+              ? job.message + "…"
+              : `Getting ${job.done} of ${job.files || "?"} files · ${gigabytes(job.bytes ?? 0)}`
             : job.state === "queued"
               ? "Waiting for the download before it."
               : job.state === "confirm" && !job.message
-                ? `This is ${job.size ? gigabytes(job.size) : "of unknown size"}. ${gigabytes(job.free ?? 0)} are free on this computer.`
+                ? `This is ${job.size ? gigabytes(job.size) : "of unknown size"}. ${job.standard_size ? `The Standard format needs about ${gigabytes(job.standard_size)} more. ` : ""}${gigabytes(job.free ?? 0)} are free on this computer.`
                 : job.message}
         </span>
         {running && (
@@ -118,7 +120,11 @@ export function Line({
             className="primary"
             onClick={() => act("continue?confirmed=true")}
           >
-            {job.message ? "Yes, go on and charge me" : "Download anyway"}
+            {job.message
+              ? "Yes, go on and charge me"
+              : job.standard_size
+                ? "Get it"
+                : "Download anyway"}
           </button>
         )}
         {(job.state === "stopped" || job.state === "failed") && (

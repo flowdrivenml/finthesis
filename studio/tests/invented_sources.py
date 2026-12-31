@@ -44,7 +44,9 @@ def rows(kind: str, day: date) -> list[list[object]]:
         return found
     if kind == "fundingRate":
         return [[start + n * 8 * 3_600_000, 8, "0.0001"] for n in range(84)]
-    return [[n, f"{price:.2f}", "0.1", "1", start + n, "true"] for n in range(20)]
+    return [
+        [n, f"{price:.2f}", "0.1", f"{price * 0.1:.3f}", start + n, "true"] for n in range(20)
+    ]
 
 
 def file(kind: str, name: str) -> bytes:

@@ -82,10 +82,13 @@ def inside(data: Store, data_root: Path, name: str, kind: str) -> bool:
 
 
 def twin(data: Store, name: str) -> bool:
-    """Alpaca's bars are kept twice: as sent, and as ``bars`` under the same name."""
-    return (
-        name.startswith("alpaca/") and (data.folder("canonical", name) / "dataset.json").is_file()
-    )
+    """Whether the Standard format of an original is here, under the same name."""
+    if not (data.folder("canonical", name) / "dataset.json").is_file():
+        return False
+    if name.startswith("alpaca/"):
+        return True
+    made = data.load(name, "canonical").latest
+    return all(isinstance((file.model_extra or {}).get("original"), str) for file in made.files)
 
 
 def _code(folder: Path) -> Iterator[Path]:

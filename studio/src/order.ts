@@ -58,6 +58,23 @@ const count = (n: number) =>
   `${n.toLocaleString("en-GB")} ${n === 1 ? "day" : "days"}`;
 
 /** The second line under an instrument and kind. */
+/** What the Standard format of a line means, when it was asked for. */
+export function standardOf(line: Line, checked: boolean): string {
+  if (line.standard !== "ready" || line.state === "none") return "";
+  const more = line.standard_bytes ?? 0;
+  if (checked && line.size !== "nothing" && line.size !== "unknown")
+    return more
+      ? `The Standard format needs ${roughly(more)} more`
+      : "The Standard format is here";
+  if (line.unmade)
+    return `${count(line.unmade)} here without the Standard format`;
+  return line.here ? "What is here has the Standard format" : "";
+}
+
+/** Whether nothing has to be fetched or made. */
+const whole = (line: Line, standard: boolean) =>
+  line.state === "here" && !(standard && line.unmade);
+
 export function days(line: Line): string {
   if (line.state === "none") return line.why ?? "";
   if (line.state === "here") return "You already have it all";
@@ -124,22 +141,32 @@ export function totals(lines: Line[]) {
 
 /** What the big button does next. */
 export type Next = "nothing" | "check" | "wait" | "get" | "use";
-export function next(plan: Plan | undefined, check?: Check): Next {
+export function next(
+  plan: Plan | undefined,
+  check?: Check,
+  standard = false,
+): Next {
   if (!plan || plan.problem) return "nothing";
   const usable = plan.lines.filter(
     (line) => line.state === "get" || line.state === "here",
   );
   if (!usable.length) return "nothing";
-  if (usable.every((line) => line.state === "here")) return "use";
+  if (usable.every((line) => whole(line, standard))) return "use";
   if (!check || check.state === "stopped") return "check";
   if (check.state === "running") return "wait";
   const got = check.lines.some(
-    (line) => line.state === "get" && line.size !== "nothing",
+    (line) =>
+      (line.state === "get" && line.size !== "nothing") ||
+      (standard && !!line.unmade),
   );
   return check.fits && got ? "get" : "nothing";
 }
 
 export function getLabel(check: Check): string {
+  if (
+    check.lines.every((line) => line.state !== "get" || line.size === "nothing")
+  )
+    return "Make the Standard format";
   if (!check.bytes)
     return check.unknown ? "Get it, size unknown" : "Get the rest";
   const rest = check.unknown ? `, and ${check.unknown} of unknown size` : "";

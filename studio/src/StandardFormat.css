@@ -1,0 +1,7 @@
+.sf-needs > :not(summary) {
+  margin-top: 8px;
+}
+.sf-build {
+  display: block;
+  overflow-x: auto;
+}

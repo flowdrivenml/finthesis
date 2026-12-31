@@ -19,6 +19,7 @@ import MyDelete, { type Deleted } from "./MyDelete";
 import { displayName, notebookTitle, projectTitle } from "./names";
 import { askedWith } from "./order";
 import type { Order } from "./OrderPanel";
+import { NeedsProgram } from "./StandardFormat";
 import type { components } from "./schema";
 import MyInside, { useSetDetail, words, type Format } from "./MyInside";
 
@@ -287,6 +288,9 @@ function UseInCode({
               <button type="submit" className="primary">
                 Continue
               </button>
+              <span className="muted">
+                It reads the {about.standard ? "Standard format" : "Original"}.
+              </span>
             </>
           ) : (
             <span className="muted">
@@ -418,6 +422,9 @@ export function UseInNotebook({
           </select>
         </label>
       )}
+      <p className="muted">
+        It reads the {format === "standard" ? "Standard format" : "Original"}.
+      </p>
       <button type="submit" disabled={!!open || add.isPending}>
         {file ? "Add to this notebook" : "Create the notebook"}
       </button>
@@ -754,6 +761,7 @@ function FormatPart({
 }) {
   const work = set.work("convert");
   const running = work?.state === "running";
+  const [days, setDays] = useState<Days>();
   const named = a.own
     ? "your own files"
     : `${row.source_name} ${row.kind.toLowerCase()}`;
@@ -763,8 +771,12 @@ function FormatPart({
       : row.format !== "converted"
         ? formats[row.format]
         : a.original
-          ? "Original and standard format"
+          ? "Original and Standard format"
           : "Standard format only";
+  const left = a.unconverted;
+  const whole = left.length
+    ? { first: left[0].first, last: left[left.length - 1].last }
+    : undefined;
   return (
     <section aria-label="Format">
       <h3>Format</h3>
@@ -774,45 +786,139 @@ function FormatPart({
       )}
       {row.format === "partly" && (
         <p className="muted">
-          Converted: {manyDates(row.standard ?? [])}. Not converted:{" "}
-          {manyDates(a.unconverted)}.
+          In the Standard format: {manyDates(row.standard ?? [])}. Not yet:{" "}
+          {manyDates(left)}.
         </p>
       )}
-      {a.original && row.format !== "none" && row.format !== "converted" && (
-        <>
-          {a.converter === "absent" ? (
+      {a.made && <Made made={a.made} />}
+      {a.made && row.kind === "Trades" && a.original && (
+        <p className="muted">
+          “Best match” and the amount paid are only in the Original.
+        </p>
+      )}
+      {a.original &&
+        row.format !== "none" &&
+        row.format !== "converted" &&
+        (a.converter === "absent" ? (
+          <>
             <p className="muted">
               The converter for {named} isn’t ready yet. You can use the
               original files now.
             </p>
-          ) : running ? (
-            <div className="row">
-              <span role="status">
-                Converting
-                {work.total ? ` ${work.done} of ${work.total}` : ""}…
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  set.act.mutate({ path: "stop", action: "convert" })
-                }
-              >
-                Stop
-              </button>
-            </div>
-          ) : (
+            {a.program && <NeedsProgram />}
+          </>
+        ) : running ? (
+          <div className="row">
+            <span role="status">
+              Making the Standard format
+              {work.total ? `, ${work.done} of ${work.total} files` : ""}…
+            </span>
             <button
               type="button"
-              onClick={() => set.act.mutate({ path: "work/convert" })}
+              onClick={() =>
+                set.act.mutate({ path: "stop", action: "convert" })
+              }
             >
-              Convert
+              Stop
             </button>
-          )}
-        </>
+          </div>
+        ) : (
+          <form
+            className="md-form"
+            aria-label="Make the Standard format"
+            onSubmit={(e) => {
+              e.preventDefault();
+              set.act.mutate({
+                path: "work/convert",
+                ...(days && { days: [days] }),
+              });
+            }}
+          >
+            {!!a.standard_bytes && (
+              <p className="muted">
+                It needs {about(a.standard_bytes)} more
+                {days ? " for all days" : ""}, by our estimate. You have{" "}
+                {amount(a.free ?? 0)} free. The Original stays as it is.
+              </p>
+            )}
+            {!!a.standard_bytes && whole && whole.first !== whole.last && (
+              <label className="md-check">
+                <input
+                  type="checkbox"
+                  checked={!!days}
+                  onChange={(e) =>
+                    setDays(e.target.checked ? whole : undefined)
+                  }
+                />
+                Only some days
+              </label>
+            )}
+            {days && whole && (
+              <div className="row">
+                {(["first", "last"] as const).map((end) => (
+                  <input
+                    key={end}
+                    type="date"
+                    required
+                    aria-label={end === "first" ? "First day" : "Last day"}
+                    min={end === "last" ? days.first : whole.first}
+                    max={end === "first" ? days.last : whole.last}
+                    value={days[end]}
+                    onChange={(e) =>
+                      setDays({ ...days, [end]: e.target.value })
+                    }
+                  />
+                ))}
+              </div>
+            )}
+            <button type="submit">Make Standard format</button>
+          </form>
+        ))}
+      {work?.state === "stopped" && row.format !== "converted" && (
+        <p role="status">
+          Stopped. What is finished is kept, and you can go on later.
+        </p>
       )}
       {work?.state === "failed" && <p role="alert">{work.message}</p>}
       <Problem set={set} path="work/convert" />
     </section>
+  );
+}
+
+/** What was compared, and what was odd in the source's files. */
+function Made({ made }: { made: Schema["MyMade"] }) {
+  return (
+    <>
+      <p className="muted">
+        {made.rows.toLocaleString("en-GB")} rows from {made.files}{" "}
+        {made.files === 1 ? "file" : "files"}. The number of rows and the sums
+        are the same as in the Original.
+      </p>
+      {made.noted > 0 && (
+        <details>
+          <summary>
+            {made.noted === 1
+              ? "One thing to know"
+              : `${made.noted} things to know`}
+          </summary>
+          <p className="muted">
+            This is how the source sent it. Nothing was changed.
+          </p>
+          <ul>
+            {made.notes.map((note) => (
+              <li key={note.day + note.text}>
+                {note.day}: {note.text}.
+              </li>
+            ))}
+          </ul>
+          {made.noted > made.notes.length && (
+            <p className="muted">
+              Only the first {made.notes.length} are here.
+            </p>
+          )}
+        </details>
+      )}
+    </>
   );
 }
 

@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from forge.datastore import coverage
 from forge.datastore.store import MANIFEST, PART, Dataset, File, Store, StoreError, fingerprint
-from forge.getdata import alpaca, engine, use
+from forge.getdata import alpaca, engine, standard, use
 from forge.getdata.jobs import GetJob, GetKind, GetPart
 from forge.getdata.targets import ALL_NAMES, DataTarget
 from forge.shared.config.models import HttpSettings
@@ -33,7 +33,17 @@ from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 from forge.studio import adapters, my_inside
 from forge.studio.get_data import ProjectData
-from forge.studio.my_rows import MINE, Held, MyDays, Pair, Reader, find, kind_of, source_name
+from forge.studio.my_rows import (
+    MINE,
+    Held,
+    MyDays,
+    Pair,
+    Reader,
+    find,
+    free_space,
+    kind_of,
+    source_name,
+)
 from forge.studio.my_target import reads_as, target_of
 
 type Action = Literal["look", "convert", "find", "check", "add", "count"]
@@ -69,6 +79,23 @@ class MyWork(BaseModel):
     different: list[str] = []
 
 
+class MyNote(BaseModel):
+    """What a conversion found odd in one file. Nothing was changed because of it."""
+
+    day: str
+    text: str
+
+
+class MyMade(BaseModel):
+    """What was compared when the Standard format was made."""
+
+    files: int
+    rows: int
+    notes: list[MyNote]
+    # All of them, when only the first are listed.
+    noted: int
+
+
 class MyAbout(BaseModel):
     """What the panel says besides the row and the files."""
 
@@ -86,8 +113,14 @@ class MyAbout(BaseModel):
     day_bytes: int
     missing_bytes: int
     converter: Literal["ready", "absent", "none"]
+    # Why the program that converts this cannot be used now.
+    program: Literal["", "missing", "old"] = ""
     # Days of the original without a standard format.
     unconverted: list[MyDays]
+    # About how much room their standard format needs; 0 when that is not known.
+    standard_bytes: int = 0
+    free: int = 0
+    made: MyMade | None = None
     own: bool
     # False when it was fetched for a project, and goes with it unless kept.
     keep: bool
@@ -102,6 +135,11 @@ class MyOne(BaseModel):
 
 class MyWanted(MyOne):
     days: list[MyDays] = Field(min_length=1, max_length=2000)
+
+
+class MyBegin(MyOne):
+    # Convert: only the files with something of these days.
+    days: list[MyDays] = Field(default_factory=list[MyDays], max_length=2000)
 
 
 class MyStop(MyOne):
@@ -147,6 +185,19 @@ def _runs(days: list[MyDays]) -> list[coverage.Run]:
 
 def _shown(runs: list[coverage.Run]) -> list[MyDays]:
     return [MyDays(first=a, last=b) for a, b in coverage.dates(runs)]
+
+
+def _made(dataset: Dataset) -> MyMade | None:
+    files = sorted(dataset.latest.files, key=lambda file: file.start_time or 0)
+    if not standard.noted(dataset):
+        return None
+    notes = [
+        MyNote(day=str(coverage.extra(file, "key") or ""), text=str(text))
+        for file in files
+        for text in cast("list[object]", coverage.extra(file, "warnings") or [])
+    ]
+    rows = sum(file.rows or 0 for file in files)
+    return MyMade(files=len(files), rows=rows, notes=notes[:_SHOWN], noted=len(notes))
 
 
 def is_own(dataset: Dataset, data_root: Path) -> bool:
@@ -266,6 +317,7 @@ class One:
         self.reader = Reader(data.store)
         self.data = data
         self.programs = programs
+        self.standard = adapters.standard(context)
         self.works = Works(context.testing)
         # Found again, and waiting for the user to save it.
         self._places: dict[str, dict[tuple[str, str], dict[str, Path]]] = {}
@@ -311,6 +363,15 @@ class One:
         if pair.original and kind_of(dataset)[1]:
             made = pair.standard.coverage.days if pair.standard else []
             left = coverage.without(days.days, made)
+        offer = self._offer(pair)
+        size = 0
+        if offer and pair.original:
+            done = pair.standard.dataset if pair.standard else None
+            files = standard.left(pair.original.dataset, done)
+            size = round(sum(file.bytes for file in files) * offer.size)
+            if not done or standard.noted(done):
+                left = coverage.merged(d for file in files if (d := coverage.touched(file)))
+        program = "" if offer else self._needed(pair)
         return MyAbout(
             original=pair.original.dataset.name if pair.original else None,
             standard=pair.standard.dataset.name if pair.standard else None,
@@ -321,7 +382,11 @@ class One:
             day_bytes=each,
             missing_bytes=each * coverage.count(days.missing),
             converter=self.converter(pair),
+            program=program,
             unconverted=_shown(left),
+            standard_bytes=size,
+            free=free_space(self.root),
+            made=_made(pair.standard.dataset) if pair.standard else None,
             own=own,
             keep=any(use.keeps(held.dataset.model_extra) for held in pair.both),
             terms=dataset.terms,
@@ -355,9 +420,29 @@ class One:
         dataset = pair.original.dataset
         if dataset.source == "alpaca" and dataset.type.startswith("bars") and target_of(dataset):
             return "ready"
+        if self._offer(pair):
+            return "ready"
         if adapter_folder(self.reader.store(), dataset, self.root):
             return "ready" if adapters.program(self.context) else "absent"
         return "absent"
+
+    def _offer(self, pair: Pair) -> standard.Converts | None:
+        """How ``finthesis-adapters`` converts what Get data downloaded."""
+        if not pair.original:
+            return None
+        dataset = pair.original.dataset
+        if adapter_folder(self.reader.store(), dataset, self.root):
+            return None
+        return self.standard.offer(dataset)
+
+    def _needed(self, pair: Pair) -> Literal["", "missing", "old"]:
+        if not pair.original:
+            return ""
+        dataset = pair.original.dataset
+        if adapter_folder(self.reader.store(), dataset, self.root):
+            return ""
+        found = self.standard.needed(dataset.source, dataset.type)
+        return found if found in ("missing", "old") else ""
 
     # Days
 
@@ -441,24 +526,28 @@ class One:
 
     # Format
 
-    def convert(self, identity: str) -> MyWork:
+    def convert(self, identity: str, days: list[MyDays] | None = None) -> MyWork:
         pair = self.pair(identity)
         if self.converter(pair) != "ready" or not pair.original:
             raise FinThesisError("The converter for this data isn't ready yet.")
         dataset = pair.original.dataset
         self._idle(dataset.name)
         folder = adapter_folder(self.reader.store(), dataset, self.root)
+        offered = self._offer(pair) is not None
+        runs = _runs(days) if days else None
 
         def work(state: MyWork, stopped: Callable[[], bool]) -> None:
+            def shown(done: int, total: int) -> None:
+                state.done, state.total = done, total
+
+            if offered:
+                state.count = self.standard.convert(dataset.name, stopped, shown, runs).files
+                return
             if folder:
                 if not self.programs:
                     raise FinThesisError("The converter for this data isn't ready yet.")
                 self.programs.convert(folder, stopped)
                 return
-
-            def shown(done: int, total: int) -> None:
-                state.done, state.total = done, total
-
             state.count = alpaca.convert(
                 self.reader.store(),
                 self.root,

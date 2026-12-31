@@ -18,18 +18,17 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from forge.datastore.store import Store
+from forge.getdata.standard import BUILD, Converts, Standard
+from forge.getdata.standard import NAME as PROGRAM
 from forge.shared.database.connection import database_environment
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 
-PROGRAM = "finthesis-adapters"
-BUILD = "cargo build --release --manifest-path ../finthesis-adapters/Cargo.toml"
-
 type Source = Literal["binance", "bybit", "okx"]
 type Market = Literal["spot", "um", "linear", "inverse", "option", "swap"]
 
-# What Studio may ask. Trades, and OKX's 5,000-level books, stay with the
-# historical downloader.
+# What Studio may ask here. Binance's trades come from Get data, which converts them
+# with the same program.
 OFFERED: dict[str, frozenset[str]] = {
     "binance": frozenset({"bars"}),
     "okx": frozenset({"bars", "funding", "depth-400"}),
@@ -71,6 +70,9 @@ class Download(Wanted):
 
 class AdapterProgram(BaseModel):
     ready: bool
+    # Whether it can make the Standard format as this FinThesis needs it, and of what.
+    state: Literal["ready", "missing", "old"] = "missing"
+    converts: list[Converts] = []
     build: str
     # Whether its source folder is beside FinThesis, so it can be built here.
     source: bool = False
@@ -104,6 +106,16 @@ def program(context: ApplicationContext) -> Path | None:
         else context.paths.root.parent / PROGRAM / "target" / "release" / PROGRAM
     )
     return path if path.is_file() and os.access(path, os.X_OK) else None
+
+
+def standard(context: ApplicationContext) -> Standard:
+    """The converter of originals that Get data keeps."""
+    return Standard(
+        context.paths.data_root,
+        lambda: Store(context.paths, testing=context.testing),
+        lambda: program(context),
+        folder="adapters-testing" if context.testing else "adapters",
+    )
 
 
 def _arguments(body: Wanted) -> list[str]:
@@ -289,11 +301,15 @@ class Downloads:
 
 def router(downloads: Downloads) -> APIRouter:
     api = APIRouter(prefix="/adapters")
+    maker = standard(downloads.context)
 
     @api.get("/program")
     def state() -> AdapterProgram:
         root = downloads.context.paths.root
+        says = maker.says()
         return AdapterProgram(
+            state=says.state,
+            converts=says.converts,
             ready=program(downloads.context) is not None,
             build=BUILD,
             source=(root.parent / PROGRAM / "Cargo.toml").is_file(),

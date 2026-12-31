@@ -21,6 +21,7 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
+from forge.datastore import coverage
 from forge.datastore.store import Store
 from forge.instruments.alpaca import Key
 from forge.shared.errors import FinThesisError
@@ -28,6 +29,7 @@ from forge.shared.errors import FinThesisError
 from . import alpaca, engine, more
 from .more.base import Context
 from .more.keys import Keys
+from .standard import Standard
 from .targets import ALL_NAMES, DataTarget, SourceTarget
 
 type GetState = Literal["queued", "running", "done", "failed", "stopped", "confirm"]
@@ -57,6 +59,10 @@ class GetPart(BaseModel):
     dataset: str = ""
     # The days that are there afterwards.
     days: int = 0
+    # Every wanted day is here, so the source is not asked.
+    here: bool = False
+    # The Standard format was made too, or was here.
+    standard: bool = False
 
 
 class GetJob(BaseModel):
@@ -90,6 +96,10 @@ class GetJob(BaseModel):
     compare: bool = False
     # The question that the notebook asks, from ``questions.toml``.
     question: str = ""
+    # Make the Standard format too, for what can be converted.
+    standard: bool = False
+    # About how much room that needs, when the download asks first.
+    standard_size: int = 0
 
     @property
     def sources(self) -> list[str]:
@@ -100,6 +110,13 @@ class GetJob(BaseModel):
     def label(self) -> str:
         symbols = ", ".join(dict.fromkeys(part.target.symbol for part in self.parts))
         return f"{', '.join(ALL_NAMES[source] for source in self.sources)} {symbols}"
+
+
+def _newest(data: Store, name: str, until: date) -> date:
+    """For one day: the day that was fetched."""
+    runs = coverage.coverage(data.load(name, "raw")).days
+    days = [min(last, until.toordinal()) for first, last in runs if first <= until.toordinal()]
+    return date.fromordinal(max(days)) if days else until
 
 
 # Makes the notebook of a finished job and returns its name.
@@ -118,6 +135,7 @@ class Queue:
         used: Callable[[GetJob, GetPart], None] | None = None,
         alpaca_key: Callable[[], Key | None] = lambda: None,
         keys: Keys | None = None,
+        standard: Standard | None = None,
         **options: object,
     ) -> None:
         self.data_root = data_root
@@ -134,6 +152,7 @@ class Queue:
         # Read when a download starts, so a removed key stops working at once.
         self.alpaca_key = alpaca_key
         self.keys = keys or Keys()
+        self.standard = standard
         self._jobs: list[GetJob] | None = None
         self._lock = threading.RLock()
         self._thread: threading.Thread | None = None
@@ -282,7 +301,12 @@ class Queue:
                 return stopped()
 
             try:
-                asyncio.run(self._fetch(job, part, progress, show))
+                if part.here:
+                    progress.dataset = part.dataset
+                else:
+                    asyncio.run(self._fetch(job, part, progress, show))
+                if job.standard:
+                    self._convert(job, part, progress, show)
                 part.state, part.message = "done", progress.message
             except engine.Stopped:
                 show()
@@ -294,6 +318,7 @@ class Queue:
             except engine.TooBig as ask:
                 part.state = "queued"
                 job.state, job.size, job.free = "confirm", ask.size, ask.free
+                job.standard_size = round(ask.size * self._also(job, part))
                 job.message = ""
                 return
             except FinThesisError as error:
@@ -319,6 +344,43 @@ class Queue:
                 job.notebook = self.notebook(job)
             except FinThesisError as error:
                 job.message += f" The notebook could not be made: {error}"
+
+    def _also(self, job: GetJob, part: GetPart) -> float:
+        """How large the Standard format is beside this original; 0 when none is made."""
+        if not job.standard or not self.standard or not isinstance(part.target, DataTarget):
+            return 0
+        target = part.target
+        offer = self.standard.offers(target.source, target.category, part.data or part.kind)
+        return offer.size if offer else 0
+
+    def _convert(
+        self, job: GetJob, part: GetPart, progress: engine.Progress, show: Callable[[], bool]
+    ) -> None:
+        """Make the Standard format of the wanted days, also of those that were here."""
+        if not self.standard or not self._also(job, part):
+            return
+        said = progress.message
+
+        def shown(done: int, total: int) -> None:
+            progress.message = f"Making the Standard format, {done} of {total} files"
+
+        name = progress.dataset
+        days = job.only or [(job.first, job.last)]
+        if job.one_day:
+            newest = _newest(self.store(), name, job.last)
+            days = [(newest, newest)]
+        runs = [coverage.run(first, last) for first, last in days]
+        try:
+            made = self.standard.convert(name, show, shown, runs)
+        except FinThesisError as error:
+            why = f"The original is here, but not the Standard format. {error}"
+            raise FinThesisError(why) from None
+        part.standard = True
+        progress.message = " ".join(
+            [said, "The Standard format is here too."]
+            + ([f"{made.noted} files have notes: see My data."] if made.noted > 1 else [])
+            + (["One file has notes: see My data."] if made.noted == 1 else [])
+        ).strip()
 
     async def _fetch(
         self, job: GetJob, part: GetPart, progress: engine.Progress, stopped: Callable[[], bool]
@@ -367,6 +429,7 @@ class Queue:
             folder=self.folder,
             keep=job.then == "download",
             only=job.only,
+            also=self._also(job, part),
             **self.options,  # pyright: ignore[reportArgumentType]
         )
 

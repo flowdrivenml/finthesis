@@ -7,6 +7,7 @@ import {
   next,
   ranges,
   size,
+  standardOf,
   totals,
   type Check,
   type Line,
@@ -55,6 +56,9 @@ const line = (more: Partial<Line> = {}): Line => ({
   days: null,
   newest: null,
   said: "",
+  standard: "",
+  unmade: 0,
+  standard_bytes: 0,
   ...more,
 });
 
@@ -107,6 +111,7 @@ const check = (more: Partial<Check>): Check => ({
   lines: [line({ size: "known", bytes: 1e9 })],
   inside: [],
   bytes: 1e9,
+  standard_bytes: 0,
   exact: true,
   unknown: 0,
   fits: true,
@@ -143,4 +148,25 @@ test("a dataset is asked for as before", () => {
     kind: "bars",
     interval: "1h",
   });
+});
+
+test("the Standard format of what is here is made without a download", () => {
+  const here = line({ state: "here", here: 30, standard: "ready", unmade: 4 });
+  assert.equal(next(plan(here)), "use");
+  assert.equal(next(plan(here), undefined, true), "check");
+  const asked = check({ lines: [here], bytes: 0, standard_bytes: 2e7 });
+  assert.equal(next(plan(here), asked, true), "get");
+  assert.equal(getLabel(asked), "Make the Standard format");
+  assert.equal(next(plan({ ...here, unmade: 0 }), undefined, true), "use");
+
+  assert.equal(
+    standardOf(here, false),
+    "4 days here without the Standard format",
+  );
+  const more = { ...here, standard_bytes: 2e7 };
+  assert.equal(
+    standardOf(more, true),
+    "The Standard format needs about 20 MB more",
+  );
+  assert.equal(standardOf(line(), true), "");
 });

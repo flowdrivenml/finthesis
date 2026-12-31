@@ -191,11 +191,13 @@ async def run(
     folder: str = FOLDER,
     keep: bool = True,
     only: list[tuple[date, date]] | None = None,
+    also: float = 0,
 ) -> None:
     """Get the missing files of one instrument from one source.
 
     ``only`` are the days to get, both ends included, when they are not all of
-    the days from ``first`` to ``last``.
+    the days from ``first`` to ``last``. ``also`` is the room something made from the
+    files needs, as a part of their size; the size is then always asked about first.
     """
     settings = settings or HttpSettings()
     name = target.dataset(kind)
@@ -278,7 +280,7 @@ async def run(
         if not confirmed:
             # An order book without a stated size can be very large.
             long = kind == "order-book" and len(wanted) > 7
-            await _size_check(http, needed, data_root, ask_when_unknown=long)
+            await _size_check(http, needed, data_root, ask_when_unknown=long, also=also)
 
         into = data_root / folder / name
         into.mkdir(parents=True, exist_ok=True)
@@ -327,14 +329,15 @@ async def _size_check(
     data_root: Path,
     *,
     ask_when_unknown: bool,
+    also: float,
 ) -> None:
     """Ask first when it is large, or when the disk would be nearly full."""
     size, _ = await _sizes(http, needed)
-    if size is None and not ask_when_unknown:
+    if size is None and not ask_when_unknown and not also:
         return
     data_root.mkdir(parents=True, exist_ok=True)  # noqa: ASYNC240 - a thread of its own
     free = shutil.disk_usage(data_root).free
-    if size is None or size > BIG or free - size < KEEP_FREE:
+    if size is None or also or size > BIG or free - size < KEEP_FREE:
         raise TooBig(size or 0, free)
 
 

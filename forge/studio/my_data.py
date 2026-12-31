@@ -32,6 +32,7 @@ from forge.studio import my_inside
 from forge.studio.get_data import ProjectData, ignore_saved, publish_notebook, queue
 from forge.studio.my_dataset import (
     MyAbout,
+    MyBegin,
     MyFolder,
     MyOne,
     MyOwn,
@@ -333,10 +334,10 @@ class Loading(BaseModel):
 
 def with_line(text: str, python: bool, name: str, variable: str) -> tuple[str, str, bool]:
     """The notebook with one more cell that loads the dataset."""
-    return _with_data(text, python, f'data("{name}")', variable)
+    return with_call(text, python, f'data("{name}")', variable)
 
 
-def _with_data(text: str, python: bool, call: str, variable: str) -> tuple[str, str, bool]:
+def with_call(text: str, python: bool, call: str, variable: str) -> tuple[str, str, bool]:
     if call in text:
         return text, variable, False
     taken = variable
@@ -479,7 +480,7 @@ def with_dataset(store: Store, text: str, python: bool, dataset: Dataset) -> tup
         code, variable, function = notebook.loader(source, text)
         return _with_cell(text, python, code, [variable, function]), variable, True
     call, variable = _call(dataset)
-    return _with_data(text, python, call, variable)
+    return with_call(text, python, call, variable)
 
 
 def new_notebook(context: ApplicationContext, body: MyAppend) -> MyAppended:
@@ -716,11 +717,12 @@ def router(
             raise refuse(error) from None
 
     @api.post("/work/{action}")
-    def begin(action: Literal["look", "convert", "check", "count"], body: MyOne) -> MyWork:
+    def begin(action: Literal["look", "convert", "check", "count"], body: MyBegin) -> MyWork:
         try:
+            if action == "convert":
+                return chosen.convert(body.id, body.days)
             work = {
                 "look": chosen.look,
-                "convert": chosen.convert,
                 "check": chosen.check,
                 "count": chosen.count,
             }

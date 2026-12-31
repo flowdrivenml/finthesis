@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post, type Workspace } from "./api";
 import type { components } from "./schema";
+import { BuildSteps } from "./StandardFormat";
 import { size } from "./time";
 
 type Schema = components["schemas"];
@@ -221,26 +222,7 @@ export default function AdapterDownload({
             </strong>{" "}
             It needs <code>finthesis-adapters</code>, a separate program.
           </p>
-          {program.data.source ? (
-            <>
-              <p>
-                Its source is beside FinThesis. Build it once, with{" "}
-                <a href="https://rustup.rs" target="_blank" rel="noreferrer">
-                  Rust
-                </a>{" "}
-                installed, then reload this page. Run this in the FinThesis
-                folder:
-              </p>
-              <code>{program.data.build}</code>
-            </>
-          ) : (
-            <p>
-              It has not been published, so there is nothing to download. If you
-              have its source, put the folder beside the FinThesis folder and
-              reload this page. If you have the built program, start Studio with{" "}
-              <code>FINTHESIS_ADAPTERS</code> set to its path.
-            </p>
-          )}
+          <BuildSteps program={program.data} />
         </div>
       )}
       <form

@@ -24,6 +24,7 @@ import {
   next,
   ranges,
   size,
+  standardOf,
   totals,
   usual,
   type Ask,
@@ -34,6 +35,7 @@ import {
   type Plan,
 } from "./order";
 import type { components } from "./schema";
+import { NeedsProgram, formatNames, type Format } from "./StandardFormat";
 import { useThen } from "./then";
 import WhatsInside from "./WhatsInside";
 import "./OrderPanel.css";
@@ -91,6 +93,9 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
     ...chosen,
     then: compare || question ? "notebook" : (meant ?? chosen.then),
   };
+  // A question and a comparison have their own way of reading the original.
+  const oneFormat = compare || !!question;
+  const asksBoth = !oneFormat && then.format === "standard";
   const inProject = then.project || project || projects[0]?.id || "";
 
   const typed = isDay(when.first) && isDay(when.last);
@@ -102,6 +107,7 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
     interval: every,
     one_day: range.name === ONE_DAY,
     days: certain && range.name === certain.name ? certain.runs : [],
+    standard: asksBoth,
   });
   const ask = asking();
   const planned = useQuery({
@@ -199,12 +205,19 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
     plan.lines.filter((l) => l.state === "get" || l.state === "here").length <
       2;
   const step =
-    planned.isPlaceholderData || alone ? "nothing" : next(plan, checked);
+    planned.isPlaceholderData || alone
+      ? "nothing"
+      : next(plan, checked, asksBoth);
   const lines =
     checked?.state === "stopped" || start.data ? undefined : checked?.lines;
   const shown = lines ?? plan?.lines ?? [];
   const many = plan?.items.length ?? order.items.length;
   const names = plan?.items.map((item) => item.label) ?? [];
+  const converts = oneFormat
+    ? []
+    : (plan?.lines ?? []).filter((line) => line.standard);
+  const canMake = converts.some((line) => line.standard === "ready");
+  const both = asksBoth && canMake;
   const books = then.then === "notebook" || step === "use";
   const noProject = books && !projects.length;
   const steps = plan?.kinds
@@ -375,6 +388,38 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
             </p>
           </section>
 
+          {!!converts.length && (
+            <section role="group" aria-labelledby="or-format">
+              <h3 id="or-format">Format</h3>
+              {canMake ? (
+                <>
+                  <div className="or-chips">
+                    {(Object.keys(formatNames) as Format[]).map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={asksBoth === (value === "standard")}
+                        onClick={() => {
+                          changed();
+                          remember({ format: value });
+                        }}
+                      >
+                        {formatNames[value]}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="muted">
+                    {both
+                      ? "The same columns for every source, for trading programs. The original is kept, and only it has “best match” and the amount paid."
+                      : "The source’s own files, unchanged."}
+                  </p>
+                </>
+              ) : (
+                <NeedsProgram />
+              )}
+            </section>
+          )}
+
           <section aria-labelledby="or-lines">
             <h3 id="or-lines">You will get</h3>
             {shown.length > FEW ? (
@@ -391,7 +436,12 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
                       </summary>
                       <ul className="or-lines">
                         {group.lines.map((line) => (
-                          <One key={line.item} line={line} go={navigate} />
+                          <One
+                            key={line.item}
+                            line={line}
+                            go={navigate}
+                            made={both ? standardOf(line, !!lines) : ""}
+                          />
                         ))}
                       </ul>
                     </details>
@@ -405,6 +455,9 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
                     key={line.item + line.kind}
                     line={line}
                     kind
+                    made={
+                      both ? standardOf(line, checked?.state === "done") : ""
+                    }
                     go={navigate}
                   />
                 ))}
@@ -517,6 +570,11 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
                   </button>
                 </p>
               ))}
+            {books && canMake && (
+              <p className="muted">
+                The notebook reads the {both ? "Standard format" : "Original"}.
+              </p>
+            )}
           </section>
 
           {start.data ? (
@@ -603,10 +661,13 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
 function One({
   line,
   kind,
+  made,
   go,
 }: {
   line: Line;
   kind?: boolean;
+  /** What its Standard format means. */
+  made: string;
   go: (path: string) => void;
 }) {
   const label = kind ? `${line.label}, ${line.name.toLowerCase()}` : line.label;
@@ -617,6 +678,7 @@ function One({
         <small className={line.here ? "or-have" : "muted"}>
           {daysOf(line)}
         </small>
+        {made && <small className="muted">{made}</small>}
         {line.note && <small className="muted">{line.note}</small>}
       </span>
       {line.state === "key" ? (
@@ -673,5 +735,12 @@ function Note({
         This is a lot. You have {free} free. Try one day first?
       </p>
     );
-  return <p className="muted">You have {free} free.</p>;
+  const more = check.standard_bytes ?? 0;
+  return (
+    <p className="muted">
+      {more > 0 &&
+        `The Standard format needs ${more < 1e6 ? "" : "about "}${bytes(more)} more, by our estimate. `}
+      You have {free} free.
+    </p>
+  );
 }

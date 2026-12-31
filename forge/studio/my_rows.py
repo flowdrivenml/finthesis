@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from forge.datastore import coverage
 from forge.datastore.coverage import Coverage, Run
 from forge.datastore.store import MANIFEST, Dataset, File, Store, StoreError
-from forge.getdata import use
+from forge.getdata import standard, use
 from forge.getdata.targets import ALL_NAMES
 from forge.lab import projects
 from forge.shared.errors import FinThesisError
@@ -274,6 +274,10 @@ def _format(pair: Pair, convertible: bool) -> Literal["original", "partly", "con
     if not pair.original:
         return "converted"
     left = coverage.without(pair.original.coverage.days, pair.standard.coverage.days)
+    if standard.noted(pair.standard.dataset):
+        # It says which files it was made from, so a corrected one is noticed too.
+        original, made = pair.original.dataset, pair.standard.dataset
+        return "partly" if standard.left(original, made) else "converted"
     if coverage.is_us_stock(pair.original.dataset):
         left = [(d, d) for a, b in left for d in range(a, b + 1) if not coverage.us_closed(d)]
     return "partly" if left else "converted"

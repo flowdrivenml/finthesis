@@ -7,10 +7,16 @@ export type Then = {
   then: "notebook" | "download";
   project: string;
   editor: "marimo" | "jupyter";
+  format: "original" | "standard";
 };
 
 function remembered(): Then {
-  const usual: Then = { then: "notebook", project: "", editor: "marimo" };
+  const usual: Then = {
+    then: "notebook",
+    project: "",
+    editor: "marimo",
+    format: "original",
+  };
   try {
     return { ...usual, ...JSON.parse(localStorage[REMEMBERED] ?? "{}") };
   } catch {

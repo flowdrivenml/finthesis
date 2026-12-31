@@ -7,7 +7,7 @@ import os
 import re
 from collections.abc import Callable, Sequence
 from contextlib import ExitStack, suppress
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal
 from urllib.parse import urlencode
 
@@ -30,7 +30,7 @@ from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
 from forge.shared.switched_off import is_off
 from forge.startup.context import ApplicationContext
-from forge.studio import more_sources
+from forge.studio import adapters, more_sources
 
 _SOURCES = tuple(NAMES)
 _FOUND = 20
@@ -57,6 +57,8 @@ class GetRequest(BaseModel):
     interval: Literal["1m", "5m", "15m", "1h", "4h", "1d"] = "1m"
     # Alpaca's prices: as traded, or adjusted for splits.
     adjustment: Literal["raw", "split"] = "raw"
+    # The Standard format too, for what can be converted.
+    standard: bool = False
 
 
 class GetQueue(BaseModel):
@@ -510,12 +512,17 @@ def make_notebook(
     context: ApplicationContext, store: Callable[[], Store]
 ) -> Callable[[GetJob], str]:
     def make(job: GetJob) -> str:
+        # My data is built on this page, so it is not there yet when this is read.
+        from forge.studio.my_data import IMPORT, with_call
+
         paths = context.paths
         if not job.project:
             raise FinThesisError("Choose a project.")
         project = projects.resolve(paths, job.project)
         data = store()
         sources: list[notebook.Source] = []
+        # Read by name, in the Standard format.
+        standard: list[str] = []
         for part in job.parts:
             folder = data.folder("raw", part.dataset)
             # A source may have had nothing for these days, so there is no dataset.
@@ -524,14 +531,21 @@ def make_notebook(
             first, last = job.first, job.last
             if job.one_day:
                 first = last = _latest(data, part.dataset, job.last)
+            if part.standard and not job.question:
+                standard.append(_standard(part.dataset, first, last))
+                continue
             sources.append(notebook.Source(part.target, folder, first, last, part.data))
-        if not sources:
+        if not sources and not standard:
             return ""
-        content = (
-            questions.content(job.question, job.editor, sources)
-            if job.question
-            else notebook.content(job.editor, sources, compare=job.compare)
-        )
+        if job.question:
+            content = questions.content(job.question, job.editor, sources)
+        elif sources:
+            content = notebook.content(job.editor, sources, compare=job.compare)
+        else:
+            code = f"{IMPORT}\n\n{_NOTE}\ntrades = {standard.pop(0)}\ntrades.head(1000).collect()"
+            content = notebook.single(job.editor, code, "data, trades")
+        for call in standard:
+            content, _, _ = with_call(content, job.editor == "marimo", call, "trades")
         if any(source == "alpaca" or source in MORE_NAMES for source in job.sources):
             ignore_saved(paths, project)
         symbol = re.sub(r"[^a-z0-9]+", "-", job.parts[0].target.symbol.lower()).strip("-")
@@ -551,6 +565,13 @@ def make_notebook(
         return until if last is None else min(until, _day(last))
 
     return make
+
+
+_NOTE = "# The Standard format. The amount paid and “best match” are only in the Original."
+
+
+def _standard(name: str, first: date, last: date) -> str:
+    return f'data("{name}", start="{first}", end="{last + timedelta(days=1)}")'
 
 
 def _day(ns: int) -> date:
@@ -597,6 +618,7 @@ def queue(
         notebook=make_notebook(context, store),
         used=note_use(context, store),
         alpaca_key=alpaca_key,
+        standard=adapters.standard(context),
         settings=context.settings.http,
     )
 
@@ -776,6 +798,7 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
             then=body.then,
             project=body.project,
             editor=body.editor,
+            standard=body.standard,
         )
         try:
             return downloads.add(job)

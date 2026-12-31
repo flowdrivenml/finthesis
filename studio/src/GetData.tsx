@@ -8,6 +8,12 @@ import { Line, useDownloads, type Job } from "./downloads";
 import { projectTitle } from "./names";
 import type { components } from "./schema";
 import { AllOpenbb, TopicPanel, type Topic } from "./GetTopic";
+import {
+  NeedsProgram,
+  formatNames,
+  useProgram,
+  type Format,
+} from "./StandardFormat";
 import { useThen, type Then } from "./then";
 import Typed from "./Typed";
 import { InsideOf } from "./WhatsInside";
@@ -114,11 +120,7 @@ function Page(workspace: Workspace) {
     queryFn: ({ signal }) => api<Catalogue>("/get-data", signal),
     staleTime: Infinity,
   });
-  const adapters = useQuery({
-    queryKey: ["adapters-program"],
-    queryFn: ({ signal }) =>
-      api<{ ready: boolean }>("/adapters/program", signal),
-  });
+  const adapters = useProgram();
   const interval = params.get("every") ?? "1m";
   const adjustment = params.get("prices") === "split" ? "split" : "raw";
   const alpaca = useQuery({
@@ -189,6 +191,14 @@ function Page(workspace: Workspace) {
       item.sources.some((source) => at(source.id, item).targets.length),
   );
 
+  // The sources whose original finthesis-adapters can convert.
+  const makers = kind?.sources.filter((source) =>
+    adapters.data?.converts?.some(
+      (one) => one.source === source.id && one.data === kind.id,
+    ),
+  );
+  const both = !!makers?.length && then.format === "standard";
+
   function get(source: string, targets: Target[], oneDay: boolean) {
     if (!kind) return;
     start.mutate({
@@ -206,6 +216,7 @@ function Page(workspace: Workspace) {
       then: then.then,
       project: then.then === "notebook" ? inProject : null,
       editor: then.editor,
+      standard: both,
     });
   }
 
@@ -496,6 +507,39 @@ function Page(workspace: Workspace) {
                         </label>
                       ))}
                     </div>
+                  </div>
+                )}
+                {kind.id === "trades" && adapters.data && (
+                  <div className="gd-field">
+                    <span id="gd-format">Format</span>
+                    {makers?.length ? (
+                      <div
+                        className="row"
+                        role="group"
+                        aria-labelledby="gd-format"
+                      >
+                        {(Object.keys(formatNames) as Format[]).map((value) => (
+                          <label key={value}>
+                            <input
+                              type="radio"
+                              name="format"
+                              checked={both === (value === "standard")}
+                              onChange={() => remember({ format: value })}
+                            />
+                            {formatNames[value]}
+                          </label>
+                        ))}
+                        {both && (
+                          <small className="muted">
+                            Only{" "}
+                            {makers.map((source) => source.name).join(", ")}.
+                            You see the size and the space first.
+                          </small>
+                        )}
+                      </div>
+                    ) : (
+                      <NeedsProgram />
+                    )}
                   </div>
                 )}
                 <div className="gd-field">

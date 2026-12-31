@@ -178,7 +178,7 @@ test("one dataset: notebook, days, format, files", { timeout: 110_000 }, () =>
       .first()
       .click();
     await panel.getByText("For your own research only.").waitFor();
-    await panel.getByText("Original and standard format").waitFor();
+    await panel.getByText("Original and Standard format").waitFor();
     // A day the source did not have, and first rows from inside a zip.
     await page.getByRole("button", { name: /Mark price/ }).click();
     await panel

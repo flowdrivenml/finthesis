@@ -13,8 +13,8 @@ export type Deleted = Schema["MyDeleted"];
 
 const ways: Record<Way, [string, string]> = {
   range: ["Some days", "You choose which"],
-  standard: ["Only the standard format", "The original stays"],
-  original: ["Only the original", "The standard format stays"],
+  standard: ["Only the Standard format", "The Original stays"],
+  original: ["Only the Original", "The Standard format stays"],
   all: ["Everything", ""],
 };
 const words = { original: "Original", standard: "Standard format" };
