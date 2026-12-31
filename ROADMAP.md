@@ -59,6 +59,29 @@ the Studio. The browser tests then need their Deribit examples back, and
 - Refine installation, configuration, CLI and Studio workflows.
 - Extend documentation and regression coverage.
 
+### Standard format for every source
+
+**Get data → Standard format** shows what is ready. "Ready" comes only from the programs
+themselves, after a check with a real file. The adapters are written in the separate
+`finthesis-adapters` repository, which is a placeholder now. The order, without dates:
+
+1. Binance trades.
+2. Bybit trades and Bybit's order book.
+3. The owner's own recorder, which also settles the draft of the order book format.
+4. OKX.
+5. Databento.
+
+What has to be checked for each source: every row and the sums against the original, the
+unit of the time, who started the trade, what the size counts, a file with a problem, a
+stop in the middle, and one large day. Afterwards its box leaves `next` or `planned` in
+`forge/getdata/standard.toml`; a test fails when that is forgotten.
+
+**Market rules** come with it: the smallest price step, the smallest size and the contract
+size, with the day each rule was valid. Without them a test can buy at prices that do not
+exist.
+
+Economy data, company reports and news are not part of this. They stay as their source sends them.
+
 ### M02 — polars-finthesis
 
 **Status:** Planned

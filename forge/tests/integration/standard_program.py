@@ -23,6 +23,7 @@ def main() -> int:
         }
         offer = {"source": "binance", "data": "trades", "format": "trades", "size": 0.5}
         offer |= {"markets": ["spot", "um", "cm"], "event_time": True, "receive_time": False}
+        offer |= {"confirmed": "2026-12-31"}
         print(
             json.dumps({"program": "finthesis-adapters", "formats": versions, "converts": [offer]})
         )

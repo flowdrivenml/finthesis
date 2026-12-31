@@ -62,6 +62,19 @@ _WORDS = {
     "order_id": "The number of the order",
     "owner": "Whose order it is, where the source says it",
     "reason": "Why an order went: filled or cancelled",
+    "price_currency": "The money the prices are in",
+    "mark_price": "The fair price by the exchange",
+    "underlying_price": "The price of what the option is on",
+    "bid_iv": "Expected movement in a year, at the price to sell. 0.65 is 65%",
+    "ask_iv": "The same, at the price to buy",
+    "mark_iv": "The same, at the fair price",
+    "delta": "How much the price moves when the underlying moves by 1",
+    "gamma": "How fast delta changes",
+    "vega": "How much the price moves with the expected movement",
+    "theta": "How much the price loses with time",
+    "rho": "How much the price moves with the interest rate",
+    "open_interest": "How many contracts are open",
+    "open_interest_unit": "What that counts",
 }
 
 

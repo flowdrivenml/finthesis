@@ -1,6 +1,6 @@
 /** One page to get data: the kind first, then what, when and from where. */
 import { connectPath } from "./connect";
-import { lazy, useState } from "react";
+import { Fragment, lazy, useState } from "react";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { api, post, type Workspace } from "./api";
@@ -14,6 +14,7 @@ import {
   useProgram,
   type Format,
 } from "./StandardFormat";
+import StandardTable, { useStandard } from "./StandardTable";
 import { useThen, type Then } from "./then";
 import Typed from "./Typed";
 import { InsideOf } from "./WhatsInside";
@@ -73,7 +74,52 @@ export default function GetData(workspace: Workspace) {
   return location.pathname.startsWith("/data-sources/") ? (
     <DataSources {...workspace} />
   ) : (
-    <Page {...workspace} />
+    <Tabs {...workspace} />
+  );
+}
+
+/** The two tabs. Every older address is one of Choose data. */
+function Tabs(workspace: Workspace) {
+  const standard =
+    new URLSearchParams(location.search).get("tab") === "standard";
+  const tabs = [
+    ["Choose data", "/get-data", !standard],
+    ["Standard format", "/get-data?tab=standard", standard],
+  ] as const;
+  return (
+    <>
+      <header className="gd-head">
+        <h1>Get data</h1>
+        <p className="muted">
+          The source&apos;s own files, kept unchanged on this computer.
+        </p>
+        <a
+          href="/my-data"
+          onClick={(e) => {
+            e.preventDefault();
+            workspace.navigate("/my-data");
+          }}
+        >
+          My data
+        </a>
+      </header>
+      <nav className="gd-tabs" aria-label="Get data">
+        {tabs.map(([name, path, here]) => (
+          <a
+            key={name}
+            href={path}
+            aria-current={here ? "page" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              if (!here) workspace.navigate(path);
+            }}
+          >
+            {name}
+          </a>
+        ))}
+      </nav>
+      {standard ? <StandardTable {...workspace} /> : <Page {...workspace} />}
+    </>
   );
 }
 
@@ -121,6 +167,13 @@ function Page(workspace: Workspace) {
     staleTime: Infinity,
   });
   const adapters = useProgram();
+  // Chosen in the Standard format tab: this source alone, and its size first.
+  const only = params.get("at") ?? "";
+  const standard = useStandard();
+  const ready = (source: string) =>
+    standard.data?.rows
+      .find((row) => row.id === kindId)
+      ?.cells.some((cell) => cell.source === source && cell.state === "ready");
   const interval = params.get("every") ?? "1m";
   const adjustment = params.get("prices") === "split" ? "split" : "raw";
   const alpaca = useQuery({
@@ -151,7 +204,7 @@ function Page(workspace: Workspace) {
   // What was ticked or refused for one kind does not follow to the next.
   function choose(kind: string) {
     start.reset();
-    set({ kind, also: "" });
+    set({ kind, also: "", at: "" });
   }
 
   const kinds = offered.data?.kinds ?? [];
@@ -217,6 +270,7 @@ function Page(workspace: Workspace) {
       project: then.then === "notebook" ? inProject : null,
       editor: then.editor,
       standard: both,
+      ask: !!only,
     });
   }
 
@@ -231,45 +285,43 @@ function Page(workspace: Workspace) {
   const topics: Topic[] = offered.data?.topics ?? [];
   const topic = topics.find((item) => item.id === kindId);
   const every = kindId === "all-openbb";
-  const groups = [...new Set([...kinds, ...topics].map((item) => item.group))];
+  const parts = [
+    { name: "For trading programs", items: kinds },
+    { name: "For research", items: topics },
+  ].map((part) => ({
+    ...part,
+    groups: [...new Set(part.items.map((item) => item.group))],
+  }));
+  const alone = kind.sources.filter((source) => source.id === only);
+  const sources = alone.length ? alone : kind.sources;
   const current = topic?.id ?? (every ? "all-openbb" : kind.id);
   const nobody = !picked.length && !typing;
   return (
     <>
-      <header className="gd-head">
-        <h1>Get data</h1>
-        <p className="muted">
-          The source&apos;s own files, kept unchanged on this computer.
-        </p>
-        <a
-          href="/my-data"
-          onClick={(e) => {
-            e.preventDefault();
-            navigate("/my-data");
-          }}
-        >
-          My data
-        </a>
-      </header>
       <div className="gd">
         <nav className="gd-kinds panel" aria-label="Kind of data">
-          {groups.map((group) => (
-            <div key={group} role="group" aria-label={group}>
-              <div className="eyebrow">{group}</div>
-              {[...kinds, ...topics]
-                .filter((item) => item.group === group)
-                .map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={item.id === current}
-                    onClick={() => choose(item.id)}
-                  >
-                    <span>{item.name}</span>
-                    {item.tag && <small>{item.tag}</small>}
-                  </button>
-                ))}
-            </div>
+          {parts.map((part) => (
+            <Fragment key={part.name}>
+              <strong className="gd-part">{part.name}</strong>
+              {part.groups.map((group) => (
+                <div key={group} role="group" aria-label={group}>
+                  <div className="eyebrow">{group}</div>
+                  {part.items
+                    .filter((item) => item.group === group)
+                    .map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={item.id === current}
+                        onClick={() => choose(item.id)}
+                      >
+                        <span>{item.name}</span>
+                        {item.tag && <small>{item.tag}</small>}
+                      </button>
+                    ))}
+                </div>
+              ))}
+            </Fragment>
           ))}
           <div role="group" aria-label="Everything else">
             <button
@@ -624,8 +676,16 @@ function Page(workspace: Workspace) {
                       . {close(kind)}
                     </p>
                   )}
+                {!!alone.length && kind.sources.length > 1 && (
+                  <p>
+                    Only {alone[0].name}.{" "}
+                    <button type="button" onClick={() => set({ at: "" })}>
+                      Show every source
+                    </button>
+                  </p>
+                )}
                 <ul className="gd-sources">
-                  {kind.sources.map((source) => {
+                  {sources.map((source) => {
                     if (source.page)
                       return (
                         <li key={source.id} aria-label={source.name}>
@@ -676,6 +736,9 @@ function Page(workspace: Workspace) {
                               Through finthesis-adapters
                             </span>
                             <span className="gd-price">Free</span>
+                            {ready(source.id) && (
+                              <span className="gd-price">Standard format</span>
+                            )}
                           </div>
                           <button
                             type="button"
@@ -726,6 +789,9 @@ function Page(workspace: Workspace) {
                             {source.detail && `, ${source.detail}`}
                           </span>
                           <span className="gd-price">{source.price}</span>
+                          {ready(source.id) && (
+                            <span className="gd-price">Standard format</span>
+                          )}
                           {source.note && <small>{source.note}</small>}
                           {families && (
                             <small>

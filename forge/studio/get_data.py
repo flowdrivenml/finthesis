@@ -31,6 +31,8 @@ from forge.shared.paths import ProjectPaths
 from forge.shared.switched_off import is_off
 from forge.startup.context import ApplicationContext
 from forge.studio import adapters, more_sources
+from forge.studio.standard_page import StandardTable
+from forge.studio.standard_page import table as standard_table
 
 _SOURCES = tuple(NAMES)
 _FOUND = 20
@@ -59,6 +61,8 @@ class GetRequest(BaseModel):
     adjustment: Literal["raw", "split"] = "raw"
     # The Standard format too, for what can be converted.
     standard: bool = False
+    # Say the size first, also when it is small.
+    ask: bool = False
 
 
 class GetQueue(BaseModel):
@@ -693,6 +697,12 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
     def offered() -> catalogue.GetCatalogue:
         return catalogue.load()
 
+    maker = adapters.standard(context)
+
+    @api.get("/standard")
+    def standard_format() -> StandardTable:
+        return standard_table(maker)
+
     @api.get("/inside")
     def look_inside(
         source: str,
@@ -799,6 +809,7 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
             project=body.project,
             editor=body.editor,
             standard=body.standard,
+            ask=body.ask,
         )
         try:
             return downloads.add(job)

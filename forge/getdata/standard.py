@@ -52,6 +52,8 @@ class Converts(BaseModel):
     receive_time: bool
     # How large the result is, compared with the original.
     size: float = Field(gt=0)
+    # The day it was last checked with real files; empty when it never was.
+    confirmed: str = ""
 
 
 class _Listed(BaseModel):

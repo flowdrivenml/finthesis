@@ -122,7 +122,7 @@ export function Line({
           >
             {job.message
               ? "Yes, go on and charge me"
-              : job.standard_size
+              : job.standard_size || job.ask
                 ? "Get it"
                 : "Download anyway"}
           </button>

@@ -79,6 +79,8 @@ class GetJob(BaseModel):
     # The name of a login already set up on this computer; never a key.
     login: str = ""
     confirmed: bool = False
+    # Say the size first, also when it is small.
+    ask: bool = False
     then: Literal["notebook", "download"] = "download"
     project: str | None = None
     editor: Literal["marimo", "jupyter"] = "marimo"
@@ -430,6 +432,7 @@ class Queue:
             keep=job.then == "download",
             only=job.only,
             also=self._also(job, part),
+            ask=job.ask,
             **self.options,  # pyright: ignore[reportArgumentType]
         )
 

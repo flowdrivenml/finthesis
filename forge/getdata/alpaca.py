@@ -34,9 +34,24 @@ from forge.shared.http.client import HttpClient
 from forge.shared.http.configured import open_configured_http_client
 
 from . import engine
+from .standard import Converts
 from .targets import DataTarget
 
 TERMS = "Alpaca market data. For your own research only. Do not share or publish this data."
+# What ``convert`` below makes. Its tests use invented answers, because a real one needs
+# somebody's own key: ``confirmed`` gets a day after it was checked with a real answer.
+CONVERTS = [
+    Converts(
+        source="alpaca",
+        data="bars",
+        format="bars",
+        markets=["stock"],
+        event_time=True,
+        receive_time=False,
+        size=1.0,
+        confirmed="",
+    )
+]
 _DATA = re.compile(
     r"bars-(?P<interval>1m|5m|15m|1h|4h|1d)"
     r"(?P<split>-split-\d{4}-\d\d-\d\d-\d{4}-\d\d-\d\d)?"

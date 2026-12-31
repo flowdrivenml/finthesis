@@ -1286,6 +1286,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/get-data/standard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Standard Format */
+        get: operations["standard_format_api_v1_get_data_standard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/get-data/inside": {
         parameters: {
             query?: never;
@@ -6537,6 +6554,8 @@ export interface components {
         };
         /** @enum {string} */
         CellKind: "markdown" | "code" | "raw" | "unknown";
+        /** @enum {string} */
+        CellState: "ready" | "unchecked" | "program" | "next" | "planned" | "none";
         /** CftcMarket */
         CftcMarket: {
             /** Code */
@@ -7019,7 +7038,7 @@ export interface components {
              * Examples
              * @default []
              */
-            examples: components["schemas"]["Example"][];
+            examples: components["schemas"]["forge__lab__programs__compare__Example"][];
             /**
              * Notes
              * @default []
@@ -7286,6 +7305,11 @@ export interface components {
             receive_time: boolean;
             /** Size */
             size: number;
+            /**
+             * Confirmed
+             * @default
+             */
+            confirmed: string;
         };
         /** CoverChoice */
         CoverChoice: {
@@ -7805,20 +7829,6 @@ export interface components {
              */
             same_files: boolean;
         };
-        /** Example */
-        Example: {
-            /** Row */
-            row: string;
-            /**
-             * Column
-             * @default
-             */
-            column: string;
-            /** First */
-            first?: string | null;
-            /** Second */
-            second?: string | null;
-        };
         /** Exchanges */
         Exchanges: {
             /** Exchanges */
@@ -7945,6 +7955,30 @@ export interface components {
         };
         /** @enum {string} */
         FollowKind: "author" | "search";
+        /** FormatColumn */
+        FormatColumn: {
+            /** Name */
+            name: string;
+            /** Means */
+            means: string;
+            /** Type */
+            type: string;
+            /** Optional */
+            optional: boolean;
+            /** Values */
+            values: string[];
+        };
+        /** FormatShown */
+        FormatShown: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Draft */
+            draft: boolean;
+            /** Columns */
+            columns: components["schemas"]["FormatColumn"][];
+        };
         /** Freed */
         Freed: {
             /** Bytes */
@@ -8286,6 +8320,11 @@ export interface components {
              */
             confirmed: boolean;
             /**
+             * Ask
+             * @default false
+             */
+            ask: boolean;
+            /**
              * Then
              * @default download
              * @enum {string}
@@ -8459,6 +8498,11 @@ export interface components {
              * @default false
              */
             standard: boolean;
+            /**
+             * Ask
+             * @default false
+             */
+            ask: boolean;
         };
         /** @enum {string} */
         GetState: "queued" | "running" | "done" | "failed" | "stopped" | "confirm";
@@ -14348,6 +14392,56 @@ export interface components {
              */
             timings: components["schemas"]["Timing"][];
         };
+        /** StandardCell */
+        StandardCell: {
+            /** Source */
+            source: string;
+            state: components["schemas"]["CellState"];
+            /** Event Time */
+            event_time?: boolean | null;
+            /** Receive Time */
+            receive_time?: boolean | null;
+            /**
+             * Checked
+             * @default
+             */
+            checked: string;
+            /**
+             * Path
+             * @default
+             */
+            path: string;
+        };
+        /** StandardRow */
+        StandardRow: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** About */
+            about: string;
+            /** Cells */
+            cells: components["schemas"]["StandardCell"][];
+        };
+        /** StandardSource */
+        StandardSource: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** StandardTable */
+        StandardTable: {
+            /** Sources */
+            sources: components["schemas"]["StandardSource"][];
+            /** Rows */
+            rows: components["schemas"]["StandardRow"][];
+            program: components["schemas"]["forge__getdata__standard__State"];
+            /** Examples */
+            examples: components["schemas"]["forge__studio__standard_page__Example"][];
+            /** Formats */
+            formats: components["schemas"]["FormatShown"][];
+        };
         /** StarAccount */
         StarAccount: {
             /** Username */
@@ -14919,6 +15013,8 @@ export interface components {
             /** Rules */
             rules: string[];
         };
+        /** @enum {string} */
+        forge__getdata__standard__State: "ready" | "missing" | "old";
         /** Wanted */
         forge__lab__discovery__osv__Wanted: {
             /** Distribution */
@@ -14930,6 +15026,20 @@ export interface components {
         forge__lab__news__models__Kind: "Listing" | "Delisting" | "Maintenance" | "Rule change" | "Rate decision" | "Speech" | "Economic release" | "Filing" | "Other";
         /** @enum {string} */
         forge__lab__notebooks__Action: "rename" | "duplicate" | "delete" | "move";
+        /** Example */
+        forge__lab__programs__compare__Example: {
+            /** Row */
+            row: string;
+            /**
+             * Column
+             * @default
+             */
+            column: string;
+            /** First */
+            first?: string | null;
+            /** Second */
+            second?: string | null;
+        };
         /** @enum {string} */
         forge__practice__cards__Kind: "say" | "formula" | "number" | "code" | "mistake" | "word";
         /** @enum {string} */
@@ -14990,6 +15100,29 @@ export interface components {
         forge__studio__papers__Removal: {
             /** Id */
             id: number;
+        };
+        /**
+         * Example
+         * @description One invented trade.
+         */
+        forge__studio__standard_page__Example: {
+            /** Source */
+            source: string;
+            /**
+             * Source Name
+             * @default
+             */
+            source_name: string;
+            /** Original */
+            original: [
+                string,
+                string
+            ][];
+            /** Standard */
+            standard: [
+                string,
+                string
+            ][];
         };
     };
     responses: never;
@@ -17356,6 +17489,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GetCatalogue"];
+                };
+            };
+        };
+    };
+    standard_format_api_v1_get_data_standard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardTable"];
                 };
             };
         };
