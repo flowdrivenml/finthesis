@@ -116,6 +116,8 @@ class OrderLine(BaseModel):
     said: str = ""
     # Whether the Standard format can be made of this, or why not now.
     standard: Literal["", "ready", "missing", "old"] = ""
+    # What only the original has.
+    only: str = ""
     # The days that are here without it, and about how much room it needs.
     unmade: int = 0
     standard_bytes: int = 0
@@ -466,7 +468,7 @@ class Orders:
         if not offer:
             line.standard = maker.needed(target.source, data) or ""
             return
-        line.standard = "ready"
+        line.standard, line.only = "ready", offer.only
         store = self.store()
         if not wanted or not (store.folder("raw", name) / MANIFEST).is_file():
             return

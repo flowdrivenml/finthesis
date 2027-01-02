@@ -25,9 +25,9 @@ test("the table, a box and one trade", { timeout: 110_000 }, () =>
       await themes("standard-table");
 
       // By keyboard alone.
-      await box("Trades, Bybit: Next").focus();
+      await box("Bars, Bybit: Next").focus();
       await page.keyboard.press("Enter");
-      await card.getByRole("heading", { name: "Trades from Bybit" }).waitFor();
+      await card.getByRole("heading", { name: "Bars from Bybit" }).waitFor();
       assert.equal(await card.getByText("Checked when we build it").count(), 2);
       await card.getByRole("button", { name: "Get the original" }).waitFor();
       await box("Funding, Alpaca: Not offered").click();
@@ -36,10 +36,10 @@ test("the table, a box and one trade", { timeout: 110_000 }, () =>
 
       const show = page.getByRole("group", { name: "Show" });
       await show.getByRole("button", { name: "Ready" }).click();
-      assert.equal(await box("Trades, Bybit: Next").textContent(), "");
+      assert.equal(await box("Bars, Bybit: Next").textContent(), "");
       assert.equal(await box("Trades, Binance: Ready").textContent(), "Ready");
       await show.getByRole("button", { name: "Planned" }).click();
-      assert.equal(await box("Trades, Bybit: Next").textContent(), "Next");
+      assert.equal(await box("Bars, Bybit: Next").textContent(), "Next");
       assert.equal(await box("Trades, Binance: Ready").textContent(), "");
       await show.getByRole("button", { name: "All" }).click();
 

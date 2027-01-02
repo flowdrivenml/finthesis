@@ -48,7 +48,7 @@ test(
           .getByText(/rows from 4 files\. .* same as in the Original/)
           .waitFor();
         await format
-          .getByText("The amount paid is only in the Original.")
+          .getByText(/^Only the Original has the amount paid/)
           .waitFor();
         await themes("my-data-after");
 
@@ -112,7 +112,7 @@ test("both formats in one order", { timeout: 110_000 }, () =>
       await go("/get-data?kind=trades&i=BTC|USDT|perpetual|USDT|");
       const both = page.getByLabel("Original and Standard format");
       assert.ok(await both.isChecked());
-      await page.getByText(/^Only Binance\s*\. You see the size/).waitFor();
+      await page.getByText(/^Only Binance, Bybit\s*\. You see the size/).waitFor();
       await themes("get-data-format");
       await page.getByLabel("Just download").check();
       const binance = page.getByRole("listitem", {

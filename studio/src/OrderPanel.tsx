@@ -216,6 +216,7 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
   const converts = oneFormat
     ? []
     : (plan?.lines ?? []).filter((line) => line.standard);
+  const only = [...new Set(converts.map((line) => line.only).filter(Boolean))];
   const canMake = converts.some((line) => line.standard === "ready");
   const both = asksBoth && canMake;
   const books = then.then === "notebook" || step === "use";
@@ -410,7 +411,7 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
                   </div>
                   <p className="muted">
                     {both
-                      ? "The same columns for every source, for trading programs. The original is kept. Only it has the amount paid and, for spot, “best match”."
+                      ? `The same columns for every source, for trading programs. The original is kept. ${only.length === 1 ? `Only it has ${only[0]}.` : "It also has values that the Standard format does not."}`
                       : "The source’s own files, unchanged."}
                   </p>
                 </>

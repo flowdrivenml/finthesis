@@ -51,9 +51,10 @@ def test_the_table_as_it_is(context: ApplicationContext, program: Path) -> None:
     assert [one.name for one in found.sources] == ["Binance", "Bybit", "OKX", "Alpaca", "Databento"]
     assert every["binance/trades"] == "ready"
     assert [box for box, state in every.items() if state == "next"] == [
-        "bybit/trades",
-        "bybit/order-book",
+        "binance/bars",
+        "bybit/bars",
     ]
+    assert every["bybit/trades"] == every["bybit/order-book"] == "ready"
     assert every["binance/order-book"] == every["alpaca/funding"] == "none"
     # It works, and nobody has checked it with a real answer yet.
     assert every["alpaca/bars"] == "unchecked"

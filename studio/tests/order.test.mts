@@ -58,6 +58,7 @@ const line = (more: Partial<Line> = {}): Line => ({
   said: "",
   standard: "",
   unmade: 0,
+  only: "",
   standard_bytes: 0,
   ...more,
 });

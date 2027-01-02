@@ -31,7 +31,7 @@ from . import engine
 NAME = "finthesis-adapters"
 BUILD = f"cargo build --release --manifest-path ../{NAME}/Cargo.toml"
 # What to ask for when the program is not here and cannot say it itself.
-_KNOWN = {("binance", "trades")}
+_KNOWN = {("binance", "trades"), ("bybit", "trades"), ("bybit", "order-book")}
 # Binance's own words for its markets.
 _MARKETS = {"linear": "um", "inverse": "cm"}
 
@@ -54,6 +54,8 @@ class Converts(BaseModel):
     size: float = Field(gt=0)
     # The day it was last checked with real files; empty when it never was.
     confirmed: str = ""
+    # What only the original has, to follow "Only the original has".
+    only: str = ""
 
 
 class _Listed(BaseModel):
@@ -156,12 +158,12 @@ class Standard:
         return self.offers(*where) if where else None
 
     def offers(self, source: str, category: str, data: str) -> Converts | None:
-        market = _MARKETS.get(category, category)
+        names = {category, _MARKETS.get(category, category)}
         return next(
             (
                 one
                 for one in self.says().converts
-                if (one.source, one.data) == (source, data) and market in one.markets
+                if (one.source, one.data) == (source, data) and names & set(one.markets)
             ),
             None,
         )

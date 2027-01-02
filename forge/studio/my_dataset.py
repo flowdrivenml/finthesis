@@ -115,6 +115,8 @@ class MyAbout(BaseModel):
     converter: Literal["ready", "absent", "none"]
     # Why the program that converts this cannot be used now.
     program: Literal["", "missing", "old"] = ""
+    # What only the original has.
+    only: str = ""
     # Days of the original without a standard format.
     unconverted: list[MyDays]
     # About how much room their standard format needs; 0 when that is not known.
@@ -373,6 +375,7 @@ class One:
                 left = coverage.merged(d for file in files if (d := coverage.touched(file)))
         program = "" if offer else self._needed(pair)
         return MyAbout(
+            only=offer.only if offer else "",
             original=pair.original.dataset.name if pair.original else None,
             standard=pair.standard.dataset.name if pair.standard else None,
             can_get=not why,

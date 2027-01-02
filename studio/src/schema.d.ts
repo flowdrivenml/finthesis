@@ -7310,6 +7310,11 @@ export interface components {
              * @default
              */
             confirmed: string;
+            /**
+             * Only
+             * @default
+             */
+            only: string;
         };
         /** CoverChoice */
         CoverChoice: {
@@ -10084,6 +10089,11 @@ export interface components {
              * @enum {string}
              */
             program: "" | "missing" | "old";
+            /**
+             * Only
+             * @default
+             */
+            only: string;
             /** Unconverted */
             unconverted: components["schemas"]["MyDays"][];
             /**
@@ -11388,6 +11398,11 @@ export interface components {
              * @enum {string}
              */
             standard: "" | "ready" | "missing" | "old";
+            /**
+             * Only
+             * @default
+             */
+            only: string;
             /**
              * Unmade
              * @default 0

@@ -69,7 +69,7 @@
   {
    "id": "binance",
    "name": "Binance",
-   "about": "Spot and futures from its free public archive.",
+   "about": "Spot and futures from its free public archive. It has no past liquidations; CryptoHFTData recorded them.",
    "website": "https://data.binance.vision",
    "terms": "Check its terms before sharing the data.",
    "access": "free",
@@ -86,19 +86,15 @@
     },
     {
      "type": "funding",
-     "status": "later"
+     "status": "works"
     },
     {
      "type": "open_interest",
-     "status": "later"
+     "status": "works"
     },
     {
      "type": "mark_index",
-     "status": "later"
-    },
-    {
-     "type": "liquidations",
-     "status": "later"
+     "status": "works"
     }
    ],
    "ccxt": {

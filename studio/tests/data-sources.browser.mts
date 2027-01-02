@@ -94,8 +94,8 @@ test(
       await list.getByRole("link", { name: /^Binance/ }).click();
       const data = page.getByRole("region", { name: "Available data" });
       await data.getByRole("button", { name: /Trades$/ }).waitFor();
-      assert.equal(await data.getByRole("button").count(), 2);
-      assert.equal(await data.getByText("Coming later").count(), 4);
+      assert.equal(await data.getByRole("button").count(), 5);
+      assert.equal(await data.getByText("Coming later").count(), 0);
       await page.getByText("All data belongs to Binance.").waitFor();
       await shot("binance-1440");
       let job = { state: "idle", name: "", step: "", done: 0, total: 0 };

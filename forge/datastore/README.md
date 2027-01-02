@@ -32,7 +32,8 @@ Studio reviews the size and dates first, downloads into `data/adapters`, checks
 the result and adds both the raw and canonical datasets, which point at those
 files.
 
-Binance's trades come from Get data, which keeps the originals in `data/downloads`.
+Binance's trades, and Bybit's trades and order books, come from Get data, which keeps the
+originals in `data/downloads`.
 The same program makes their Standard format when you choose **Original and Standard
 format**, or later with **Make Standard format** in My data. `finthesis-adapters list`
 says what it can convert, and `forge/getdata/standard.py` asks it one file at a time.

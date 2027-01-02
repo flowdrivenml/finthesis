@@ -174,6 +174,9 @@ function Page(workspace: Workspace) {
     standard.data?.rows
       .find((row) => row.id === kindId)
       ?.cells.some((cell) => cell.source === source && cell.state === "ready");
+  const needs = standard.data?.rows
+    .find((row) => row.id === kindId)
+    ?.cells.some((cell) => cell.state === "program");
   const interval = params.get("every") ?? "1m";
   const adjustment = params.get("prices") === "split" ? "split" : "raw";
   const alpaca = useQuery({
@@ -561,7 +564,7 @@ function Page(workspace: Workspace) {
                     </div>
                   </div>
                 )}
-                {kind.id === "trades" && adapters.data && (
+                {(!!makers?.length || needs) && adapters.data && (
                   <div className="gd-field">
                     <span id="gd-format">Format</span>
                     {makers?.length ? (

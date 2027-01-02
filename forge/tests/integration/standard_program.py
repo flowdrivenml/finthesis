@@ -24,8 +24,11 @@ def main() -> int:
         offer = {"source": "binance", "data": "trades", "format": "trades", "size": 0.5}
         offer |= {"markets": ["spot", "um", "cm"], "event_time": True, "receive_time": False}
         offer |= {"confirmed": "2026-12-31"}
+        offer["only"] = "the amount paid and, for spot, “best match”"
+        bybit = offer | {"source": "bybit", "markets": ["spot", "linear", "inverse"]}
+        offers = [offer, bybit, bybit | {"data": "order-book", "format": "depth"}]
         print(
-            json.dumps({"program": "finthesis-adapters", "formats": versions, "converts": [offer]})
+            json.dumps({"program": "finthesis-adapters", "formats": versions, "converts": offers})
         )
         return int(said == "fails")
     folder, *flags = more

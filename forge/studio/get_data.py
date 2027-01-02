@@ -526,7 +526,8 @@ def make_notebook(
         data = store()
         sources: list[notebook.Source] = []
         # Read by name, in the Standard format.
-        standard: list[str] = []
+        standard: list[tuple[str, str]] = []
+        maker = adapters.standard(context)
         for part in job.parts:
             folder = data.folder("raw", part.dataset)
             # A source may have had nothing for these days, so there is no dataset.
@@ -536,7 +537,10 @@ def make_notebook(
             if job.one_day:
                 first = last = _latest(data, part.dataset, job.last)
             if part.standard and not job.question:
-                standard.append(_standard(part.dataset, first, last))
+                offer = maker.offer(data.load(part.dataset, "raw"))
+                called = "book" if part.data == "order-book" else part.data
+                note = _NOTE + (f" Only the Original has {offer.only}." if offer else "")
+                standard.append((called, f"{note}\n{_standard(part.dataset, first, last)}"))
                 continue
             sources.append(notebook.Source(part.target, folder, first, last, part.data))
         if not sources and not standard:
@@ -546,10 +550,13 @@ def make_notebook(
         elif sources:
             content = notebook.content(job.editor, sources, compare=job.compare)
         else:
-            code = f"{IMPORT}\n\n{_NOTE}\ntrades = {standard.pop(0)}\ntrades.head(1000).collect()"
-            content = notebook.single(job.editor, code, "data, trades")
-        for call in standard:
-            content, _, _ = with_call(content, job.editor == "marimo", call, "trades")
+            called, text = standard.pop(0)
+            note, call = text.split("\n")
+            code = f"{IMPORT}\n\n{note}\n{called} = {call}\n{called}.head(1000).collect()"
+            content = notebook.single(job.editor, code, f"data, {called}")
+        for called, text in standard:
+            call = text.split("\n")[1]
+            content, _, _ = with_call(content, job.editor == "marimo", call, called)
         if any(source == "alpaca" or source in MORE_NAMES for source in job.sources):
             ignore_saved(paths, project)
         symbol = re.sub(r"[^a-z0-9]+", "-", job.parts[0].target.symbol.lower()).strip("-")
@@ -571,7 +578,7 @@ def make_notebook(
     return make
 
 
-_NOTE = "# The Standard format. Only the Original has the amount paid and, for spot, best match."
+_NOTE = "# The Standard format."
 
 
 def _standard(name: str, first: date, last: date) -> str:

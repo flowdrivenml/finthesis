@@ -7,7 +7,6 @@ id = "trades"
 name = "Trades"
 about = "Every single trade: price, size, and who started it."
 data = ["trades"]
-next = ["bybit"]
 planned = ["okx", "alpaca", "databento"]
 
 [[row]]
@@ -15,7 +14,6 @@ id = "order-book"
 name = "Order book"
 about = "What people offer to buy and sell at each price."
 data = ["order-book", "depth", "depth-400"]
-next = ["bybit"]
 planned = ["okx", "databento"]
 
 [[row]]
@@ -30,7 +28,8 @@ id = "bars"
 name = "Bars"
 about = "Open, high, low, close and volume."
 data = ["bars"]
-planned = ["binance", "bybit", "okx", "databento"]
+next = ["binance", "bybit"]
+planned = ["okx", "databento"]
 
 [[row]]
 id = "funding"
